@@ -61,7 +61,6 @@ class CreateCombinationImages extends Command
             $path = Storage::disk('public')->path('/');
             imagejpeg($outputImage, $path.$filePath);
             $miniature->update(['combination_image' => $filePath]);
-            imagedestroy($outputImage);
         }
 
         foreach ($upgrades as $upgrade) {
@@ -86,7 +85,6 @@ class CreateCombinationImages extends Command
             $path = Storage::disk('public')->path('/');
             imagejpeg($outputImage, $path.$filePath);
             $upgrade->update(['combination_image' => $filePath]);
-            imagedestroy($outputImage);
         }
     }
 }

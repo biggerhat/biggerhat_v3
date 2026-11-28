@@ -150,7 +150,6 @@ function cuiPng(): string
     $img = imagecreatetruecolor(1100, 1900);
     ob_start();
     imagepng($img);
-    imagedestroy($img);
 
     return ob_get_clean();
 }

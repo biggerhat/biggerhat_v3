@@ -9,8 +9,8 @@ One workflow, three jobs, and an aggregate:
 | Job | What it checks | Blocks a merge |
 |---|---|---|
 | `quality` | `pint --test`, `prettier --check`, `eslint .`, PHPStan, the vue-tsc typecheck (against `scripts/typecheck-baseline.json`), `npm run test:js` (geometry, Fate, deployment, search text, help registry). PHP 8.2 | yes |
-| `tests` | the PHP suite (`php artisan test -p`) on **PHP 8.2 (production) and 8.4**, after `npm run build:ssr` (client and server bundles) | yes |
-| `mysql` | `migrate:fresh` and the whole suite on a real MySQL 8 | **no, for now** (`continue-on-error`) |
+| `tests` | the PHP suite (`php artisan test -p`) on **PHP 8.2 (production), 8.4 and 8.5** (the 8.5 leg is informational until green: it is the new server's version), after `npm run build:ssr` (client and server bundles) | yes |
+| `mysql` | `migrate:fresh` and the whole suite on a real MySQL, **8.0 (production) and 8.4 (the new server)** | **no, for now** (`continue-on-error`) |
 | `audit` | `composer audit` and `npm audit --omit=dev`; the log lists known vulnerabilities | **no** (informational) |
 | `ci-pass` | red if `quality` or `tests` failed | **the one check to require** |
 
@@ -22,7 +22,7 @@ Run the same commands before pushing: `vendor/bin/pint --test`, `npm run format:
 locally. The 8.2 job catches a newer-PHP-only function or syntax; the MySQL job catches what SQLite allows and MySQL does not (identifier length,
 foreign-key order, case-sensitive collations). Once `mysql` has been green for a while, remove its `continue-on-error` line and add it to `ci-pass`'s `needs`.
 
-**Running the suite on MySQL yourself:** `scripts/test-mysql.sh` (needs Docker; anything after the name goes to `php artisan test`, e.g. `--filter=BattleReport`).
+**Running the suite on MySQL yourself:** `scripts/test-mysql.sh` (needs Docker; anything after the name goes to `php artisan test`, e.g. `--filter=BattleReport`; `MYSQL_IMAGE=mysql:8.4 scripts/test-mysql.sh` picks another version).
 It starts a throwaway MySQL 8 with its data in memory and fsync off, migrates it, runs the suite in parallel and removes the container. About 4 minutes
 for everything; on a disk-backed container the same run spent more than 18 minutes just migrating, because every parallel worker migrates its own database.
 CI runs this same script.

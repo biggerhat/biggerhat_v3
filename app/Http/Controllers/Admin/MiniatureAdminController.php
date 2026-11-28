@@ -163,15 +163,14 @@ class MiniatureAdminController extends Controller
         $front = $this->resizeToTarget($frontSrc, $targetWidth, $targetHeight);
         $back = $this->resizeToTarget($backSrc, $targetWidth, $targetHeight);
 
-        imagedestroy($frontSrc);
-        imagedestroy($backSrc);
+        // GD images are freed when nothing refers to them; letting go of the sources here keeps the peak memory down (imagedestroy() does nothing since PHP 8.0).
+        unset($frontSrc, $backSrc);
 
         $outputImage = imagecreatetruecolor($targetWidth * 2, $targetHeight);
         imagecopy($outputImage, $front, 0, 0, 0, 0, $targetWidth, $targetHeight);
         imagecopy($outputImage, $back, $targetWidth, 0, 0, 0, $targetWidth, $targetHeight);
 
-        imagedestroy($front);
-        imagedestroy($back);
+        unset($front, $back);
 
         $uuid = Str::uuid();
         $fileName = sprintf('%s_%s_combo.jpg', $miniature->character_id, $uuid);
@@ -188,7 +187,6 @@ class MiniatureAdminController extends Controller
             Storage::disk('public')->delete($previous);
         }
 
-        imagedestroy($outputImage);
     }
 
     private function resizeToTarget(\GdImage $source, int $targetWidth, int $targetHeight): \GdImage

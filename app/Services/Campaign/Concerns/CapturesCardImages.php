@@ -56,7 +56,6 @@ trait CapturesCardImages
         imagecopy($canvas, imagecreatefrompng($frontPath), 0, 0, 0, 0, $fw, $fh);
         imagecopy($canvas, imagecreatefrompng($backPath), $fw, 0, 0, 0, $bw, $bh);
         imagepng($canvas, $outPath);
-        imagedestroy($canvas);
     }
 
     /**
@@ -70,14 +69,13 @@ trait CapturesCardImages
         }
 
         $scaled = imagescale($src, $width, -1, IMG_BICUBIC);
-        imagedestroy($src);
+        unset($src);
         if (! $scaled) {
             return false;
         }
 
         imagesavealpha($scaled, true);
         $ok = imagewebp($scaled, $outPath, 80);
-        imagedestroy($scaled);
 
         return $ok;
     }

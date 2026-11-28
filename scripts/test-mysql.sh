@@ -3,6 +3,7 @@
 #
 #   scripts/test-mysql.sh                       # the whole suite, in parallel
 #   scripts/test-mysql.sh --filter=BattleReport # anything after the script name goes to `php artisan test`
+#   MYSQL_IMAGE=mysql:8.4 scripts/test-mysql.sh # another MySQL version (default mysql:8.0)
 #
 # The database is started in a throwaway Docker container with its data in memory and with fsync turned off. That is safe because nothing in it
 # lasts, and it is what makes this fast: migrating one database takes about 13 seconds instead of several minutes on a disk-backed container
@@ -20,7 +21,7 @@ docker run -d --name "$NAME" \
     --tmpfs /var/lib/mysql:rw,size=2g \
     -e MYSQL_ROOT_PASSWORD="$PASSWORD" -e MYSQL_DATABASE=biggerhat_test \
     -p "127.0.0.1:$PORT:3306" \
-    mysql:8.0 \
+    "${MYSQL_IMAGE:-mysql:8.0}" \
     --innodb-flush-log-at-trx-commit=0 --sync-binlog=0 --innodb-doublewrite=0 --innodb-flush-method=nosync --skip-log-bin \
     --max-connections=300 >/dev/null
 trap 'docker rm -f "$NAME" >/dev/null 2>&1 || true' EXIT

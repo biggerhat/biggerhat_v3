@@ -100,7 +100,6 @@ trait HandlesTosImageUpload
                 imagefilledrectangle($resized, 0, 0, $targetWidth, $targetHeight, $transparent);
             }
             imagecopyresampled($resized, $source, 0, 0, 0, 0, $targetWidth, $targetHeight, $srcWidth, $srcHeight);
-            imagedestroy($source);
             $source = $resized;
         }
 
@@ -113,7 +112,6 @@ trait HandlesTosImageUpload
             $extension = 'jpg';
         }
         $bytes = ob_get_clean();
-        imagedestroy($source);
 
         return [(string) $bytes, $extension];
     }
@@ -146,19 +144,17 @@ trait HandlesTosImageUpload
         $front = $this->resizeTosImage($frontSrc, $targetWidth, $targetHeight);
         $back = $this->resizeTosImage($backSrc, $targetWidth, $targetHeight);
 
-        imagedestroy($frontSrc);
-        imagedestroy($backSrc);
+        // GD images are freed when nothing refers to them; letting go of the sources here keeps the peak memory down (imagedestroy() does nothing since PHP 8.0).
+        unset($frontSrc, $backSrc);
 
         $output = imagecreatetruecolor($targetWidth * 2, $targetHeight);
         imagecopy($output, $front, 0, 0, 0, 0, $targetWidth, $targetHeight);
         imagecopy($output, $back, $targetWidth, 0, 0, 0, $targetWidth, $targetHeight);
 
-        imagedestroy($front);
-        imagedestroy($back);
+        unset($front, $back);
 
         $path = trim($folder, '/').'/'.Str::uuid().'.jpg';
         imagejpeg($output, Storage::disk('public')->path($path));
-        imagedestroy($output);
 
         return $path;
     }

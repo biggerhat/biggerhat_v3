@@ -252,8 +252,5 @@ class UpgradeAdminController extends Controller
             Storage::disk('public')->delete($previous);
         }
 
-        imagedestroy($outputImage);
-        imagedestroy($frontUrl);
-        imagedestroy($backUrl);
     }
 }

@@ -101,12 +101,21 @@ Copy the exact commands from Forge > *Daemons* on the old server. Expected:
 
 ## Part C: copy the data (repeat for rehearsals)
 
+**The easy way: `scripts/server-data-sync.sh`.** On the **new** server, from the site folder, with `OLD_HOST` set to the old server's address:
+```bash
+OLD_HOST=OLD scripts/server-data-sync.sh db        # C1: dump on the old server, restore here (asks first; --yes to skip the prompt)
+OLD_HOST=OLD scripts/server-data-sync.sh images    # C2: resumable rsync; add -n for a dry run
+OLD_HOST=OLD scripts/server-data-sync.sh verify    # every table's row count and the image file count and size, old against new
+OLD_HOST=OLD scripts/server-data-sync.sh all       # the three in order, each timed: the cutover sequence
+```
+It reads each server's own `.env` (the old password never leaves the old server), keeps the dump only in a private temp file here and shreds it, and stops on the first failure. It was exercised against a throwaway MySQL 8.4 with fake old and new sites, including a failing dump and a differing row count. The manual commands below do the same thing and are the fallback.
+
 ### C1. Database
 On the **old** server, dump `biggerhat_m4e` only (credentials come from the `.env`; if a value there is wrapped in quotes, strip them, and the `MYSQL_PWD` variable keeps the password off the process list):
 ```bash
 cd ~/biggerhat.net
 DBU=$(grep ^DB_USERNAME .env | cut -d= -f2); DBP=$(grep ^DB_PASSWORD .env | cut -d= -f2-)
-time MYSQL_PWD="$DBP" mysqldump -u"$DBU" --single-transaction --routines --triggers --set-gtid-purged=OFF biggerhat_m4e | gzip > ~/biggerhat_m4e.sql.gz
+time MYSQL_PWD="$DBP" mysqldump -u"$DBU" --single-transaction --no-tablespaces --routines --triggers --set-gtid-purged=OFF biggerhat_m4e | gzip > ~/biggerhat_m4e.sql.gz
 ls -lh ~/biggerhat_m4e.sql.gz
 ```
 On the **new** server, pull and restore (credentials from the new `.env`):

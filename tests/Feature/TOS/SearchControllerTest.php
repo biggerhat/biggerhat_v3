@@ -370,3 +370,10 @@ it('does not pull side-records on a bare allegiance browse', function () {
             ->where('result_breakdown.allegiance_cards', 0)
         );
 });
+
+it('does not fail on an array or hundreds of values in a filter', function () {
+    $many = implode(',', array_map(fn ($i) => "a{$i}", range(1, 800)));
+
+    $this->get(route('tos.search', ['allegiance' => $many, 'allegiance_logic' => 'and', 'special_rule' => $many, 'special_rule_logic' => 'and']))->assertOk();
+    $this->get('/tos/search?allegiance[]=a&special_rule[]=b')->assertOk();
+});

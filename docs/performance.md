@@ -47,6 +47,7 @@ Rules that came out of this:
   `$appends` accessors (e.g. `Character::faction_color` needs `faction`), the relation must select what the
   accessor reads or the page 500s (`preventAccessingMissingAttributes`). `AdminIndexScaleTest` covers this.
 - Anything that opens a socket or pulls a large library belongs behind a dynamic import, not in `app.ts`.
+| Advanced Search with many filter values (`/advanced`, `/tos/search`) | one `whereHas()` per value: 8 AND-ed keywords kept MySQL planning for 20 s on a 60-row table, 30 for 11+ minutes (once held a connection for days) | one subquery per list (`Search::whereHasAll`), values capped (30, 100 characters, no repeats), AND clauses that need their own subquery capped at 4, 8 s database time limit, per-IP rate limit; the same requests answer in 0.04–0.2 s |
 
 ## Server configuration (nginx / Forge) — not in the repo
 

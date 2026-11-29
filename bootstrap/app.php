@@ -50,6 +50,7 @@ return Application::configure(basePath: dirname(__DIR__))
             'role_or_permission' => \Spatie\Permission\Middleware\RoleOrPermissionMiddleware::class,
             'admin.any' => EnsureHasAdminPermission::class,
             'tracked.game' => \App\Http\Middleware\EnsureTrackedGame::class,
+            'search.time' => \App\Http\Middleware\LimitSearchTime::class,
         ]);
     })
     ->withExceptions(function (Exceptions $exceptions) {

@@ -26,8 +26,9 @@ Route::prefix('tos')->name('tos.')->group(function () {
     Route::get('/compare', [CompareController::class, 'index'])->name('compare');
 
     Route::controller(TosSearchController::class)->prefix('search')->name('search')->group(function () {
-        Route::get('/', 'view');
-        Route::get('/export', 'export')->name('.export');
+        // Rate limited per IP and given a database time limit, as the Malifaux search is (routes/web.php).
+        Route::get('/', 'view')->middleware(['throttle:search', 'search.time']);
+        Route::get('/export', 'export')->name('.export')->middleware(['throttle:search-export', 'search.time']);
         Route::middleware('auth')->group(function () {
             Route::post('/save', 'saveSearch')->name('.save');
             Route::post('/saved/{savedSearch}/delete', 'deleteSavedSearch')->name('.saved.delete');

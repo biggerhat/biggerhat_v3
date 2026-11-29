@@ -61,7 +61,7 @@ class SearchController extends Controller
         // Resolve token/marker names once — reused by both character and upgrade queries
         $tokenEntries = [];
         if ($request->filled('token')) {
-            $slugs = array_filter(explode(',', $request->get('token')));
+            $slugs = Search::filterList($request->get('token'));
             $tokens = Token::whereIn('slug', $slugs)->get(['slug', 'name']);
             foreach ($tokens as $t) {
                 $tokenEntries[] = ['slug' => $t->slug, 'name' => $t->name];
@@ -70,7 +70,7 @@ class SearchController extends Controller
 
         $markerEntries = [];
         if ($request->filled('marker')) {
-            $slugs = array_filter(explode(',', $request->get('marker')));
+            $slugs = Search::filterList($request->get('marker'));
             $markers = Marker::whereIn('slug', $slugs)->get(['slug', 'name']);
             foreach ($markers as $m) {
                 $markerEntries[] = ['slug' => $m->slug, 'name' => $m->name];
@@ -89,7 +89,7 @@ class SearchController extends Controller
         }
 
         if ($request->filled('faction')) {
-            $factions = array_filter(explode(',', $request->get('faction')));
+            $factions = Search::filterList($request->get('faction'));
             if ($factions) {
                 $query->whereIn('faction', $factions);
             }
@@ -121,39 +121,35 @@ class SearchController extends Controller
         }
 
         if ($request->filled('keyword')) {
-            $keywords = array_filter(explode(',', $request->get('keyword')));
+            $keywords = Search::filterList($request->get('keyword'));
             if ($request->get('keyword_logic') === 'or') {
                 $query->whereHas('keywords', fn ($q) => $q->whereIn('slug', $keywords));
             } else {
-                foreach ($keywords as $kw) {
-                    $query->whereHas('keywords', fn ($q) => $q->where('slug', $kw));
-                }
+                Search::whereHasAll($query, 'keywords', 'slug', $keywords);
             }
         }
 
         if ($request->filled('keyword_exclude')) {
-            $excluded = array_filter(explode(',', $request->get('keyword_exclude')));
+            $excluded = Search::filterList($request->get('keyword_exclude'));
             $query->whereDoesntHave('keywords', fn ($q) => $q->whereIn('slug', $excluded));
         }
 
         if ($request->filled('characteristic')) {
-            $characteristics = array_filter(explode(',', $request->get('characteristic')));
+            $characteristics = Search::filterList($request->get('characteristic'));
             if ($request->get('characteristic_logic') === 'or') {
                 $query->whereHas('characteristics', fn ($q) => $q->whereIn('slug', $characteristics));
             } else {
-                foreach ($characteristics as $ch) {
-                    $query->whereHas('characteristics', fn ($q) => $q->where('slug', $ch));
-                }
+                Search::whereHasAll($query, 'characteristics', 'slug', $characteristics);
             }
         }
 
         if ($request->filled('characteristic_exclude')) {
-            $excluded = array_filter(explode(',', $request->get('characteristic_exclude')));
+            $excluded = Search::filterList($request->get('characteristic_exclude'));
             $query->whereDoesntHave('characteristics', fn ($q) => $q->whereIn('slug', $excluded));
         }
 
         if ($request->filled('faction_exclude')) {
-            $excluded = array_filter(explode(',', $request->get('faction_exclude')));
+            $excluded = Search::filterList($request->get('faction_exclude'));
             $query->whereNotIn('faction', $excluded);
         }
 
@@ -161,7 +157,7 @@ class SearchController extends Controller
 
         // Boolean "is:" filters
         if ($request->filled('is')) {
-            foreach (array_filter(explode(',', $request->get('is'))) as $isFilter) {
+            foreach (Search::filterList($request->get('is')) as $isFilter) {
                 match ($isFilter) {
                     'totem' => $query->whereExists(function ($sq) {
                         $sq->select(\DB::raw(1))->from('characters as c2')->whereColumn('c2.has_totem_id', 'characters.id');
@@ -176,7 +172,7 @@ class SearchController extends Controller
 
         // Boolean "has:" filters
         if ($request->filled('has')) {
-            foreach (array_filter(explode(',', $request->get('has'))) as $hasFilter) {
+            foreach (Search::filterList($request->get('has')) as $hasFilter) {
                 match ($hasFilter) {
                     'totem' => $query->whereNotNull('has_totem_id'),
                     'trigger' => $query->whereHas('actions', fn ($q) => $q->whereHas('triggers')),
@@ -192,7 +188,7 @@ class SearchController extends Controller
         // Stat comparison: defense>willpower, health>=cost, etc.
         if ($request->filled('stat_compare')) {
             $validStats = ['cost', 'health', 'speed', 'defense', 'willpower', 'size', 'count'];
-            foreach (array_filter(explode(',', $request->get('stat_compare'))) as $comparison) {
+            foreach (Search::filterList($request->get('stat_compare')) as $comparison) {
                 if (preg_match('/^(\w+)(>=|<=|>|<|=)(\w+)$/', $comparison, $m)) {
                     if (in_array($m[1], $validStats) && in_array($m[3], $validStats)) {
                         $query->whereColumn($m[1], $m[2], $m[3]);
@@ -292,21 +288,21 @@ class SearchController extends Controller
             // so a "Arcanists + has a Trigger" search would return Bayou
             // upgrades with triggers. Mirror the character-side logic 1:1.
             if ($request->filled('faction')) {
-                $factions = array_filter(explode(',', $request->get('faction')));
+                $factions = Search::filterList($request->get('faction'));
                 if ($factions) {
                     $upgradeQuery->whereIn('faction', $factions);
                 }
             }
 
             if ($request->filled('faction_exclude')) {
-                $excluded = array_filter(explode(',', $request->get('faction_exclude')));
+                $excluded = Search::filterList($request->get('faction_exclude'));
                 if ($excluded) {
                     $upgradeQuery->whereNotIn('faction', $excluded);
                 }
             }
 
             if ($request->filled('keyword')) {
-                $keywords = array_filter(explode(',', $request->get('keyword')));
+                $keywords = Search::filterList($request->get('keyword'));
                 if ($request->get('keyword_logic') === 'or') {
                     $upgradeQuery->whereHas('keywords', fn ($q) => $q->whereIn('slug', $keywords));
                 } else {
@@ -317,7 +313,7 @@ class SearchController extends Controller
             }
 
             if ($request->filled('keyword_exclude')) {
-                $excluded = array_filter(explode(',', $request->get('keyword_exclude')));
+                $excluded = Search::filterList($request->get('keyword_exclude'));
                 if ($excluded) {
                     $upgradeQuery->whereDoesntHave('keywords', fn ($q) => $q->whereIn('slug', $excluded));
                 }
@@ -526,7 +522,7 @@ class SearchController extends Controller
         }
 
         if ($request->filled('faction')) {
-            $factions = array_filter(explode(',', $request->get('faction')));
+            $factions = Search::filterList($request->get('faction'));
             if ($factions) {
                 $query->whereIn('faction', $factions);
             }
@@ -546,39 +542,35 @@ class SearchController extends Controller
         }
 
         if ($request->filled('keyword')) {
-            $keywords = array_filter(explode(',', $request->get('keyword')));
+            $keywords = Search::filterList($request->get('keyword'));
             if ($request->get('keyword_logic') === 'or') {
                 $query->whereHas('keywords', fn ($q) => $q->whereIn('slug', $keywords));
             } else {
-                foreach ($keywords as $kw) {
-                    $query->whereHas('keywords', fn ($q) => $q->where('slug', $kw));
-                }
+                Search::whereHasAll($query, 'keywords', 'slug', $keywords);
             }
         }
 
         if ($request->filled('keyword_exclude')) {
-            $excluded = array_filter(explode(',', $request->get('keyword_exclude')));
+            $excluded = Search::filterList($request->get('keyword_exclude'));
             $query->whereDoesntHave('keywords', fn ($q) => $q->whereIn('slug', $excluded));
         }
 
         if ($request->filled('characteristic')) {
-            $characteristics = array_filter(explode(',', $request->get('characteristic')));
+            $characteristics = Search::filterList($request->get('characteristic'));
             if ($request->get('characteristic_logic') === 'or') {
                 $query->whereHas('characteristics', fn ($q) => $q->whereIn('slug', $characteristics));
             } else {
-                foreach ($characteristics as $ch) {
-                    $query->whereHas('characteristics', fn ($q) => $q->where('slug', $ch));
-                }
+                Search::whereHasAll($query, 'characteristics', 'slug', $characteristics);
             }
         }
 
         if ($request->filled('characteristic_exclude')) {
-            $excluded = array_filter(explode(',', $request->get('characteristic_exclude')));
+            $excluded = Search::filterList($request->get('characteristic_exclude'));
             $query->whereDoesntHave('characteristics', fn ($q) => $q->whereIn('slug', $excluded));
         }
 
         if ($request->filled('is')) {
-            foreach (array_filter(explode(',', $request->get('is'))) as $isFilter) {
+            foreach (Search::filterList($request->get('is')) as $isFilter) {
                 match ($isFilter) {
                     'totem' => $query->whereExists(function ($sq) {
                         $sq->select(\DB::raw(1))->from('characters as c2')->whereColumn('c2.has_totem_id', 'characters.id');
@@ -592,7 +584,7 @@ class SearchController extends Controller
         }
 
         if ($request->filled('has')) {
-            foreach (array_filter(explode(',', $request->get('has'))) as $hasFilter) {
+            foreach (Search::filterList($request->get('has')) as $hasFilter) {
                 match ($hasFilter) {
                     'totem' => $query->whereNotNull('has_totem_id'),
                     'trigger' => $query->whereHas('actions', fn ($q) => $q->whereHas('triggers')),
@@ -607,7 +599,7 @@ class SearchController extends Controller
 
         if ($request->filled('stat_compare')) {
             $validStats = ['cost', 'health', 'speed', 'defense', 'willpower', 'size', 'count'];
-            foreach (array_filter(explode(',', $request->get('stat_compare'))) as $comparison) {
+            foreach (Search::filterList($request->get('stat_compare')) as $comparison) {
                 if (preg_match('/^(\w+)(>=|<=|>|<|=)(\w+)$/', $comparison, $m)) {
                     if (in_array($m[1], $validStats) && in_array($m[3], $validStats)) {
                         $query->whereColumn($m[1], $m[2], $m[3]);
@@ -655,7 +647,7 @@ class SearchController extends Controller
         $validValues = array_column(GameModeTypeEnum::cases(), 'value');
 
         if ($request->filled('game_mode_type')) {
-            $modes = array_intersect(array_filter(explode(',', $request->get('game_mode_type'))), $validValues);
+            $modes = array_intersect(Search::filterList($request->get('game_mode_type')), $validValues);
             if ($modes) {
                 $query->whereIn('game_mode_type', $modes);
             } else {
@@ -666,7 +658,7 @@ class SearchController extends Controller
         }
 
         if ($request->filled('game_mode_type_exclude')) {
-            $excluded = array_intersect(array_filter(explode(',', $request->get('game_mode_type_exclude'))), $validValues);
+            $excluded = array_intersect(Search::filterList($request->get('game_mode_type_exclude')), $validValues);
             if ($excluded) {
                 $query->whereNotIn('game_mode_type', $excluded);
             }
@@ -763,11 +755,17 @@ class SearchController extends Controller
             return;
         }
 
-        foreach (explode(';', $request->get('or_group')) as $group) {
+        // Bounded like Search::filterList(): a handful of groups of a handful of pairs, each value short (a longer one is not a slug).
+        $raw = $request->get('or_group');
+        if (! is_string($raw)) {
+            return;
+        }
+
+        foreach (array_slice(explode(';', $raw), 0, 5) as $group) {
             $conditions = [];
-            foreach (explode(',', $group) as $pair) {
+            foreach (array_slice(explode(',', $group), 0, 10) as $pair) {
                 [$field, $value] = array_pad(explode(':', $pair, 2), 2, null);
-                if ($field && $value !== null && $value !== '' && in_array($field, $supportedFields, true)) {
+                if ($field && $value !== null && $value !== '' && mb_strlen($value) <= Search::MAX_VALUE_LENGTH && in_array($field, $supportedFields, true)) {
                     $conditions[] = [$field, $value];
                 }
             }
@@ -802,11 +800,11 @@ class SearchController extends Controller
 
     private function applyActionFilterGroup($query, Request $request): void
     {
-        $actions = $request->filled('action') ? array_filter(explode(',', $request->get('action'))) : [];
+        $actions = $request->filled('action') ? Search::filterList($request->get('action')) : [];
         $logic = $request->get('action_logic', 'or');
 
         if (count($actions) > 1 && $logic === 'and') {
-            foreach ($actions as $actionName) {
+            foreach (array_slice($actions, 0, Search::MAX_AND_CLAUSES) as $actionName) {
                 $query->whereHas('actions', function ($q) use ($actionName, $request) {
                     $q->where('name', $actionName);
                     $this->applyActionSubFilters($q, $request);
@@ -826,11 +824,11 @@ class SearchController extends Controller
 
     private function applyAbilityFilterGroup($query, Request $request): void
     {
-        $abilities = $request->filled('ability') ? array_filter(explode(',', $request->get('ability'))) : [];
+        $abilities = $request->filled('ability') ? Search::filterList($request->get('ability')) : [];
         $logic = $request->get('ability_logic', 'or');
 
         if (count($abilities) > 1 && $logic === 'and') {
-            foreach ($abilities as $abilityName) {
+            foreach (array_slice($abilities, 0, Search::MAX_AND_CLAUSES) as $abilityName) {
                 $query->whereHas('abilities', function ($q) use ($abilityName, $request) {
                     $q->where('name', $abilityName);
                     $this->applyAbilitySubFilters($q, $request);
@@ -850,11 +848,11 @@ class SearchController extends Controller
 
     private function applyTriggerFilterGroup($query, Request $request): void
     {
-        $triggers = $request->filled('trigger') ? array_filter(explode(',', $request->get('trigger'))) : [];
+        $triggers = $request->filled('trigger') ? Search::filterList($request->get('trigger')) : [];
         $logic = $request->get('trigger_logic', 'or');
 
         if (count($triggers) > 1 && $logic === 'and') {
-            foreach ($triggers as $triggerName) {
+            foreach (array_slice($triggers, 0, Search::MAX_AND_CLAUSES) as $triggerName) {
                 $query->whereHas('actions', fn ($aq) => $aq->whereHas('triggers', function ($q) use ($triggerName, $request) {
                     $q->where('name', $triggerName);
                     $this->applyTriggerSubFilters($q, $request);

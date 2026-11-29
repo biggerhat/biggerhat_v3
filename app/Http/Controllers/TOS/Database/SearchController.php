@@ -359,19 +359,17 @@ class SearchController extends Controller
 
         // Allegiance multi (AND/OR + exclude).
         if ($request->filled('allegiance')) {
-            $slugs = array_filter(explode(',', (string) $request->get('allegiance')));
+            $slugs = Search::filterList($request->get('allegiance'));
             if ($slugs) {
                 if ($request->get('allegiance_logic') === 'or') {
                     $query->whereHas('allegiances', fn ($q) => $q->whereIn('slug', $slugs));
                 } else {
-                    foreach ($slugs as $slug) {
-                        $query->whereHas('allegiances', fn ($q) => $q->where('slug', $slug));
-                    }
+                    Search::whereHasAll($query, 'allegiances', 'slug', $slugs);
                 }
             }
         }
         if ($request->filled('allegiance_exclude')) {
-            $excluded = array_filter(explode(',', (string) $request->get('allegiance_exclude')));
+            $excluded = Search::filterList($request->get('allegiance_exclude'));
             if ($excluded) {
                 $query->whereDoesntHave('allegiances', fn ($q) => $q->whereIn('slug', $excluded));
             }
@@ -384,19 +382,17 @@ class SearchController extends Controller
 
         // Special rule multi (AND/OR + exclude).
         if ($request->filled('special_rule')) {
-            $slugs = array_filter(explode(',', (string) $request->get('special_rule')));
+            $slugs = Search::filterList($request->get('special_rule'));
             if ($slugs) {
                 if ($request->get('special_rule_logic') === 'or') {
                     $query->whereHas('specialUnitRules', fn ($q) => $q->whereIn('slug', $slugs));
                 } else {
-                    foreach ($slugs as $slug) {
-                        $query->whereHas('specialUnitRules', fn ($q) => $q->where('slug', $slug));
-                    }
+                    Search::whereHasAll($query, 'specialUnitRules', 'slug', $slugs);
                 }
             }
         }
         if ($request->filled('special_rule_exclude')) {
-            $excluded = array_filter(explode(',', (string) $request->get('special_rule_exclude')));
+            $excluded = Search::filterList($request->get('special_rule_exclude'));
             if ($excluded) {
                 $query->whereDoesntHave('specialUnitRules', fn ($q) => $q->whereIn('slug', $excluded));
             }
@@ -470,7 +466,7 @@ class SearchController extends Controller
                     $q->whereSearch('name', $request->get('action_name'));
                 }
                 if ($request->filled('action_type')) {
-                    $types = array_filter(explode(',', (string) $request->get('action_type')));
+                    $types = Search::filterList($request->get('action_type'));
                     if ($types) {
                         $q->whereHas('typeLinks', fn ($qq) => $qq->whereIn('type', $types));
                     }
@@ -546,7 +542,7 @@ class SearchController extends Controller
 
         // Boolean has: filters.
         if ($request->filled('has')) {
-            foreach (array_filter(explode(',', (string) $request->get('has'))) as $hasFilter) {
+            foreach (Search::filterList($request->get('has')) as $hasFilter) {
                 match ($hasFilter) {
                     'commander' => $query->whereHas('specialUnitRules', fn ($q) => $q->where('slug', 'commander')),
                     'sculpts' => $query->whereHas('sculpts'),
@@ -688,19 +684,17 @@ class SearchController extends Controller
     private function applyAllegianceFilterToBelongsToMany(Builder $query, Request $request): void
     {
         if ($request->filled('allegiance')) {
-            $slugs = array_filter(explode(',', (string) $request->get('allegiance')));
+            $slugs = Search::filterList($request->get('allegiance'));
             if ($slugs) {
                 if ($request->get('allegiance_logic') === 'or') {
                     $query->whereHas('allegiances', fn ($q) => $q->whereIn('slug', $slugs));
                 } else {
-                    foreach ($slugs as $slug) {
-                        $query->whereHas('allegiances', fn ($q) => $q->where('slug', $slug));
-                    }
+                    Search::whereHasAll($query, 'allegiances', 'slug', $slugs);
                 }
             }
         }
         if ($request->filled('allegiance_exclude')) {
-            $excluded = array_filter(explode(',', (string) $request->get('allegiance_exclude')));
+            $excluded = Search::filterList($request->get('allegiance_exclude'));
             if ($excluded) {
                 $query->whereDoesntHave('allegiances', fn ($q) => $q->whereIn('slug', $excluded));
             }
@@ -716,13 +710,13 @@ class SearchController extends Controller
     private function applyAllegianceFilterToBelongsTo(Builder $query, Request $request, string $relation): void
     {
         if ($request->filled('allegiance')) {
-            $slugs = array_filter(explode(',', (string) $request->get('allegiance')));
+            $slugs = Search::filterList($request->get('allegiance'));
             if ($slugs) {
                 $query->whereHas($relation, fn ($q) => $q->whereIn('slug', $slugs));
             }
         }
         if ($request->filled('allegiance_exclude')) {
-            $excluded = array_filter(explode(',', (string) $request->get('allegiance_exclude')));
+            $excluded = Search::filterList($request->get('allegiance_exclude'));
             if ($excluded) {
                 $query->where(function ($qq) use ($relation, $excluded) {
                     $qq->whereDoesntHave($relation, fn ($q) => $q->whereIn('slug', $excluded))

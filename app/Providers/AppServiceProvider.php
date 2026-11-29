@@ -77,6 +77,16 @@ class AppServiceProvider extends ServiceProvider
             ? Limit::none()
             : Limit::perMinute(30)->by($request->ip()));
 
+        // Advanced Search needs no login and each request can mean many subqueries (see App\Support\Search::filterList()), so it is limited per IP.
+        // 60 a minute covers real interactive filtering; the CSV export is heavier and gets less. Off in the tests for the reason above.
+        RateLimiter::for('search', fn (Request $request) => $this->app->environment('testing')
+            ? Limit::none()
+            : Limit::perMinute(60)->by($request->ip()));
+
+        RateLimiter::for('search-export', fn (Request $request) => $this->app->environment('testing')
+            ? Limit::none()
+            : Limit::perMinute(20)->by($request->ip()));
+
         // opcodesio/log-viewer authorization gate. Same super_admin bar as
         // Telescope — these are both diagnostics surfaces, not for content
         // creators or other limited roles.

@@ -222,10 +222,11 @@ Route::get('/feedback', [FeedbackController::class, 'show'])->name('feedback.sho
 // a motivated user follow up on a bug or file multiple reports in a session.
 Route::post('/feedback', [FeedbackController::class, 'store'])->middleware('throttle:5,60')->name('feedback.store');
 
-Route::get('/advanced', [SearchController::class, 'view'])->name('search.view');
+// Rate limited per IP and given a database time limit: the page needs no login and builds its query from the URL (App\Support\Search).
+Route::get('/advanced', [SearchController::class, 'view'])->middleware(['throttle:search', 'search.time'])->name('search.view');
 Route::post('/advanced/save', [SearchController::class, 'saveSearch'])->name('search.save')->middleware('auth');
 Route::delete('/advanced/saved/{savedSearch}', [SearchController::class, 'deleteSavedSearch'])->name('search.delete')->middleware('auth');
-Route::get('/advanced/export', [SearchController::class, 'export'])->name('search.export');
+Route::get('/advanced/export', [SearchController::class, 'export'])->middleware(['throttle:search-export', 'search.time'])->name('search.export');
 
 Route::prefix('characters')->name('characters.')->group(function () {
     Route::get('/{character}/{miniature:id}/{slug}', [CharacterController::class, 'view'])->name('view');

@@ -5,6 +5,7 @@ use App\Models\Character;
 use App\Models\Keyword;
 use App\Models\Miniature;
 use App\Models\Upgrade;
+use Illuminate\Support\Facades\DB;
 use Inertia\Testing\AssertableInertia;
 
 beforeEach(function () {
@@ -245,4 +246,70 @@ it('applies multiple semicolon-separated or_groups, each ANDed together', functi
         ->all();
 
     expect($names)->toBe(['Matches Both']);
+});
+
+// --- Bounded filters: Advanced Search needs no login, so one URL must not be able to build a query the database cannot finish. ---
+
+it('requires every keyword of a list for characters in AND mode with a single subquery', function () {
+    $student = Keyword::factory()->create(['name' => 'student']);
+    $performer = Keyword::factory()->create(['name' => 'performer']);
+
+    $both = ($this->makeCharacter)(['name' => 'Both Keywords']);
+    $both->keywords()->attach([$student->id, $performer->id]);
+    ($this->makeCharacter)(['name' => 'One Keyword'])->keywords()->attach($student->id);
+    ($this->makeCharacter)(['name' => 'No Keyword']);
+
+    DB::enableQueryLog();
+    $response = $this->get(route('search.view', ['keyword' => 'student,performer']))->assertOk();
+
+    $names = collect($response->viewData('page')['props']['results']['data'])->where('result_type', 'character')->pluck('name')->all();
+    expect($names)->toBe(['Both Keywords']);
+
+    // One subquery for the whole list, not one per keyword (that is what MySQL could not plan once a request listed a few dozen).
+    $mostExists = collect(DB::getQueryLog())->map(fn ($q) => substr_count($q['query'], 'exists'))->max();
+    expect($mostExists)->toBeLessThanOrEqual(2);
+});
+
+it('answers a request with hundreds of filter values in a bounded query', function () {
+    ($this->makeCharacter)(['name' => 'Anyone']);
+    $many = fn (string $prefix, int $count) => implode(',', array_map(fn ($i) => $prefix.$i, range(1, $count)));
+
+    DB::enableQueryLog();
+    foreach ([
+        'keyword' => $many('k', 800),
+        'characteristic' => $many('c', 800),
+        'keyword_exclude' => $many('k', 800),
+        'action_logic' => 'and',
+        'action' => $many('a', 800),
+        'ability_logic' => 'and',
+        'ability' => $many('a', 800),
+        'trigger_logic' => 'and',
+        'trigger' => $many('t', 800),
+        'is' => implode(',', array_fill(0, 800, 'versatile')),
+        'or_group' => $many('keyword:k', 400),
+    ] as $key => $value) {
+        DB::flushQueryLog();
+        $this->get(route('search.view', [$key => $value]))->assertOk();
+
+        $longest = collect(DB::getQueryLog())->map(fn ($q) => strlen($q['query']))->max();
+        expect($longest)->toBeLessThan(20_000, "{$key} built a {$longest}-byte query");
+    }
+});
+
+it('does not fail on an array or an enormous value in a filter', function () {
+    ($this->makeCharacter)(['name' => 'Anyone']);
+
+    $this->get('/advanced?keyword[]=a&keyword[]=b&faction[]=guild')->assertOk();
+    $this->get('/advanced?keyword='.str_repeat('x', 5000))->assertOk();
+    $this->get('/advanced?or_group[]=keyword:a,faction:guild')->assertOk();
+});
+
+it('holds the filters that are one subquery each to a few', function () {
+    ($this->makeCharacter)(['name' => 'Anyone']);
+
+    DB::enableQueryLog();
+    $this->get(route('search.view', ['action_logic' => 'and', 'action' => 'a,b,c,d,e,f,g,h,i,j']))->assertOk();
+
+    $mostExists = collect(DB::getQueryLog())->map(fn ($q) => substr_count($q['query'], 'exists'))->max();
+    expect($mostExists)->toBeLessThanOrEqual(App\Support\Search::MAX_AND_CLAUSES + 2);
 });

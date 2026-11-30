@@ -188,3 +188,16 @@ deployments with centerline, markers, impassable placement, table-edge clamping,
 
 ## Rules review follow-up (2026-11): done
 Engagement (marker, explanation, halved Walk), Remains markers on a kill, summoned models placed with a tap, what is near a marker (peons ignored), hand maximum by game mode, the turn sequence (initiative, whose activation, passing), the round clock, scheme model/marker picked on the board, a turn-end look back, and live observer updates. Not done: Charge and Push as movement kinds, a strategy scoring helper (waits for structured strategy data), summon placement "within X of the summoner" (the summoner is not recorded), replace-on-death on the board, upgrades and injuries on the board. See docs/features/game-tracker.md for where each lives.
+
+## Beta feedback, Nov 30 2026
+
+- **Practice Fate deck survives a refresh** (`useLocalFate`, key `tabletop-fate-v1`; `createLocalFate().save()/load()` in `lib/fate/fate.ts`, refusing anything that is not two whole decks). A game's deck was already on the server. Resetting the table clears it.
+- **Undo for models** (`moveHistory`, `undoMove()` in `TabletopBoard.vue`): the position before each dropped drag, up to 50, from the Undo button or Ctrl/Cmd+Z (not while typing; in the Terrain tab it is the terrain undo). Not covered: adding, removing, and arrow-key moves; a game board's undo goes through the same `moved` event, so it syncs like a drag.
+- **A leg that clips a taller piece climbs it** (`peakAlongLeg()` in `geometry.ts`, used by `trailCost`): a Walk or Charge from ground to ground that crosses the corner of a Ht 2 building used to cost nothing, as only the two ends were looked at. Now the highest climbable surface under the base along the leg is a waypoint, so the climb (and the drop on the far side) counts against the Walk. Flight, Jump, Place and stairs/ramps are unchanged. Open question: whether a Charge may climb at all (the Comprehensive Rules Guide only says "a straight line").
+- **Snap markers to table lines** (`snapToTableLocation()`, `TABLE_LOCATIONS`; a switch beside "Show table lines", kept on this device): a marker dropped within 2" of the middle of the table or of a quarter lands exactly on it.
+- **Dimmed levels** (Level shown): the fill is faint but the outline stays, dashed and slightly heavier, and the "Ht" label is at 45%, so the level is not mistaken for empty ground.
+- **Random table** is reachable from a "Random table" button next to "Load table"; both open the same window, which no longer needs the viewer's saved tables to be loaded.
+- **Fate deck dock**: on a wide screen the button floats bottom left and the mat opens as a window above it (`FateDock`, `floatOnDesktop`, default on; the play screen passes `floating: false` and is unchanged).
+- Migration `2026_11_30_130000_ensure_general_markers_exist` adds Scheme, Remains and Strategy markers where the markers table has none (Remains is the M4E corpse/scrap marker).
+- "Start over" in the step-move bar is now **Confirm move** (same behaviour).
+- Not done: per-model terrain defaults from Flight, Incorporeal, Unimpeded and similar (5b; the reporter said to come back to it), and a Fate mat laid out like TTS (opponent hand, decks, conflict spaces, discard piles, my hand) beyond moving the existing mat to a floating window.

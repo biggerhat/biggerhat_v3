@@ -36,6 +36,9 @@ import {
     interiorShape,
     moveOpening,
     overRamp,
+    peakAlongLeg,
+    snapToTableLocation,
+    TABLE_LOCATIONS,
     openingSpan,
     wallProblem,
     wallSegments,
@@ -96,6 +99,8 @@ import {
     ChevronDown,
     CircleHelp,
     Eye,
+    Dices,
+    Undo2,
     FolderOpen,
     Lock,
     LockOpen,
@@ -117,7 +122,7 @@ import {
 import { useFactionColor } from '@/composables/useFactionColor';
 import { GAME_ICONS } from '@/lib/gameIcons';
 import { RED_JOKER, SUITS, cardFace, cardLabel, cardSuit, type FateFeed, type FateFlip } from '@/lib/fate/fate';
-import { useMediaQuery } from '@vueuse/core';
+import { useEventListener, useMediaQuery } from '@vueuse/core';
 import { computed, defineAsyncComponent, nextTick, onBeforeUnmount, onMounted, ref, shallowReactive, shallowRef, watch } from 'vue';
 
 // Opened on demand, so they are split out of the board's own chunk and loaded in the background: the terrain editor (its own tab), the table
@@ -540,12 +545,24 @@ watch(showBadges, (on) => {
     }
 });
 /** The middle of each 18" quarter of the table (p.60). */
-const QUARTER_CENTRES = [
-    { x: TABLE_SIZE / 4, y: TABLE_SIZE / 4 },
-    { x: (TABLE_SIZE * 3) / 4, y: TABLE_SIZE / 4 },
-    { x: TABLE_SIZE / 4, y: (TABLE_SIZE * 3) / 4 },
-    { x: (TABLE_SIZE * 3) / 4, y: (TABLE_SIZE * 3) / 4 },
-];
+const QUARTER_CENTRES = TABLE_LOCATIONS.slice(1);
+/** Markers dropped near the middle of the table or of a quarter land exactly on it, so setup is not by eye. Kept on this device. */
+const SNAP_KEY = 'tabletop-snap-markers';
+const snapMarkers = ref(false);
+onMounted(() => {
+    try {
+        snapMarkers.value = localStorage.getItem(SNAP_KEY) === '1';
+    } catch {
+        // storage unavailable: off
+    }
+});
+watch(snapMarkers, (on) => {
+    try {
+        localStorage.setItem(SNAP_KEY, on ? '1' : '0');
+    } catch {
+        // ignore
+    }
+});
 const variant = ref(props.deploymentVariant ?? 0);
 watch(
     () => props.deploymentVariant,
@@ -621,7 +638,16 @@ const trailCost = computed(() => {
     const flat = t.kind !== 'walk' && t.kind !== 'charge';
     const raw = [...t.path, { x: t.to.x, y: t.to.y, elev: elevationOf(token) }].map((q) => (flat ? { ...q, elev: 0 } : q));
     // a leg over stairs or a ramp costs no climb and is no fall
-    const points = flat ? raw : raw.map((q, i) => (i > 0 && overRamp(raw[i - 1], q, t.baseMm, worldTerrain.value) ? { ...q, ramp: true } : q));
+    const marked: { x: number; y: number; elev: number; spent?: number; ramp?: boolean }[] = flat
+        ? raw
+        : raw.map((q, i) => (i > 0 && overRamp(raw[i - 1], q, t.baseMm, worldTerrain.value) ? { ...q, ramp: true } : q));
+    // a leg that clips a taller piece on the way (up and over a corner) still climbs it, then drops on the far side
+    const points = flat
+        ? marked
+        : marked.flatMap((q, i) => {
+              const peak = i > 0 && !q.ramp && !token.marker ? peakAlongLeg(marked[i - 1], q, t.baseMm, worldTerrain.value) : null;
+              return peak ? [peak, q] : [q];
+          });
     const flown = pathCost(points);
     // What a Walk meets on the way: severe terrain costs double, hazardous terrain is triggered, impassable terrain is in the way. A model that
     // ignores terrain (Flight) or is placed is not asked.
@@ -1370,7 +1396,7 @@ function gripAt(p: Point): boolean {
 
 const pointers = new Map<number, Point>();
 let drag:
-    | { kind: 'token'; id: string; dx: number; dy: number; startElevation: number }
+    | { kind: 'token'; id: string; dx: number; dy: number; startElevation: number; before: { x: number; y: number; under?: boolean } }
     | { kind: 'piece'; id: string; from: Point; original: TerrainPiece; before: TerrainPiece[]; moved: boolean }
     | {
           kind: 'handle';
@@ -1664,6 +1690,40 @@ function cancelMove() {
     }
     trail.value = null;
 }
+/** Where models were before each drop, newest last, so Undo (or Ctrl+Z) can put the last moves back, like Vassal. Kept for this visit only. */
+const moveHistory = ref<{ id: string; x: number; y: number; under?: boolean }[]>([]);
+function rememberMove(t: Token, before: { x: number; y: number; under?: boolean }) {
+    moveHistory.value = [...moveHistory.value.slice(-49), { id: t.id, ...before }];
+}
+/** Put the last moved model back where it was. A model that has since been removed is skipped. */
+function undoMove() {
+    let last = moveHistory.value.at(-1);
+    while (last && !tokens.value.some((x) => x.id === last!.id && !x.locked)) {
+        moveHistory.value = moveHistory.value.slice(0, -1);
+        last = moveHistory.value.at(-1);
+    }
+    if (!last) return;
+    moveHistory.value = moveHistory.value.slice(0, -1);
+    const t = tokens.value.find((x) => x.id === last!.id);
+    if (!t) return;
+    t.x = last.x;
+    t.y = last.y;
+    if (last.under) t.under = true;
+    else delete t.under;
+    trail.value = null;
+    emit('moved', { ...t });
+    selectedId.value = t.id;
+    note.value = `${t.name} is back where it was.`;
+}
+/** Ctrl+Z (Cmd+Z) anywhere on the page except while typing: takes back the last move, or the last terrain change in the Terrain tab. */
+useEventListener(window, 'keydown', (e: KeyboardEvent) => {
+    if (!(e.ctrlKey || e.metaKey) || e.shiftKey || e.altKey || e.key.toLowerCase() !== 'z' || props.readOnly) return;
+    const el = e.target instanceof HTMLElement ? e.target : null;
+    if (el && (el.isContentEditable || ['INPUT', 'TEXTAREA', 'SELECT'].includes(el.tagName))) return;
+    e.preventDefault();
+    if (mode.value === 'terrain') undoTerrain();
+    else undoMove();
+});
 /** Step move: take back the last leg (the first leg's undo is the same as cancelling the move). */
 function undoStep() {
     const tr = trail.value;
@@ -1819,7 +1879,14 @@ function onDown(e: PointerEvent) {
             drag = { kind: 'pan', last: { x: e.clientX, y: e.clientY } };
             return;
         }
-        drag = { kind: 'token', id: hit.id, dx: hit.x - p.x, dy: hit.y - p.y, startElevation: elevationOf(hit) };
+        drag = {
+            kind: 'token',
+            id: hit.id,
+            dx: hit.x - p.x,
+            dy: hit.y - p.y,
+            startElevation: elevationOf(hit),
+            before: { x: hit.x, y: hit.y, under: hit.under },
+        };
         legActive.value = true;
         const here = { x: hit.x, y: hit.y, elev: elevationOf(hit) };
         if (carryOn && trail.value) {
@@ -2113,7 +2180,15 @@ function onUp(e: PointerEvent) {
                 if (settleUnder(t, drag.startElevation, terrain.value)) t.under = true;
                 else delete t.under;
             }
+            if (t.marker && snapMarkers.value) {
+                const spot = snapToTableLocation(t);
+                if (spot) {
+                    t.x = spot.x;
+                    t.y = spot.y;
+                }
+            }
             emit('moved', { ...t });
+            if (Math.hypot(t.x - drag.before.x, t.y - drag.before.y) >= 0.05) rememberMove(t, drag.before);
             const now = elevationOf(t);
             const cost = trailCost.value?.cost ?? pathCost([{ x: t.x, y: t.y, elev: now }]);
             const legs = cost.legs;
@@ -2317,6 +2392,15 @@ const fmt = (n: number) => (Math.round(n * 10) / 10).toString();
                 <template v-if="activeTab === 'move'">
                     <div class="contents" data-testid="move-tools">
                         <Button
+                            variant="outline"
+                            size="sm"
+                            :disabled="readOnly || !moveHistory.length"
+                            title="Put the last moved model back (Ctrl+Z)"
+                            data-testid="move-undo"
+                            @click="undoMove"
+                            ><Undo2 class="mr-1 size-4" />Undo</Button
+                        >
+                        <Button
                             :variant="mode === 'ruler' ? 'default' : 'outline'"
                             size="sm"
                             title="Measure edge to edge: press on a model or a spot on the table and drag to another"
@@ -2492,7 +2576,7 @@ const fmt = (n: number) => (Math.round(n * 10) / 10).toString();
                         <g
                             v-for="surface in [...piece.surfaces].sort((a, b) => a.top - b.top)"
                             :key="surface.id"
-                            :opacity="dimmed(surface.top) ? 0.12 : cutaway(piece) ? 0.14 : 1"
+                            :opacity="cutaway(piece) ? 0.14 : 1"
                         >
                             <component
                                 :is="shapeTag(surface.shape)"
@@ -2507,8 +2591,11 @@ const fmt = (n: number) => (Math.round(n * 10) / 10).toString();
                                 :is="shapeTag(surface.shape)"
                                 v-bind="shapeAttrs(surface.shape)"
                                 :fill="textureOf(piece) ? texturedFill(surface.top) : surfaceFill(surface.top)"
+                                :fill-opacity="dimmed(surface.top) ? 0.25 : 1"
                                 :stroke="mode === 'terrain' && piece.id === selectedPieceId ? 'hsl(45 95% 55%)' : 'hsl(var(--foreground) / 0.55)'"
-                                :stroke-width="mode === 'terrain' && piece.id === selectedPieceId ? 0.22 : 0.07"
+                                :stroke-width="mode === 'terrain' && piece.id === selectedPieceId ? 0.22 : dimmed(surface.top) ? 0.1 : 0.07"
+                                :stroke-dasharray="dimmed(surface.top) ? '0.4 0.3' : undefined"
+                                :data-dimmed="dimmed(surface.top) ? 'true' : undefined"
                             />
                             <component
                                 :is="shapeTag(surface.shape)"
@@ -2522,6 +2609,7 @@ const fmt = (n: number) => (Math.round(n * 10) / 10).toString();
                                 :x="labelAt(surface.shape).x"
                                 :y="labelAt(surface.shape).y"
                                 v-if="surface.top > 0 && showHeights"
+                                :opacity="dimmed(surface.top) ? 0.45 : 1"
                                 font-size="0.62"
                                 fill="hsl(var(--foreground))"
                                 stroke="hsl(var(--background) / 0.7)"
@@ -3350,7 +3438,15 @@ const fmt = (n: number) => (Math.round(n * 10) / 10).toString();
                     >
                     <Button v-if="trail" size="sm" variant="outline" data-testid="step-undo" @click="undoStep">Undo step</Button>
                     <Button v-if="trail" size="sm" variant="outline" data-testid="step-cancel" @click="cancelMove">Cancel move</Button>
-                    <Button v-if="trail" size="sm" variant="outline" data-testid="step-reset" @click="trail = null">Start over</Button>
+                    <Button
+                        v-if="trail"
+                        size="sm"
+                        variant="outline"
+                        data-testid="step-reset"
+                        title="Keep the model where it is and finish this move"
+                        @click="trail = null"
+                        >Confirm move</Button
+                    >
                 </div>
                 <div v-if="guidedId" class="space-y-2 rounded-md border p-3 text-sm" data-testid="guide-panel">
                     <div class="flex items-center justify-between gap-2">
@@ -3466,16 +3562,19 @@ const fmt = (n: number) => (Math.round(n * 10) / 10).toString();
             <div v-show="activeTab === 'table'" role="tabpanel" aria-label="Table" class="space-y-4" data-testid="table-panel">
                 <section class="space-y-2" aria-labelledby="table-saved-h">
                     <h3 id="table-saved-h" class="text-sm font-semibold">Saved tables</h3>
-                    <div v-if="layouts !== undefined || layoutTarget" class="flex flex-wrap gap-2" data-testid="table-actions">
+                    <div class="flex flex-wrap gap-2" data-testid="table-actions">
+                        <Button size="sm" variant="outline" class="flex-1" :disabled="readOnly" data-testid="table-load" @click="loadOpen = true"
+                            ><FolderOpen class="mr-1.5 size-4" />Load table</Button
+                        >
                         <Button
-                            v-if="layouts !== undefined"
                             size="sm"
                             variant="outline"
                             class="flex-1"
                             :disabled="readOnly"
-                            data-testid="table-load"
+                            title="Roll a table built to the table guide"
+                            data-testid="table-random"
                             @click="loadOpen = true"
-                            ><FolderOpen class="mr-1.5 size-4" />Load table</Button
+                            ><Dices class="mr-1.5 size-4" />Random table</Button
                         >
                         <Button v-if="layoutTarget" size="sm" variant="outline" class="flex-1" data-testid="table-save" @click="saveOpen = true"
                             ><Save class="mr-1.5 size-4" />Save table</Button
@@ -3527,6 +3626,13 @@ const fmt = (n: number) => (Math.round(n * 10) / 10).toString();
                             >
                                 <input v-model="tableLines" type="checkbox" class="size-6 shrink-0" data-testid="table-lines-toggle" />
                                 <span>Show table lines <span class="text-muted-foreground">(centre axes and quarter centres)</span></span>
+                            </label>
+                            <label
+                                class="flex min-h-10 cursor-pointer items-center gap-2 text-sm"
+                                title="A marker dropped within 2 inches of the middle of the table or of a quarter lands exactly on it"
+                            >
+                                <input v-model="snapMarkers" type="checkbox" class="size-6 shrink-0" data-testid="snap-markers-toggle" />
+                                <span>Snap markers to table lines <span class="text-muted-foreground">(centre and quarter centres)</span></span>
                             </label>
                             <label
                                 class="flex min-h-10 cursor-pointer items-center gap-2 text-sm"
@@ -4319,9 +4425,8 @@ const fmt = (n: number) => (Math.round(n * 10) / 10).toString();
                 {{ selectionLabel }} · details ↓
             </button>
             <TableLoadDialog
-                v-if="layouts !== undefined"
                 v-model:open="loadOpen"
-                :layouts="layouts"
+                :layouts="layouts ?? []"
                 :loading="layoutsLoading"
                 :signed-in="!!signedIn"
                 :zones="zones"

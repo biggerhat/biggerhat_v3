@@ -754,6 +754,30 @@ export function createLocalFate(
             nextLog = 1;
             undo.length = 0;
         },
+        /** The whole deck (and what Undo can take back) as text, so a page refresh can pick the practice deck up where it was. */
+        save: (): string => JSON.stringify({ now: snapshot(), undo }),
+        /** Put back what save() wrote. False (and nothing changed) when the text is not a deck this version understands. */
+        load(text: string): boolean {
+            const keep = snapshot();
+            const keptUndo = [...undo];
+            try {
+                const saved = JSON.parse(text) as { now?: unknown; undo?: unknown };
+                if (typeof saved.now !== 'string') return false;
+                restore(saved.now);
+                const everyCardOnce = slots.every(
+                    (slot) => new Set(rows.filter((r) => r.slot === slot).map((r) => r.card)).size === allCards().length,
+                );
+                if (!everyCardOnce) throw new Error('not a whole deck');
+                undo.length = 0;
+                if (Array.isArray(saved.undo)) undo.push(...saved.undo.filter((u): u is string => typeof u === 'string').slice(-50));
+                return true;
+            } catch {
+                restore(keep);
+                undo.length = 0;
+                undo.push(...keptUndo);
+                return false;
+            }
+        },
         /** The history, newest first (a game reads the same from the server). */
         log: (): FateLogLine[] => history,
         /** Run an action as a slot. Answers like the server: the new state, any private result, or an error (and nothing changes). */

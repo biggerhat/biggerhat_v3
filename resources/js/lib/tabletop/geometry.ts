@@ -1611,6 +1611,53 @@ export function terrainAlongLeg(from: Pt, to: Pt, baseMm: number, pieces: Terrai
     return { severe: (severeSteps * Math.hypot(to.x - from.x, to.y - from.y)) / steps, hazardous: [...hazardous], impassable: [...impassable] };
 }
 
+/**
+ * The highest climbable surface a base would have to get over along a straight leg, when that is higher than both ends of the leg: a Walk or
+ * Charge that clips the corner of a Ht 2 building at an angle still climbs it (the model goes up, then down the far side), even though it
+ * starts and ends on the ground. null when the leg never rises above where it starts and ends. The point is where the highest ground is met.
+ */
+export function peakAlongLeg(
+    from: Pt & { elev: number },
+    to: Pt & { elev: number },
+    baseMm: number,
+    pieces: TerrainPiece[],
+): (Pt & { elev: number }) | null {
+    const length = Math.hypot(to.x - from.x, to.y - from.y);
+    const steps = Math.max(1, Math.ceil(length / 0.25));
+    const floor = Math.max(from.elev, to.elev);
+    let peak: (Pt & { elev: number }) | null = null;
+    for (let i = 1; i < steps; i++) {
+        const x = from.x + ((to.x - from.x) * i) / steps;
+        const y = from.y + ((to.y - from.y) * i) / steps;
+        const elev = restingSupport({ x, y, baseMm }, pieces).elevation;
+        if (elev > floor + 1e-9 && (!peak || elev > peak.elev)) peak = { x, y, elev };
+    }
+    return peak;
+}
+
+/** The table's reference locations: the middle of the table and the middle of each 18" quarter (p.60), where a marker is put by the book. */
+export const TABLE_LOCATIONS: Pt[] = [
+    { x: TABLE_SIZE / 2, y: TABLE_SIZE / 2 },
+    { x: TABLE_SIZE / 4, y: TABLE_SIZE / 4 },
+    { x: (TABLE_SIZE * 3) / 4, y: TABLE_SIZE / 4 },
+    { x: TABLE_SIZE / 4, y: (TABLE_SIZE * 3) / 4 },
+    { x: (TABLE_SIZE * 3) / 4, y: (TABLE_SIZE * 3) / 4 },
+];
+
+/** The reference location closest to a point, when one is within `within` inches (the table is crowded with them only at 18" apart, so the default is generous). */
+export function snapToTableLocation(p: Pt, within = 2): Pt | null {
+    let best: Pt | null = null;
+    let bestDistance = within;
+    for (const q of TABLE_LOCATIONS) {
+        const d = Math.hypot(p.x - q.x, p.y - q.y);
+        if (d <= bestDistance) {
+            best = q;
+            bestDistance = d;
+        }
+    }
+    return best ? { ...best } : null;
+}
+
 /** A whole path, a leg at a time. */
 export function terrainAlongPath(points: Pt[], baseMm: number, pieces: TerrainPiece[], ignores: string[] = []): LegTerrain {
     const out: LegTerrain = { severe: 0, hazardous: [], impassable: [] };

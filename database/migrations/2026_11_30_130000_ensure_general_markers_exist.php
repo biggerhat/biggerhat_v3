@@ -6,7 +6,7 @@ use Illuminate\Support\Str;
 
 /**
  * The tabletop offers every row of the markers table, and a table cannot be set up without the three markers every game uses (Comprehensive Rules
- * Guide, pp.45-46: Scheme markers, Remains markers made when a model is killed, and Strategy markers). A player asked where they were: if the
+ * Guide, Markers: Scheme markers, Remains markers made when a model is killed, and Strategy markers). A player asked where they were: if the
  * table has no row for one of them it gets one now. Rows that already exist (under "Scheme", "Scheme marker", and so on) are left alone.
  */
 return new class extends Migration
@@ -15,7 +15,7 @@ return new class extends Migration
     private const MARKERS = [
         'Scheme' => [30, false],
         'Remains' => [30, false],
-        'Strategy' => [50, true],
+        'Strategy' => [30, true], // a strategy's own markers say their size; the default is 30mm
     ];
 
     public function up(): void

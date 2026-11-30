@@ -19,7 +19,7 @@ it('gives the tabletop the Scheme, Remains and Strategy markers when the table h
         ->and($options['Strategy']['strategy'])->toBeTrue()
         ->and($options['Scheme']['strategy'])->toBeFalse()
         ->and($options['Scheme']['base_mm'])->toBe(30)
-        ->and($options['Strategy']['base_mm'])->toBe(50);
+        ->and($options['Strategy']['base_mm'])->toBe(30);
 });
 
 it('leaves a marker that already exists alone, under either name, and does nothing twice', function () {

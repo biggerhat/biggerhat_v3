@@ -198,6 +198,6 @@ Engagement (marker, explanation, halved Walk), Remains markers on a kill, summon
 - **Dimmed levels** (Level shown): the fill is faint but the outline stays, dashed and slightly heavier, and the "Ht" label is at 45%, so the level is not mistaken for empty ground.
 - **Random table** is reachable from a "Random table" button next to "Load table"; both open the same window, which no longer needs the viewer's saved tables to be loaded.
 - **Fate deck dock**: on a wide screen the button floats bottom left and the mat opens as a window above it (`FateDock`, `floatOnDesktop`, default on; the play screen passes `floating: false` and is unchanged).
-- Migration `2026_11_30_130000_ensure_general_markers_exist` adds Scheme, Remains and Strategy markers where the markers table has none (Remains is the M4E corpse/scrap marker).
+- Migration `2026_11_30_130000_ensure_general_markers_exist` adds Scheme, Remains and Strategy markers where the markers table has none, all 30mm (the guide's default marker base; a strategy's own markers say otherwise, so correct the Strategy row in the admin if needed). Remains is the M4E corpse/scrap marker (a friendly 30mm marker made when a model is killed).
 - "Start over" in the step-move bar is now **Confirm move** (same behaviour).
 - Not done: per-model terrain defaults from Flight, Incorporeal, Unimpeded and similar (5b; the reporter said to come back to it), and a Fate mat laid out like TTS (opponent hand, decks, conflict spaces, discard piles, my hand) beyond moving the existing mat to a floating window.

@@ -1635,7 +1635,7 @@ export function peakAlongLeg(
     return peak;
 }
 
-/** The table's reference locations: the middle of the table and the middle of each 18" quarter (p.60), where a marker is put by the book. */
+/** The table's reference locations: the Centerpoint (the exact centre of the table) and the middle of each Table Quarter (an 18" by 18" square, p.60). */
 export const TABLE_LOCATIONS: Pt[] = [
     { x: TABLE_SIZE / 2, y: TABLE_SIZE / 2 },
     { x: TABLE_SIZE / 4, y: TABLE_SIZE / 4 },

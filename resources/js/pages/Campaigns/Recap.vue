@@ -5,11 +5,13 @@ import SeoHead from '@/components/SeoHead.vue';
 import { Badge } from '@/components/ui/badge';
 import { Button } from '@/components/ui/button';
 import { Card, CardContent, CardHeader, CardTitle } from '@/components/ui/card';
-import { Link } from '@inertiajs/vue3';
-import { ScrollText } from 'lucide-vue-next';
+import { useConfirm } from '@/composables/useConfirm';
+import { Link, router } from '@inertiajs/vue3';
+import { ScrollText, Trash2 } from 'lucide-vue-next';
 
 interface Standing {
     id: number;
+    share_code: string;
     name: string;
     player: string | null;
     wins: number;
@@ -20,7 +22,11 @@ interface Standing {
 interface RecapGame {
     id: number;
     crew_a: string | null;
+    crew_a_code: string | null;
     crew_b: string;
+    crew_b_code: string | null;
+    played_at: string | null;
+    can_delete: boolean;
     vp_a: number;
     vp_b: number;
     winner: string | null;
@@ -29,11 +35,29 @@ interface RecapGame {
     injuries: { crew: string | null; model: string; injury: string }[];
 }
 
-defineProps<{
+const props = defineProps<{
     campaign: { id: number; name: string; status: string; current_week: number; length_weeks: number };
     standings: Standing[];
     weeks: { week: number; games: RecapGame[] }[];
 }>();
+
+const confirm = useConfirm();
+
+const arsenalUrl = (code: string) => route('campaigns.crews.arsenal.show', [props.campaign.id, code]);
+const playedOn = (iso: string | null) =>
+    iso ? new Date(iso).toLocaleDateString(undefined, { year: 'numeric', month: 'short', day: 'numeric' }) : null;
+
+const deleteGame = async (g: RecapGame) => {
+    const label = `${g.crew_a} ${g.vp_a} – ${g.vp_b} ${g.crew_b}`;
+    const ok = await confirm({
+        title: 'Delete this game?',
+        message: `${label} is removed from the Recap, and the scrip it paid and the win it counted are taken back. Injuries, equipment and advancements it already gave stay; fix those on the Arsenal sheet.`,
+        confirmLabel: 'Delete game',
+        destructive: true,
+    });
+    if (!ok) return;
+    router.delete(route('campaigns.recap.games.destroy', [props.campaign.id, g.id]), { preserveScroll: true });
+};
 </script>
 
 <template>
@@ -67,7 +91,7 @@ defineProps<{
                         <tr v-for="(row, i) in standings" :key="row.id" class="border-t">
                             <td class="py-2 pr-3 text-muted-foreground">{{ i + 1 }}</td>
                             <td class="py-2 pr-3">
-                                <div class="font-medium">{{ row.name }}</div>
+                                <Link :href="arsenalUrl(row.share_code)" class="font-medium hover:underline">{{ row.name }}</Link>
                                 <div v-if="row.player" class="text-xs text-muted-foreground">{{ row.player }}</div>
                             </td>
                             <td class="py-2 pr-3 text-right font-semibold tabular-nums">{{ row.wins }}</td>
@@ -91,14 +115,39 @@ defineProps<{
             <div class="grid gap-2 md:grid-cols-2">
                 <div v-for="g in w.games" :key="g.id" class="rounded-lg border bg-card px-3 py-2.5">
                     <div class="flex items-center justify-between gap-2 text-sm">
-                        <span :class="g.winner === g.crew_a ? 'font-semibold' : ''">{{ g.crew_a }}</span>
+                        <Link
+                            v-if="g.crew_a_code"
+                            :href="arsenalUrl(g.crew_a_code)"
+                            :class="g.winner === g.crew_a ? 'font-semibold' : ''"
+                            class="hover:underline"
+                            >{{ g.crew_a }}</Link
+                        >
+                        <span v-else :class="g.winner === g.crew_a ? 'font-semibold' : ''">{{ g.crew_a }}</span>
                         <span class="tabular-nums text-muted-foreground">{{ g.vp_a }} – {{ g.vp_b }}</span>
-                        <span :class="g.winner === g.crew_b ? 'font-semibold' : ''" class="text-right">{{ g.crew_b }}</span>
+                        <Link
+                            v-if="g.crew_b_code"
+                            :href="arsenalUrl(g.crew_b_code)"
+                            :class="g.winner === g.crew_b ? 'font-semibold' : ''"
+                            class="text-right hover:underline"
+                            >{{ g.crew_b }}</Link
+                        >
+                        <span v-else :class="g.winner === g.crew_b ? 'font-semibold' : ''" class="text-right">{{ g.crew_b }}</span>
                     </div>
-                    <div class="mt-1 flex flex-wrap gap-1.5 text-2xs">
+                    <div class="mt-1 flex flex-wrap items-center gap-1.5 text-2xs">
+                        <span v-if="playedOn(g.played_at)" class="text-muted-foreground">{{ playedOn(g.played_at) }}</span>
                         <Badge v-if="g.winner" variant="secondary">{{ g.winner }} won</Badge>
                         <Badge v-else variant="outline">No winner recorded</Badge>
                         <Badge v-if="g.withdrew" variant="outline">{{ g.withdrew }} withdrew</Badge>
+                        <Button
+                            v-if="g.can_delete"
+                            variant="ghost"
+                            size="icon"
+                            class="ml-auto size-6 text-muted-foreground hover:text-destructive"
+                            aria-label="Delete this game"
+                            @click="deleteGame(g)"
+                        >
+                            <Trash2 class="size-3.5" />
+                        </Button>
                     </div>
                     <ul v-if="g.injuries.length" class="mt-2 space-y-0.5 text-xs text-muted-foreground">
                         <li v-for="(inj, i) in g.injuries" :key="i">

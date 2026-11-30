@@ -1632,3 +1632,33 @@ it('a Corrupted Pawns item travels with its model and is annihilated with it (pg
     $model->update(['annihilated_at' => null]);
     expect($item->fresh()->annihilated_at)->toBeNull();
 });
+
+it('submitCampaignCrew adds 1 to the cost of a model holding an injury flagged as adding soulstone cost', function () {
+    [$userA, , , $crewA, , $game] = campaignGameSetup();
+
+    CustomCharacter::create([
+        'user_id' => $userA->id, 'campaign_crew_id' => $crewA->id, 'is_campaign_leader' => true, 'current' => true,
+        'share_code' => 'ldr-cost-01', 'name' => 'Mortimer Vance', 'display_name' => 'Mortimer Vance', 'slug' => 'mortimer-vance-cost',
+        'faction' => FactionEnum::Arcanists->value, 'health' => 14, 'defense' => 5, 'willpower' => 5, 'speed' => 6,
+    ]);
+    $stubborn = Character::factory()->create(['cost' => 6, 'faction' => FactionEnum::Arcanists->value]);
+    $plain = Character::factory()->create(['cost' => 6, 'faction' => FactionEnum::Arcanists->value]);
+    $withInjury = CampaignArsenalModel::factory()->create(['campaign_crew_id' => $crewA->id, 'character_id' => $stubborn->id]);
+    $without = CampaignArsenalModel::factory()->create(['campaign_crew_id' => $crewA->id, 'character_id' => $plain->id]);
+
+    // One injury is flagged (and not called Headstrong); a Headstrong-named row without the flag adds nothing.
+    $flagged = \App\Models\Upgrade::factory()->campaignInjury()->create(['name' => 'Stubborn', 'campaign_adds_soulstone_cost' => true]);
+    $named = \App\Models\Upgrade::factory()->campaignInjury()->create(['name' => 'Headstrong']);
+    \App\Models\Campaign\CampaignArsenalModelInjury::create(['campaign_arsenal_model_id' => $withInjury->id, 'injury_upgrade_id' => $flagged->id]);
+    \App\Models\Campaign\CampaignArsenalModelInjury::create(['campaign_arsenal_model_id' => $without->id, 'injury_upgrade_id' => $named->id]);
+
+    $this->actingAs($userA)
+        ->postJson(route('games.setup.campaign-crew', $game->uuid), ['arsenal_model_ids' => [$withInjury->id, $without->id]])
+        ->assertOk();
+
+    $player = $game->players()->where('user_id', $userA->id)->first();
+    $costs = \App\Models\GameCrewMember::where('game_id', $game->id)->where('game_player_id', $player->id)->whereIn('character_id', [$stubborn->id, $plain->id])->pluck('cost', 'character_id');
+
+    // Neither shares a keyword with the leader, so both carry the out-of-keyword +1 (6 + 1); the flagged injury adds one more.
+    expect($costs[$plain->id])->toBe(7)->and($costs[$stubborn->id])->toBe(8);
+});

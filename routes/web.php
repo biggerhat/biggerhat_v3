@@ -576,6 +576,7 @@ Route::prefix('games')->name('games.')->middleware(['auth', 'tracked.game'])->gr
         Route::post('/loot/attach', [GamePlayController::class, 'attachLoot'])->name('loot.attach');
         Route::post('/loot/yoink', [GamePlayController::class, 'yoinkLoot'])->name('loot.yoink');
         Route::patch('/scheme-notes', [GamePlayController::class, 'updateSchemeNotes'])->name('scheme-notes');
+        Route::patch('/scheme', [GamePlayController::class, 'changeScheme'])->name('scheme.change');
         Route::post('/turns', [GamePlayController::class, 'submitTurnScore'])->name('turns.store');
         Route::patch('/turns/{turn}/score', [GamePlayController::class, 'editTurnScore'])->name('turns.edit');
         Route::post('/complete', [GamePlayController::class, 'markComplete'])->name('complete');

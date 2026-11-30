@@ -3,16 +3,16 @@ export const STAGE_DOT: Record<string, string> = {
     unbuilt: 'bg-transparent ring-1 ring-inset ring-muted-foreground/70',
     built: 'bg-amber-600',
     primed: 'bg-sky-500',
-    painted: 'bg-violet-600',
     based: 'bg-emerald-600',
+    painted: 'bg-violet-600',
 };
 
 export const STAGE_LABEL: Record<string, string> = {
     unbuilt: 'unbuilt',
     built: 'built',
     primed: 'primed',
-    painted: 'painted',
     based: 'based',
+    painted: 'painted',
 };
 
 /** "2 painted, 1 unbuilt" for a list of stages, in stage order. */

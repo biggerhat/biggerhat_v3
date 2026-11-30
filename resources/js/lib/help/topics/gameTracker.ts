@@ -185,7 +185,7 @@ const gameTracker: HelpTopic = {
                 },
                 {
                     title: 'Scoring a turn',
-                    body: 'Record victory points as they happen. Under Victory points you will see Strategy points and Scheme points for the turn. When the turn is over, press Submit Turn (it shows your points) to open Confirm Turn: score this turn, check your current scheme, and choose your next one. Once you submit, the turn advances and cannot be undone from here.',
+                    body: 'Record victory points as they happen. Under Victory points you will see Strategy points and Scheme points for the turn. When the turn is over, press Submit Turn (it shows your points) to open Confirm Turn: score this turn, check your current scheme, and choose your next one. Once you submit, the turn advances and cannot be undone from here. A scored scheme needs a next scheme chosen before you can submit. If you picked the wrong scheme, press the pencil next to Your Scheme and choose the one you are really holding (your scheme notes for it start empty).',
                 },
                 {
                     title: 'Schemes through the game',

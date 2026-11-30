@@ -36,7 +36,7 @@ const collection: HelpTopic = {
             items: [
                 {
                     title: 'Stages',
-                    body: 'A model is Unbuilt, Built, Primed, Painted or Based (table ready), in that order. A painted model counts as built, and a based model counts as painted. Built and painted everywhere on the site (this page, your profile stats) are read from the stage.',
+                    body: 'A model is Unbuilt, Built, Primed, Based (table ready) or Painted, in that order: painting is the last step, so a painted model counts as built and based too. Built and painted everywhere on the site (this page, your profile stats) are read from the stage.',
                 },
                 {
                     title: 'The dots on a row',

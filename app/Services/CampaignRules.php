@@ -28,6 +28,26 @@ class CampaignRules
     }
 
     /**
+     * Extra soulstone cost from a model's injuries: 1 for each injury flagged `campaign_adds_soulstone_cost` (Headstrong, pg 34, 5 of R or M:
+     * "Increase this model's soulstone cost by 1"). The flag is on the injury's row, set by an admin, not read from its name. The book does not
+     * say the +1 is left out of the arsenal total, so it counts wherever a model's cost does: the arsenal size that sets the encounter size, and
+     * the cost of the crew when the model is hired into a game.
+     *
+     * @param  iterable<array{adds_soulstone_cost?: bool}>  $injuries  injury shapes as GameSetupController::injuryUpgrades() builds them
+     */
+    public static function injuryCostBonus(iterable $injuries): int
+    {
+        $bonus = 0;
+        foreach ($injuries as $injury) {
+            if (! empty($injury['adds_soulstone_cost'])) {
+                $bonus++;
+            }
+        }
+
+        return $bonus;
+    }
+
+    /**
      * Campaign Rating for a crew (pg 19).
      *
      * "equipment count + advancements (leader + totem) − injury count". CR can

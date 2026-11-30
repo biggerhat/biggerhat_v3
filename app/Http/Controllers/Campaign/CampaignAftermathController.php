@@ -256,15 +256,14 @@ class CampaignAftermathController extends Controller
 
         $data = $request->validated();
 
-        // CR comes from the per-game snapshot — both crews' CRs at game start
-        // are captured on the campaign_games row, so we don't trust the client
-        // to send them. Same goes for withdrawal state (pg 20 turn 1-2 path is
-        // already redirected to Phase 6 in start(); this is the turn 3+ path).
+        // The campaign ratings start from the per-game snapshot (both crews' CRs when the game was set up) and are what the Payday form shows,
+        // but the player may correct them: a logged game has no opposing crew to read a rating from, and a rating can change between the game
+        // and its Aftermath. Only this crew's own scrip depends on them, and the organizer can already adjust scrip freely.
         $game = $aftermath->campaignGame;
         $crew = $aftermath->crew;
         $isCrewA = $game->crew_a_id === $crew->id;
-        $crewCr = $isCrewA ? $game->cr_a : $game->cr_b;
-        $opponentCr = $isCrewA ? $game->cr_b : $game->cr_a;
+        $crewCr = $data['crew_cr'] ?? ($isCrewA ? $game->cr_a : $game->cr_b);
+        $opponentCr = $data['opponent_cr'] ?? ($isCrewA ? $game->cr_b : $game->cr_a);
 
         // Strategic Withdrawal turn 3+ (pg 20): the opposing crew counts as
         // scoring +1 VP higher than the withdrawing crew when the withdrawing
@@ -286,14 +285,19 @@ class CampaignAftermathController extends Controller
             }
         }
 
-        $scrip = CampaignRules::scripFromGame(
+        $scrip = $data['scrip_override'] ?? CampaignRules::scripFromGame(
             vp: $vp,
             won: $data['won'],
             crewCr: $crewCr,
             opponentCr: $opponentCr,
         );
 
-        $advanced = $this->lockAndAdvance($aftermath, 2, function (CampaignAftermath $locked) use ($scrip) {
+        $advanced = $this->lockAndAdvance($aftermath, 2, function (CampaignAftermath $locked) use ($scrip, $game, $isCrewA, $crewCr, $opponentCr) {
+            // Keep the corrected ratings on the game, so going back to Payday shows them and the Recap reads the same numbers. The opponent's side
+            // is only rewritten when there is no opposing crew (their own Aftermath owns it otherwise).
+            $game->update($isCrewA
+                ? ['cr_a' => $crewCr] + ($game->crew_b_id === null ? ['cr_b' => $opponentCr] : [])
+                : ['cr_b' => $crewCr]);
             $locked->update([
                 'scrip_earned' => $scrip,
                 'current_phase' => 3,

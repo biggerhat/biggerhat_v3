@@ -405,3 +405,66 @@ it('finalizes game and records winner', function () {
     expect($game->status)->toBe(GameStatusEnum::Completed);
     expect($game->winner_id)->toBe($user1->id);
 });
+
+it('refuses a scored turn with no next scheme, so the spent scheme cannot stay selected', function () {
+    $pool = createSchemeChain();
+    $user1 = User::factory()->create();
+    ['game' => $game, 'p1' => $p1] = createDuelGame($pool, $user1, User::factory()->create());
+
+    submitTurn($this, $user1, $game, ['scheme_points' => 1, 'scheme_action' => 'scored'])->assertStatus(422);
+
+    expect(GameTurn::where('game_player_id', $p1->id)->count())->toBe(0)
+        ->and($p1->fresh()->current_scheme_id)->toBe($pool[0]->id);
+});
+
+it('lets a scored turn through without a next scheme on the last turn and once the scheme cap is reached', function () {
+    $pool = createSchemeChain();
+    $user1 = User::factory()->create();
+    ['game' => $game, 'p1' => $p1] = createDuelGame($pool, $user1, User::factory()->create());
+
+    GameTurn::create(['game_id' => $game->id, 'game_player_id' => $p1->id, 'turn_number' => 0, 'scheme_action' => 'scored', 'strategy_points' => 0, 'scheme_points' => 4, 'points_scored' => 4]);
+    submitTurn($this, $user1, $game, ['scheme_points' => 2, 'scheme_action' => 'scored'])->assertOk();
+});
+
+it('lets a player correct the scheme they went on holding, and fixes the turn record', function () {
+    $pool = createSchemeChain();
+    $user1 = User::factory()->create();
+    ['game' => $game, 'p1' => $p1] = createDuelGame($pool, $user1, User::factory()->create());
+
+    $wrong = $pool[0]->next_scheme_one_id;
+    $right = $pool[0]->next_scheme_two_id;
+    submitTurn($this, $user1, $game, ['scheme_points' => 1, 'scheme_action' => 'scored', 'next_scheme_id' => $wrong])->assertOk();
+
+    $this->actingAs($user1)->patchJson(route('games.play.scheme.change', $game->uuid), ['scheme_id' => $right])->assertOk();
+
+    $p1->refresh();
+    expect($p1->current_scheme_id)->toBe($right)->and($p1->scheme_notes)->toBeNull()
+        ->and(GameTurn::where('game_player_id', $p1->id)->first()->next_scheme_id)->toBe($right);
+});
+
+it('only lets a player switch to a scheme they could have held', function () {
+    $pool = createSchemeChain();
+    $user1 = User::factory()->create();
+    ['game' => $game, 'p1' => $p1] = createDuelGame($pool, $user1, User::factory()->create());
+
+    $this->actingAs($user1)->patchJson(route('games.play.scheme.change', $game->uuid), ['scheme_id' => $pool[1]->id])->assertStatus(422);
+    $this->actingAs($user1)->patchJson(route('games.play.scheme.change', $game->uuid), ['scheme_id' => 999999])->assertStatus(422);
+    $this->actingAs(User::factory()->create())->patchJson(route('games.play.scheme.change', $game->uuid), ['scheme_id' => $pool[0]->next_scheme_one_id])->assertForbidden();
+
+    expect($p1->fresh()->current_scheme_id)->toBe($pool[0]->id);
+
+    // Before any turn it can still be corrected to something in the pool.
+    $this->actingAs($user1)->patchJson(route('games.play.scheme.change', $game->uuid), ['scheme_id' => $pool[0]->next_scheme_three_id])->assertOk();
+    expect($p1->fresh()->current_scheme_id)->toBe($pool[0]->next_scheme_three_id);
+});
+
+it('offers the correction choices on the game page', function () {
+    $pool = createSchemeChain();
+    $user1 = User::factory()->create();
+    ['game' => $game] = createDuelGame($pool, $user1, User::factory()->create());
+    submitTurn($this, $user1, $game, ['scheme_points' => 1, 'scheme_action' => 'scored', 'next_scheme_id' => $pool[0]->next_scheme_one_id])->assertOk();
+
+    $this->actingAs($user1)->get(route('games.show', $game->uuid))->assertInertia(
+        fn ($page) => $page->where('scheme_change_options', fn ($o) => collect($o)->pluck('id')->contains($pool[0]->next_scheme_two_id))
+    );
+});

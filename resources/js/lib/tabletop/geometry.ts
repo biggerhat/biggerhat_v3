@@ -1658,6 +1658,34 @@ export function snapToTableLocation(p: Pt, within = 2): Pt | null {
     return best ? { ...best } : null;
 }
 
+/**
+ * The climbable terrain a straight move would have to go up or through. Only a Walk action may climb (Comprehensive Rules Guide, Moving
+ * Vertically, p.20), and everything but the top of climbable terrain is treated as impassable (Terrain Traits, p.56), so a Charge (a straight
+ * line, not a Walk) that touches the footprint of a piece taller than where the model stands is not allowed: it cannot climb, and it cannot
+ * pass through. Stairs and ramps are left out (they cost no climbing). Names of the pieces in the way.
+ */
+export function climbablesInWay(from: Pt, to: Pt, baseMm: number, pieces: TerrainPiece[], elevation: number): string[] {
+    const r = baseRadius(baseMm);
+    const steps = Math.max(1, Math.ceil(Math.hypot(to.x - from.x, to.y - from.y) / LEG_STEP));
+    const found = new Set<string>();
+    const tall = pieces.filter((p) => p.traits.includes('climbable') && !p.traits.includes('ramp'));
+    for (let i = 0; i <= steps; i++) {
+        const x = from.x + ((to.x - from.x) * i) / steps;
+        const y = from.y + ((to.y - from.y) * i) / steps;
+        for (const piece of tall) {
+            if (found.has(piece.name)) continue;
+            const blocks = piece.surfaces.some((surface) => {
+                if (surface.top <= elevation + 1e-9) return false;
+                const b = cachedBounds(surface.shape);
+                if (x < b.minX - r || x > b.maxX + r || y < b.minY - r || y > b.maxY + r) return false;
+                return distanceToShape(surface.shape, x, y) < r;
+            });
+            if (blocks) found.add(piece.name);
+        }
+    }
+    return [...found];
+}
+
 /** A whole path, a leg at a time. */
 export function terrainAlongPath(points: Pt[], baseMm: number, pieces: TerrainPiece[], ignores: string[] = []): LegTerrain {
     const out: LegTerrain = { severe: 0, hazardous: [], impassable: [] };

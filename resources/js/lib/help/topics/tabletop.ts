@@ -65,7 +65,7 @@ const tabletop: HelpTopic = {
             items: [
                 {
                     title: 'Walk, Charge, Jump, Flight, Place',
-                    body: 'Choose how the model moves with the buttons in the bar above the board (next to Ruler and Step). Walk spends movement and is stopped by terrain. Charge is a straight line up to its Sp, once per activation and not while engaged. Jump crosses a gap. Flight is a Walk that ignores terrain height. Place puts a model down within a range with no movement. Hover a button for its short description. For Place, its range and Whole base are in the note that opens under the tabs. Pressing Ruler or Step does not rearrange the toolbar: choosing a move button simply goes back to moving models.',
+                    body: 'Choose how the model moves with the buttons in the bar above the board (next to Ruler and Step). Walk spends movement and is stopped by terrain. Charge is a straight line up to its Sp, once per activation and not while engaged. It is not a Walk, so it cannot climb: the sides of climbable terrain are impassable, and the note says so when a Charge touches a piece taller than the model stands on. Jump crosses a gap. Flight is a Walk that ignores terrain height. Place puts a model down within a range with no movement. Hover a button for its short description. For Place, its range and Whole base are in the note that opens under the tabs. Pressing Ruler or Step does not rearrange the toolbar: choosing a move button simply goes back to moving models.',
                 },
                 {
                     title: 'Step',
@@ -73,7 +73,7 @@ const tabletop: HelpTopic = {
                 },
                 {
                     title: 'Undo',
-                    body: 'The Undo button at the start of the bar above the board (or Ctrl+Z, Cmd+Z on a Mac) puts the last moved model back where it was, one move at a time, up to the last 50 this visit. In the Terrain tab, Ctrl+Z takes back the last terrain change instead. A move that climbs counts the climb even when it only clips the corner of a taller piece on the way, because the model goes up and over it.',
+                    body: 'The Undo button at the start of the bar above the board (or Ctrl+Z, Cmd+Z on a Mac) puts the last moved model back where it was, one move at a time, up to the last 50 this visit. In the Terrain tab, Ctrl+Z takes back the last terrain change instead. A Walk that clips the corner of a taller piece on the way counts the climb, because the model goes up and over it.',
                 },
                 {
                     title: 'What the note tells you',

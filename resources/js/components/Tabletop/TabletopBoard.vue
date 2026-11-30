@@ -36,6 +36,7 @@ import {
     interiorShape,
     moveOpening,
     overRamp,
+    climbablesInWay,
     peakAlongLeg,
     snapToTableLocation,
     TABLE_LOCATIONS,
@@ -634,7 +635,7 @@ const trailCost = computed(() => {
     const t = trail.value;
     const token = t ? tokens.value.find((x) => x.id === t.id) : undefined;
     if (!t || !token) return null;
-    // a Charge is a Walk in a straight line: terrain costs the same
+    // a Charge is measured like a Walk (severe terrain costs double), but it cannot climb: see `climbed` below
     const flat = t.kind !== 'walk' && t.kind !== 'charge';
     const raw = [...t.path, { x: t.to.x, y: t.to.y, elev: elevationOf(token) }].map((q) => (flat ? { ...q, elev: 0 } : q));
     // a leg over stairs or a ramp costs no climb and is no fall
@@ -645,7 +646,8 @@ const trailCost = computed(() => {
     const points = flat
         ? marked
         : marked.flatMap((q, i) => {
-              const peak = i > 0 && !q.ramp && !token.marker ? peakAlongLeg(marked[i - 1], q, t.baseMm, worldTerrain.value) : null;
+              const peak =
+                  i > 0 && t.kind === 'walk' && !q.ramp && !token.marker ? peakAlongLeg(marked[i - 1], q, t.baseMm, worldTerrain.value) : null;
               return peak ? [peak, q] : [q];
           });
     const flown = pathCost(points);
@@ -655,9 +657,14 @@ const trailCost = computed(() => {
         (t.kind === 'walk' || t.kind === 'charge') && !token.marker
             ? terrainAlongPath(points, t.baseMm, worldTerrain.value, token.ignores ?? [])
             : null;
+    // A Charge is not a Walk, so it cannot climb, and the sides of climbable terrain are impassable: it may not touch anything taller than it stands on.
+    const climbed =
+        t.kind === 'charge' && !token.marker
+            ? [...new Set(raw.slice(1).flatMap((q, i) => climbablesInWay(raw[i], q, t.baseMm, worldTerrain.value, raw[i].elev)))]
+            : [];
     const cost = { ...flown, total: flown.total + (crossed?.severe ?? 0) };
     // A place is not movement, so it is never measured against a Walk.
-    return { cost, crossed, walk: t.sp !== undefined && t.kind !== 'place' ? walkBudget(t.sp, cost) : null };
+    return { cost, crossed, climbed, walk: t.sp !== undefined && t.kind !== 'place' ? walkBudget(t.sp, cost) : null };
 });
 const trailPoints = computed<Point[]>(() => trailPointsOf(trail.value));
 const trailLength = computed(() => pathLength(trailPoints.value));
@@ -2209,6 +2216,10 @@ function onUp(e: PointerEvent) {
                     parts.push(
                         `moved through hazardous terrain (${crossed.hazardous.map((n) => hazardEffect(n)).join(', ')}), suffered once per activation and from only one piece`,
                     );
+                if (trailCost.value?.climbed.length)
+                    parts.unshift(
+                        `Not a legal Charge: it cannot climb or pass through ${trailCost.value.climbed.join(', ')} (climbable terrain is impassable except its top, and only a Walk may climb it)`,
+                    );
                 if (crossed?.impassable.length)
                     parts.push(`passes through impassable terrain (${crossed.impassable.join(', ')}), which a Walk cannot do`);
                 if (trail.value?.kind === 'fly') parts.push('ignoring terrain height, so no climbing cost and no fall');
@@ -3394,8 +3405,9 @@ const fmt = (n: number) => (Math.round(n * 10) / 10).toString();
                         it.</template
                     >
                     <template v-else-if="moveKind === 'charge'"
-                        >Charge: once per activation, and not while engaged. Move up to its Sp in a straight line (terrain costs what it does for a
-                        Walk). It may then declare a melee action that does not count against its action limit.</template
+                        >Charge: once per activation, and not while engaged. Move up to its Sp in a straight line. It cannot climb: only a Walk may,
+                        and the sides of climbable terrain are impassable. It may then declare a melee action that does not count against its action
+                        limit.</template
                     >
                     <template v-else
                         >Flight: the model walks but ignores terrain, so climbing costs no movement and a drop does no damage. Only the ground

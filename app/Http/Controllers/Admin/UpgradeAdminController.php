@@ -109,6 +109,7 @@ class UpgradeAdminController extends Controller
                 'campaign_flip_value', 'campaign_suit_pool',
                 'campaign_is_traitor', 'campaign_is_close_call', 'campaign_annihilates_model',
                 'campaign_reflip_if_no_triggers', 'campaign_reflip_if_master_or_totem',
+                'campaign_adds_soulstone_cost', 'campaign_grants_advancement_ability',
             ];
             foreach ($campaignCols as $col) {
                 $validated[$col] = in_array($col, ['campaign_upgrade_kind', 'campaign_br', 'campaign_cc', 'campaign_pool_suit_a', 'campaign_pool_suit_b', 'campaign_flip_value', 'campaign_suit_pool'], true)

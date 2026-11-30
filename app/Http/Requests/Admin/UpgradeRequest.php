@@ -81,6 +81,8 @@ class UpgradeRequest extends FormRequest
             'campaign_annihilates_model' => ['sometimes', 'boolean'],
             'campaign_reflip_if_no_triggers' => ['sometimes', 'boolean'],
             'campaign_reflip_if_master_or_totem' => ['sometimes', 'boolean'],
+            'campaign_adds_soulstone_cost' => ['sometimes', 'boolean'],
+            'campaign_grants_advancement_ability' => ['sometimes', 'boolean'],
         ];
     }
 }

@@ -1,6 +1,7 @@
 <?php
 
 use App\Enums\Campaign\CampaignStatusEnum;
+use App\Enums\FactionEnum;
 use App\Enums\ModelStageEnum;
 use App\Enums\PermissionEnum;
 use App\Models\Campaign\AdvancementAbility;
@@ -9,14 +10,18 @@ use App\Models\Campaign\CampaignAftermath;
 use App\Models\Campaign\CampaignArsenalModel;
 use App\Models\Campaign\CampaignArsenalModelInjury;
 use App\Models\Campaign\CampaignCrew;
+use App\Models\Campaign\CampaignEquipment;
 use App\Models\Campaign\CampaignGame;
 use App\Models\Campaign\CampaignPlayer;
 use App\Models\Character;
+use App\Models\CustomCharacter;
 use App\Models\Upgrade;
 use App\Models\User;
 use App\Services\CampaignRules;
+use Database\Seeders\CampaignRulebookSeeder;
 use Illuminate\Support\Facades\Bus;
 use Spatie\Permission\Models\Permission;
+use Spatie\Permission\Models\Role;
 
 beforeEach(function () {
     Bus::fake();
@@ -193,22 +198,24 @@ it('sends the Recap what it needs to link crews, show the date and offer the del
 
 // ─── Headstrong: +1 soulstone cost, counted in the arsenal total ───
 
-it('counts a Headstrong injury as +1 soulstone cost in the injury cost bonus', function () {
-    expect(CampaignRules::injuryCostBonus(['Headstrong']))->toBe(1)
-        ->and(CampaignRules::injuryCostBonus(['Senseless', 'Headstrong']))->toBe(1)
-        ->and(CampaignRules::injuryCostBonus(['Senseless', 'Leadfooted']))->toBe(0)
+it('counts each injury flagged as adding soulstone cost as +1, whatever it is called', function () {
+    expect(CampaignRules::injuryCostBonus([['name' => 'Anything', 'adds_soulstone_cost' => true]]))->toBe(1)
+        ->and(CampaignRules::injuryCostBonus([['adds_soulstone_cost' => false], ['adds_soulstone_cost' => true]]))->toBe(1)
+        ->and(CampaignRules::injuryCostBonus([['name' => 'Headstrong', 'adds_soulstone_cost' => false]]))->toBe(0)
+        ->and(CampaignRules::injuryCostBonus([['name' => 'Headstrong']]))->toBe(0)
         ->and(CampaignRules::injuryCostBonus([]))->toBe(0);
 });
 
-it('adds 1 to the arsenal size for each model holding Headstrong, and not for one that is out of the arsenal', function () {
+it('adds 1 to the arsenal size for each model holding a cost-adding injury, and not for one that is out of the arsenal or merely named Headstrong', function () {
     [$user, $campaign, $crew] = feedbackFixture(solo: true);
     $cheap = Character::factory()->create(['cost' => 5]);
     $dear = Character::factory()->create(['cost' => 7]);
     $a = CampaignArsenalModel::factory()->create(['campaign_crew_id' => $crew->id, 'character_id' => $cheap->id]);
     $b = CampaignArsenalModel::factory()->create(['campaign_crew_id' => $crew->id, 'character_id' => $dear->id]);
     $gone = CampaignArsenalModel::factory()->create(['campaign_crew_id' => $crew->id, 'character_id' => $cheap->id, 'annihilated_at' => now()]);
-    $headstrong = Upgrade::factory()->campaignInjury()->create(['name' => 'Headstrong']);
-    $other = Upgrade::factory()->campaignInjury()->create(['name' => 'Senseless']);
+    // The flag is what counts: this one is renamed, and a row merely called "Headstrong" without the flag adds nothing.
+    $headstrong = Upgrade::factory()->campaignInjury()->create(['name' => 'Stubborn', 'campaign_adds_soulstone_cost' => true]);
+    $other = Upgrade::factory()->campaignInjury()->create(['name' => 'Headstrong']);
     CampaignArsenalModelInjury::create(['campaign_arsenal_model_id' => $a->id, 'injury_upgrade_id' => $headstrong->id]);
     CampaignArsenalModelInjury::create(['campaign_arsenal_model_id' => $b->id, 'injury_upgrade_id' => $other->id]);
     CampaignArsenalModelInjury::create(['campaign_arsenal_model_id' => $gone->id, 'injury_upgrade_id' => $headstrong->id]);
@@ -219,8 +226,16 @@ it('adds 1 to the arsenal size for each model holding Headstrong, and not for on
 
 // ─── Mutagen Injector: an ability from the leader ability advancement table on any model ───
 
+function giveMutagenInjector(CampaignCrew $crew, array $upgrade = [], array $equipment = []): CampaignEquipment
+{
+    $upgrade += ['name' => 'Mutagen Injector', 'campaign_grants_advancement_ability' => true];
+
+    return CampaignEquipment::factory()->create(['campaign_crew_id' => $crew->id, 'equipment_upgrade_id' => Upgrade::factory()->campaignEquipment()->create($upgrade)->id] + $equipment);
+}
+
 it('lets the owner give a model an ability from the leader ability advancement table, once, and take it back', function () {
     [$user, $campaign, $crew] = feedbackFixture();
+    giveMutagenInjector($crew);
     $model = CampaignArsenalModel::factory()->create(['campaign_crew_id' => $crew->id]);
     $ability = AdvancementAbility::factory()->create(['talent_name' => 'Hard to Kill', 'effect_text' => 'Heals 1 when it kills.']);
     $store = route('campaigns.crews.arsenal.abilities.store', [$campaign, $crew->share_code, $model]);
@@ -243,6 +258,7 @@ it('lets the owner give a model an ability from the leader ability advancement t
 
 it('keeps another player and an unknown ability away from a model\'s abilities', function () {
     [$user, $campaign, $crew] = feedbackFixture();
+    giveMutagenInjector($crew);
     [$stranger] = feedbackPlayer($campaign);
     $model = CampaignArsenalModel::factory()->create(['campaign_crew_id' => $crew->id]);
     $ability = AdvancementAbility::factory()->create();
@@ -260,12 +276,101 @@ it('keeps another player and an unknown ability away from a model\'s abilities',
 
 it('refuses to give an ability to a model that is out of the arsenal', function () {
     [$user, $campaign, $crew] = feedbackFixture();
+    giveMutagenInjector($crew);
     $gone = CampaignArsenalModel::factory()->create(['campaign_crew_id' => $crew->id, 'annihilated_at' => now()]);
     $ability = AdvancementAbility::factory()->create();
 
     $this->actingAs($user)->post(route('campaigns.crews.arsenal.abilities.store', [$campaign, $crew->share_code, $gone]), ['advancement_ability_id' => $ability->id])->assertRedirect();
 
     expect($gone->mutagenAbilities()->count())->toBe(0);
+});
+
+it('requires the crew to hold a Mutagen Injector, found by its flag and not by its name', function () {
+    [$user, $campaign, $crew] = feedbackFixture();
+    $model = CampaignArsenalModel::factory()->create(['campaign_crew_id' => $crew->id]);
+    $ability = AdvancementAbility::factory()->create();
+    $store = route('campaigns.crews.arsenal.abilities.store', [$campaign, $crew->share_code, $model]);
+    $sheet = route('campaigns.crews.arsenal.show', [$campaign, $crew->share_code]);
+
+    // Nothing in the locker: refused, and the picker is not offered.
+    $this->actingAs($user)->post($store, ['advancement_ability_id' => $ability->id])->assertRedirect();
+    expect($model->mutagenAbilities()->count())->toBe(0);
+    $this->actingAs($user)->get($sheet)->assertInertia(fn ($page) => $page->where('mutagen_ability_options', null)->etc());
+
+    // A piece of equipment called "Mutagen Injector" without the flag does not count.
+    giveMutagenInjector($crew, ['campaign_grants_advancement_ability' => false]);
+    $this->actingAs($user)->post($store, ['advancement_ability_id' => $ability->id])->assertRedirect();
+    expect($model->mutagenAbilities()->count())->toBe(0);
+
+    // The same equipment under any name counts once it carries the flag, and the picker appears.
+    giveMutagenInjector($crew, ['name' => 'Renamed Syringe']);
+    $this->actingAs($user)->get($sheet)->assertInertia(fn ($page) => $page->has('mutagen_ability_options', 1)->etc());
+    $this->actingAs($user)->post($store, ['advancement_ability_id' => $ability->id])->assertRedirect();
+    expect($model->mutagenAbilities()->count())->toBe(1);
+});
+
+it('does not count a Mutagen Injector that was annihilated', function () {
+    [$user, $campaign, $crew] = feedbackFixture();
+    giveMutagenInjector($crew, [], ['annihilated_at' => now()]);
+    $model = CampaignArsenalModel::factory()->create(['campaign_crew_id' => $crew->id]);
+
+    $this->actingAs($user)->post(route('campaigns.crews.arsenal.abilities.store', [$campaign, $crew->share_code, $model]), ['advancement_ability_id' => AdvancementAbility::factory()->create()->id])->assertRedirect();
+
+    expect($model->mutagenAbilities()->count())->toBe(0);
+});
+
+it('keeps the Leader and Totem out of the Mutagen route, since they advance on the experience track', function () {
+    [$user, $campaign, $crew] = feedbackFixture();
+    giveMutagenInjector($crew);
+    $ability = AdvancementAbility::factory()->create();
+
+    foreach (['is_campaign_leader', 'is_campaign_totem'] as $role) {
+        $custom = CustomCharacter::create([
+            'user_id' => $user->id, 'campaign_crew_id' => $crew->id, $role => true, 'current' => true,
+            'name' => 'Managed '.$role, 'faction' => FactionEnum::Guild->value, 'health' => 10, 'defense' => 5, 'willpower' => 5, 'speed' => 5, 'base' => 30,
+        ]);
+        $model = CampaignArsenalModel::factory()->create(['campaign_crew_id' => $crew->id, 'character_id' => null, 'custom_character_id' => $custom->id]);
+
+        $this->actingAs($user)->post(route('campaigns.crews.arsenal.abilities.store', [$campaign, $crew->share_code, $model]), ['advancement_ability_id' => $ability->id])->assertRedirect();
+
+        expect($model->mutagenAbilities()->count())->toBe(0);
+    }
+});
+
+// ─── Admin flags and the seeded rows ───
+
+it('shows the two new flags on the admin upgrade form as booleans and saves them', function () {
+    Permission::firstOrCreate(['name' => 'view_upgrades']);
+    $admin = User::factory()->create(['email_verified_at' => now()]);
+    $admin->assignRole(Role::firstOrCreate(['name' => 'super_admin'])->syncPermissions(Permission::all()));
+    $injury = Upgrade::factory()->campaignInjury()->create(['campaign_adds_soulstone_cost' => true]);
+    $equipment = Upgrade::factory()->campaignEquipment()->create(['campaign_grants_advancement_ability' => true]);
+
+    $props = fn (Upgrade $u) => $this->actingAs($admin)->get(route('admin.upgrades.edit', $u->slug))->viewData('page')['props']['upgrade'];
+
+    expect($props($injury)['campaign_adds_soulstone_cost'])->toBeTrue()->toBeBool()
+        ->and($props($equipment)['campaign_grants_advancement_ability'])->toBeTrue()->toBeBool();
+});
+
+it('seeds Headstrong and the Mutagen Injector with their flags', function () {
+    (new CampaignRulebookSeeder)->run();
+
+    expect(Upgrade::where('name', 'Headstrong')->value('campaign_adds_soulstone_cost'))->toBeTrue()
+        ->and(Upgrade::where('campaign_adds_soulstone_cost', true)->count())->toBe(1)
+        ->and(Upgrade::where('name', 'Mutagen Injector')->value('campaign_grants_advancement_ability'))->toBeTrue()
+        ->and(Upgrade::where('campaign_grants_advancement_ability', true)->count())->toBe(1);
+});
+
+it('flags existing Headstrong and Mutagen Injector rows when the migration runs', function () {
+    $headstrong = Upgrade::factory()->campaignInjury()->create(['name' => 'Headstrong']);
+    $injector = Upgrade::factory()->campaignEquipment()->create(['name' => 'Mutagen Injector']);
+    $other = Upgrade::factory()->campaignInjury()->create(['name' => 'Senseless']);
+
+    (require database_path('migrations/2026_11_30_120000_add_cost_and_ability_flags_to_upgrades.php'))->up();
+
+    expect($headstrong->fresh()->campaign_adds_soulstone_cost)->toBeTrue()
+        ->and($injector->fresh()->campaign_grants_advancement_ability)->toBeTrue()
+        ->and($other->fresh()->campaign_adds_soulstone_cost)->toBeFalse();
 });
 
 // ─── Model stages: Based comes before Painted ───

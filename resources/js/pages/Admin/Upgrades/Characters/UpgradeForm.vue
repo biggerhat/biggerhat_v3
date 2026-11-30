@@ -144,6 +144,8 @@ const formInfo = ref({
     campaign_annihilates_model: false,
     campaign_reflip_if_no_triggers: false,
     campaign_reflip_if_master_or_totem: false,
+    campaign_adds_soulstone_cost: false,
+    campaign_grants_advancement_ability: false,
 });
 
 const submit = () => {
@@ -181,6 +183,8 @@ onMounted(() => {
     formInfo.value.campaign_annihilates_model = props.upgrade?.campaign_annihilates_model ?? false;
     formInfo.value.campaign_reflip_if_no_triggers = props.upgrade?.campaign_reflip_if_no_triggers ?? false;
     formInfo.value.campaign_reflip_if_master_or_totem = props.upgrade?.campaign_reflip_if_master_or_totem ?? false;
+    formInfo.value.campaign_adds_soulstone_cost = props.upgrade?.campaign_adds_soulstone_cost ?? false;
+    formInfo.value.campaign_grants_advancement_ability = props.upgrade?.campaign_grants_advancement_ability ?? false;
 
     props.upgrade?.markers.forEach((marker) => {
         formInfo.value.markers.push(marker.name);
@@ -549,6 +553,13 @@ onMounted(() => {
                                     </label>
                                     <label class="flex items-center gap-2 text-sm">
                                         <Checkbox
+                                            :checked="formInfo.campaign_grants_advancement_ability"
+                                            @update:checked="(v: boolean) => (formInfo.campaign_grants_advancement_ability = v)"
+                                        />
+                                        <span>Lets a model take a leader ability advancement (Mutagen Injector)</span>
+                                    </label>
+                                    <label class="flex items-center gap-2 text-sm">
+                                        <Checkbox
                                             :checked="formInfo.campaign_annihilate_after_game"
                                             @update:checked="(v: boolean) => (formInfo.campaign_annihilate_after_game = v)"
                                         />
@@ -628,6 +639,13 @@ onMounted(() => {
                                             @update:checked="(v: boolean) => (formInfo.campaign_reflip_if_master_or_totem = v)"
                                         />
                                         <span>Reflip if master or totem (Headstrong / Traitor)</span>
+                                    </label>
+                                    <label class="flex items-center gap-2 text-sm">
+                                        <Checkbox
+                                            :checked="formInfo.campaign_adds_soulstone_cost"
+                                            @update:checked="(v: boolean) => (formInfo.campaign_adds_soulstone_cost = v)"
+                                        />
+                                        <span>Adds 1 to the model's soulstone cost (Headstrong)</span>
                                     </label>
                                 </div>
                             </div>

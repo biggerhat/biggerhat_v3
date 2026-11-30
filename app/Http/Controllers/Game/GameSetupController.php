@@ -876,7 +876,7 @@ class GameSetupController extends Controller
                         'speed' => $customCharacter->speed,
                         'size' => $customCharacter->size,
                         'characteristics' => array_merge($customCharacter->characteristics ?? [], $arsenalModel->gained_characteristics ?? []),
-                        'cost' => ($customCharacter->cost ?? 0) + CampaignRules::injuryCostBonus(array_column($injuryUpgrades, 'name')),
+                        'cost' => ($customCharacter->cost ?? 0) + CampaignRules::injuryCostBonus($injuryUpgrades),
                         'station' => $customCharacter->getRawOriginal('station'),
                         'hiring_category' => 'in-keyword',
                         'front_image' => null,
@@ -899,9 +899,9 @@ class GameSetupController extends Controller
                 $sharesKeyword = $character->keywords->pluck('slug')->intersect($leaderKeywordSlugs)->isNotEmpty();
                 $isVersatile = $character->characteristics->pluck('name')->map(fn ($n) => strtolower($n))->contains('versatile');
                 $category = $sharesKeyword ? 'in-keyword' : ($isVersatile ? 'versatile' : 'ook');
-                // Headstrong (pg 34) adds 1 soulstone to the model's cost.
+                // An injury flagged as adding soulstone cost (Headstrong, pg 34) adds 1 to the model's cost.
                 $effectiveCost = ($category === 'ook' ? ($character->cost + 1) : $character->cost)
-                    + CampaignRules::injuryCostBonus(array_column($injuryUpgrades, 'name'));
+                    + CampaignRules::injuryCostBonus($injuryUpgrades);
 
                 $this->createCrewMember(
                     $game,
@@ -1135,7 +1135,7 @@ class GameSetupController extends Controller
         return CampaignArsenalModelInjury::query()
             ->where($column, $id)
             ->with([
-                'injury:id,name,front_image,back_image,description',
+                'injury:id,name,front_image,back_image,description,campaign_adds_soulstone_cost',
                 'injury.actions' => fn ($q) => $q->with('triggers:id,name,suits,stone_cost,description'),
                 'injury.abilities',
             ])
@@ -1153,6 +1153,7 @@ class GameSetupController extends Controller
                     'front_image' => $u->front_image,
                     'back_image' => $u->back_image,
                     'description' => $u->description,
+                    'adds_soulstone_cost' => (bool) $u->campaign_adds_soulstone_cost,
                     'actions' => $u->actions->map(fn (Action $a) => [
                         'name' => $a->name,
                         'type' => $a->type,

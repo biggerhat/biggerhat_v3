@@ -267,6 +267,15 @@ class ArsenalSheetController extends Controller
             return redirect()->back()->withMessage('That model is out of the arsenal.', null, MessageTypeEnum::error);
         }
 
+        // The Leader and Totem take advancements through their own track (pg 31); this is for the other models.
+        if ($model->customCharacter?->isCampaignManaged()) {
+            return redirect()->back()->withMessage('The Leader and Totem take their advancements from the experience track.', null, MessageTypeEnum::error);
+        }
+
+        if (! $this->crewHasAdvancementAbilityEquipment($crew)) {
+            return redirect()->back()->withMessage('This crew has no Mutagen Injector, the equipment that gives a model an ability from the leader advancement table.', null, MessageTypeEnum::error);
+        }
+
         $row = AdvancementAbility::query()->with('ability')->findOrFail($request->validated('advancement_ability_id'));
 
         if ($model->mutagenAbilities()->whereKey($row->id)->exists()) {
@@ -278,6 +287,19 @@ class ArsenalSheetController extends Controller
         $this->broadcastToCampaign($campaign, new CampaignCrewUpdated($crew));
 
         return redirect()->back()->withMessage($row->displayShape()['name'].' added.');
+    }
+
+    /**
+     * Whether the crew holds equipment flagged `campaign_grants_advancement_ability` (the Mutagen Injector, pg 27) that is still in the locker.
+     * It is the flag on the equipment's row that counts, not its name.
+     */
+    private function crewHasAdvancementAbilityEquipment(CampaignCrew $crew): bool
+    {
+        return CampaignEquipment::query()
+            ->active()
+            ->where('campaign_crew_id', $crew->id)
+            ->whereHas('catalog', fn ($q) => $q->where('campaign_grants_advancement_ability', true))
+            ->exists();
     }
 
     public function removeMutagenAbility(RemoveMutagenAbilityRequest $request, Campaign $campaign, CampaignCrew $crew, CampaignArsenalModel $model, AdvancementAbility $ability)
@@ -840,8 +862,8 @@ class ArsenalSheetController extends Controller
             ] : null,
             // Owner-only, for the freeform "add injury" picker on the model drawer.
             'injury_catalog' => $isOwner ? fn () => AftermathCatalog::injuries() : null,
-            // Owner-only, for the "add ability" picker (Mutagen Injector, pg 27): the leader ability advancement table.
-            'mutagen_ability_options' => $isOwner ? fn () => AdvancementAbility::query()->with('ability')->orderBy('talent_name')->get()
+            // Owner-only, and only while the crew holds a Mutagen Injector (pg 27), for the "add ability" picker: the leader ability advancement table.
+            'mutagen_ability_options' => $isOwner && $this->crewHasAdvancementAbilityEquipment($crew) ? fn () => AdvancementAbility::query()->with('ability')->orderBy('talent_name')->get()
                 ->map(fn (AdvancementAbility $a) => $a->displayShape())->sortBy('name')->values()->all() : null,
             'view_mode' => [
                 'is_member' => $isMember,

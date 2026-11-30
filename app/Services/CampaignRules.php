@@ -28,22 +28,18 @@ class CampaignRules
     }
 
     /**
-     * The injury result "Headstrong" (pg 34, 5 of R or M): "Increase this model's soulstone cost by 1." The book does not say it is left out of
-     * the arsenal total, so the +1 counts wherever a model's cost does: the arsenal size that sets the encounter size, and the cost of the
-     * crew when the model is hired into a game.
-     */
-    public const HEADSTRONG = 'Headstrong';
-
-    /**
-     * Extra soulstone cost from a model's injuries: 1 for each Headstrong it holds (a model never holds the same injury twice, so 0 or 1).
+     * Extra soulstone cost from a model's injuries: 1 for each injury flagged `campaign_adds_soulstone_cost` (Headstrong, pg 34, 5 of R or M:
+     * "Increase this model's soulstone cost by 1"). The flag is on the injury's row, set by an admin, not read from its name. The book does not
+     * say the +1 is left out of the arsenal total, so it counts wherever a model's cost does: the arsenal size that sets the encounter size, and
+     * the cost of the crew when the model is hired into a game.
      *
-     * @param  iterable<string>  $injuryNames
+     * @param  iterable<array{adds_soulstone_cost?: bool}>  $injuries  injury shapes as GameSetupController::injuryUpgrades() builds them
      */
-    public static function injuryCostBonus(iterable $injuryNames): int
+    public static function injuryCostBonus(iterable $injuries): int
     {
         $bonus = 0;
-        foreach ($injuryNames as $name) {
-            if ($name === self::HEADSTRONG) {
+        foreach ($injuries as $injury) {
+            if (! empty($injury['adds_soulstone_cost'])) {
                 $bonus++;
             }
         }

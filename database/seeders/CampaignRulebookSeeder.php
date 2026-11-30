@@ -46,6 +46,9 @@ class CampaignRulebookSeeder extends Seeder
             ]);
         }
 
+        // The red joker of the Mutagen Injector (pg 27) gives a model an ability from the leader ability advancement table.
+        $this->upsert(['campaign_upgrade_kind' => 'equipment', 'name' => 'Mutagen Injector'], ['campaign_grants_advancement_ability' => true]);
+
         // Either joker on the Those Who Thirst flip (pg 30): free, mandatory, and travels with the killer.
         $this->upsert(['campaign_upgrade_kind' => 'equipment', 'name' => 'Omen’s Mark'], [
             'description' => 'Free and mandatory. Attach to a model each encounter; it suffers +1 damage. When killed by an enemy, annihilate this and attach an Omen’s Mark to the model that got kill credit. Cannot be discarded or annihilated any other way. May be held alongside another Those Who Thirst item.',
@@ -64,6 +67,7 @@ class CampaignRulebookSeeder extends Seeder
                 'campaign_annihilates_model' => $flags['kills'] ?? false,
                 'campaign_reflip_if_master_or_totem' => $flags['reflip_mt'] ?? false,
                 'campaign_reflip_if_no_triggers' => $flags['reflip_triggers'] ?? false,
+                'campaign_adds_soulstone_cost' => $flags['cost'] ?? false,
             ]);
         }
     }
@@ -189,7 +193,7 @@ class CampaignRulebookSeeder extends Seeder
         ];
     }
 
-    /** @return list<array{0: string, 1: int|null, 2: string, 3: string, 4: array<string, bool>}> */
+    /** @return list<array{0: string, 1: int|null, 2: string, 3: string, 4: array<string, bool>}> flags: traitor, close_call, kills, reflip_mt, reflip_triggers, cost (adds 1 soulstone) */
     private function injuries(): array
     {
         $rows = [];
@@ -199,7 +203,7 @@ class CampaignRulebookSeeder extends Seeder
             ['Just a Flesh Wound', 2, 'No injury is gained.', []],
             ['Severe Amputation', 3, 'Reduce this model’s maximum health by 2.', []],
             ['Pack Mule', 4, 'When killed, the opposing player may place a Scheme marker in base contact with it first.', []],
-            ['Headstrong', 5, 'Increase this model’s soulstone cost by 1. Master or totem: reflip.', ['reflip_mt' => true]],
+            ['Headstrong', 5, 'Increase this model’s soulstone cost by 1. Master or totem: reflip.', ['reflip_mt' => true, 'cost' => true]],
             ['Permanent Hex', 6, 'Must deal 1 damage to itself to declare triggers. No triggers: reflip.', ['reflip_triggers' => true]],
             ['Senseless', 7, 'Must discard a card at the start of its activation or gain Slow.', []],
             ['Mangled Limb', 8, 'Suffers -1 Skl to all attack actions. No attack actions: reflip.', []],

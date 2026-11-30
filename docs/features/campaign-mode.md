@@ -59,12 +59,16 @@ arsenal, aftermath, concurrency edges.
 - **Recap**: crew names link to the Arsenal sheet, each result shows when it was played (the live game's start, else when it was logged), and a player of
   the game or the organizer can delete it (`campaigns.recap.games.destroy`). Deleting takes back the scrip the game paid (`scrip_earned`, never below 0) and the win;
   injuries, equipment and advancements it already gave stay (their `acquired_aftermath_id` only loses the link).
-- **Headstrong (pg 34, injury 5 of R or M)**: +1 soulstone cost. `CampaignRules::injuryCostBonus()` adds it to the arsenal total that sets the encounter
-  size (`CampaignGameController::arsenalSs`) and to the model's cost when it is hired into a game (`GameSetupController`). The book does not exempt it from either.
+- **Headstrong (pg 34, injury 5 of R or M)**: +1 soulstone cost, carried by a flag on the injury's row, **`upgrades.campaign_adds_soulstone_cost`**
+  (a checkbox on the admin Upgrade form), not by its name, so renaming the row cannot switch it off. `CampaignRules::injuryCostBonus()` adds it to the arsenal
+  total that sets the encounter size (`CampaignGameController::arsenalSs`) and to the model's cost when it is hired into a game (`GameSetupController`). The book
+  does not exempt it from either. The seeder flags Headstrong, and the migration flagged the existing row once.
 - **Mutagen Injector (pg 27)**: the book has no "Mutagenic"; the Mutagen Injector's red joker says to flip on the leader ability advancement table and
-  apply one ability to the model, permanently. `campaign_arsenal_model_advancements` stores the advancement-table row (not an `Ability`, because some rows are
-  campaign-only text); the owner adds/removes it from the model drawer on the Arsenal sheet, and it travels into the game as an attached upgrade with a
-  negative id. Whether the ability counts toward CR is not stated in the book, so it does not.
+  apply one ability to the model, permanently. The equipment carries **`upgrades.campaign_grants_advancement_ability`** (admin checkbox). The owner adds/removes the
+  ability from the model drawer on the Arsenal sheet, and the server only accepts it when the crew holds an active piece of equipment with that flag and
+  the model is not the Leader or Totem (they use the experience track); the flip itself happens at the table and is taken on trust. It is stored in
+  `campaign_arsenal_model_advancements` (the advancement-table row, not an `Ability`, because some rows are campaign-only text) and goes into the game as an
+  attached upgrade with a negative id. Whether the ability counts toward CR is not stated in the book, so it does not.
 
 ## Local seed data
 `CampaignCatalogSeeder` (placeholder advancement tables/crew cards, plus the real Back-Alley Doctor and

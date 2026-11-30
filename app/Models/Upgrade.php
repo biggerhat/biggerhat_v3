@@ -58,6 +58,8 @@ class Upgrade extends Model
             'campaign_annihilates_model' => 'boolean',
             'campaign_reflip_if_no_triggers' => 'boolean',
             'campaign_reflip_if_master_or_totem' => 'boolean',
+            'campaign_adds_soulstone_cost' => 'boolean',
+            'campaign_grants_advancement_ability' => 'boolean',
         ];
     }
 

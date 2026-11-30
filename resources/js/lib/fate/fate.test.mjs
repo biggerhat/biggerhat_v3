@@ -338,3 +338,32 @@ test('undo takes the practice deck back one action at a time, and says when ther
     assert.ok(fate.act('discard', { slot: 1, cards: [99] }).error);
     assert.equal(fate.state().can_undo, false);
 });
+
+test('the practice deck can be saved and picked up again after a page refresh, undo history included', () => {
+    const fate = createLocalFate([1, 2]);
+    fate.act('draw', { slot: 1, n: 3 });
+    fate.act('draw', { slot: 2, n: 2 });
+    const text = fate.save();
+
+    const again = createLocalFate([1, 2]);
+    assert.equal(again.load(text), true);
+    assert.deepEqual(again.state().players, fate.state().players);
+    assert.equal(again.state().can_undo, true);
+    again.act('undo', { slot: 1 });
+    assert.equal(hand(again, 2).length, 0);
+    assert.equal(hand(again, 1).length, 3);
+});
+
+test('saved text that is not a whole deck is refused and changes nothing', () => {
+    const fate = createLocalFate([1, 2]);
+    fate.act('draw', { slot: 1, n: 2 });
+    const before = JSON.stringify(fate.state().players);
+
+    assert.equal(fate.load('not json'), false);
+    assert.equal(
+        fate.load(JSON.stringify({ now: '{"rows":[],"flips":[],"nextFlip":1,"prompts":[],"nextPrompt":1,"history":[],"nextLog":1}', undo: [] })),
+        false,
+    );
+    assert.equal(fate.load(JSON.stringify({})), false);
+    assert.equal(JSON.stringify(fate.state().players), before);
+});

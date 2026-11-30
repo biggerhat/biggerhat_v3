@@ -22,7 +22,7 @@ The goal behind (1) is full games inside the game tracker, so it comes first and
 - **Not built yet:** a start-phase "discard then draw" shortcut, a deck-aware duel (flips linked as a duel with stats, to enforce the cheating order), and Fate cards in a replay that steps through states rather than reading the log.
 
 ### The sandbox gets a local practice deck (decision, 2026-12)
-The sandbox has no game row, no opponent and nobody to hide a hand from, so it does not use the server deck. It gets the same 54-card deck shuffled in the browser (`random` via `crypto.getRandomValues`), with draw, flip (+/-), choose, cheat, discard, shuffle and peek, reset with the table. The card numbering and the flip rules (`legalChoices`) are written once in `resources/js/lib/fate/` and the Fate panel is one component fed either by the server state (a game) or by the local deck (the sandbox). Phase 2 builds the panel with both feeds.
+The sandbox has no game row, no opponent and nobody to hide a hand from, so it does not use the server deck. It gets the same 54-card deck shuffled in the browser (`random` via `crypto.getRandomValues`), with draw, flip (+/-), choose, cheat, discard, shuffle and peek, reset with the table. It is saved on the device (`tabletop-fate-v1`, nov 30 2026) so a page refresh keeps it. The card numbering and the flip rules (`legalChoices`) are written once in `resources/js/lib/fate/` and the Fate panel is one component fed either by the server state (a game) or by the local deck (the sandbox). Phase 2 builds the panel with both feeds.
 
 ### What the tracker has today
 Nothing: no deck, hand, flip or discard state anywhere (checked `app`, migrations, `Games/*`, `components/Game`). It is a new feature, not an extension.

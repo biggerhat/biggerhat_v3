@@ -41,7 +41,7 @@ const tabletop: HelpTopic = {
                 },
                 {
                     title: 'The sandbox',
-                    body: 'Open Tabletop from the Play menu. Add a character to put its model on the table at its real base size, with its Sz, Sp and health. The sandbox keeps your table on this device. Use Save table (on the Table tab) to keep one in My tables and share it by link; Load table brings one back, and at the top of its window a Random table is rolled for you: it is built to the table guide (about half covered, lanes at least 50mm wide, nothing walled off, the same on both sides). Press Roll again for another, or type a Table number to get the same table someone else rolled, then Use this table. The board keeps your deployment in mind when it checks the lanes.',
+                    body: 'Open Tabletop from the Play menu. Add a character to put its model on the table at its real base size, with its Sz, Sp and health. The sandbox keeps your table on this device. Use Save table (on the Table tab) to keep one in My tables and share it by link; Load table (or the Random table button beside it) opens a window with a Random table rolled for you at the top: it is built to the table guide (about half covered, lanes at least 50mm wide, nothing walled off, the same on both sides). Press Roll again for another, or type a Table number to get the same table someone else rolled, then Use this table. The board keeps your deployment in mind when it checks the lanes.',
                 },
                 {
                     title: 'The board of a game',
@@ -65,11 +65,15 @@ const tabletop: HelpTopic = {
             items: [
                 {
                     title: 'Walk, Charge, Jump, Flight, Place',
-                    body: 'Choose how the model moves with the buttons in the bar above the board (next to Ruler and Step). Walk spends movement and is stopped by terrain. Charge is a straight line up to its Sp, once per activation and not while engaged. Jump crosses a gap. Flight is a Walk that ignores terrain height. Place puts a model down within a range with no movement. Hover a button for its short description. For Place, its range and Whole base are in the note that opens under the tabs. Pressing Ruler or Step does not rearrange the toolbar: choosing a move button simply goes back to moving models.',
+                    body: 'Choose how the model moves with the buttons in the bar above the board (next to Ruler and Step). Walk spends movement and is stopped by terrain. Charge is a straight line up to its Sp, once per activation and not while engaged. It is not a Walk, so it cannot climb: the sides of climbable terrain are impassable, and the note says so when a Charge touches a piece taller than the model stands on. Jump crosses a gap. Flight is a Walk that ignores terrain height. Place puts a model down within a range with no movement. Hover a button for its short description. For Place, its range and Whole base are in the note that opens under the tabs. Pressing Ruler or Step does not rearrange the toolbar: choosing a move button simply goes back to moving models.',
                 },
                 {
                     title: 'Step',
-                    body: 'Turn on Step, then grab the same model again to carry on from where you dropped it: 2" one way and 5" another is 7". Without Step, a new drag starts a fresh measure. In Step, a Walk or Flight can go no further than its Sp: the green ring is what is left, measured out from the edge of the base, and it shrinks and moves to the new spot after every step. Undo step takes back the last leg, Cancel move (or Escape) puts the model back where it began, and Start over keeps it where it is and gives it a fresh measure.',
+                    body: 'Turn on Step, then grab the same model again to carry on from where you dropped it: 2" one way and 5" another is 7". Without Step, a new drag starts a fresh measure. In Step, a Walk or Flight can go no further than its Sp: the green ring is what is left, measured out from the edge of the base, and it shrinks and moves to the new spot after every step. Undo step takes back the last leg, Cancel move (or Escape) puts the model back where it began, and Confirm move keeps it where it is, finishes the move and gives it a fresh measure.',
+                },
+                {
+                    title: 'Undo',
+                    body: 'The Undo button at the start of the bar above the board (or Ctrl+Z, Cmd+Z on a Mac) puts the last moved model back where it was, one move at a time, up to the last 50 this visit. In the Terrain tab, Ctrl+Z takes back the last terrain change instead. A Walk that clips the corner of a taller piece on the way counts the climb, because the model goes up and over it.',
                 },
                 {
                     title: 'What the note tells you',
@@ -104,7 +108,7 @@ const tabletop: HelpTopic = {
                 },
                 {
                     title: 'Table lines and zones',
-                    body: 'Show table lines draws the centre axes and the middle of each 18 inch quarter. Choosing a deployment draws its zones. Show terrain heights turns the "Ht 3" labels on the terrain on or off (these switches, and the surface and deployment, are on the Table tab under Surface and zones).',
+                    body: 'Show table lines draws the centre axes and the middle of each 18 inch quarter. Snap markers to table lines (beside it) puts a marker you drop within 2 inches of the middle of the table or of a quarter exactly on it, so setup is not done by eye. Levels you have hidden with Level shown stay on the table as a faint fill with a dashed outline. Choosing a deployment draws its zones. Show terrain heights turns the "Ht 3" labels on the terrain on or off (these switches, and the surface and deployment, are on the Table tab under Surface and zones).',
                 },
             ],
         },
@@ -260,7 +264,7 @@ const tabletop: HelpTopic = {
             items: [
                 {
                     title: 'Opening it',
-                    body: 'Press Fate deck. On a wide screen it opens under the button; on a phone it opens as a sheet over the lower part of the screen, and the table above stays usable. Escape closes the sheet.',
+                    body: 'Press Fate deck. On a wide screen the button floats at the bottom left of the page and the deck opens as a window above it, clear of the card details; on a phone it opens as a sheet over the lower part of the screen, and the table above stays usable. Press the button or the X to minimise it, or Escape on a phone. In the sandbox the practice deck is kept on this device, so a refresh does not shuffle it away; resetting the table starts it afresh.',
                 },
                 {
                     title: 'Draw, discard and look',
@@ -302,6 +306,10 @@ const tabletop: HelpTopic = {
                 {
                     keys: ['Esc'],
                     does: 'In a Step move, put the model back where it began. Otherwise, let go of the chosen model; press it again to turn Sight guidelines off.',
+                },
+                {
+                    keys: ['Ctrl', '+ Z'],
+                    does: 'Put the last moved model back where it was (the Undo button above the table does the same). In the Terrain tab it takes back the last terrain change.',
                 },
                 { keys: ['?'], does: 'Open this help.' },
             ],

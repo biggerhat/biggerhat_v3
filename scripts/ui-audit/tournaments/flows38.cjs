@@ -396,8 +396,8 @@ const click = (s, spec) => s.page.evaluate(`(${FIND})(${JSON.stringify(spec)})?.
         await carol.page.$eval('[data-testid=fate-draw]', (b) => b.click());
         await L.sleep(500);
         await snap(carol, 'tabletop/fate-deck.webp', {
-            region: '[data-testid=fate-docked]',
-            scrollTo: '[data-testid=fate-docked]',
+            region: '[data-testid=fate-sheet]',
+            scrollTo: '[data-testid=fate-sheet]',
             callouts: ['[data-testid=fate-draw]', '[data-testid=fate-flip]', '[data-testid=fate-hand-card]'],
             maxHeight: 720,
         });

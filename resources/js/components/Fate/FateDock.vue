@@ -3,14 +3,16 @@ import { Button } from '@/components/ui/button';
 import type { FateFeed } from '@/lib/fate/fate';
 import { useMediaQuery } from '@vueuse/core';
 import { ChevronDown, Layers, X } from 'lucide-vue-next';
-import { defineAsyncComponent, nextTick, ref } from 'vue';
+import { computed, defineAsyncComponent, nextTick, ref } from 'vue';
 
 // The mat is only fetched when the Fate deck is first opened.
 const FatePanel = defineAsyncComponent(() => import('@/components/Fate/FatePanel.vue'));
 
 /**
  * Where the Fate mat lives. A visible "Fate deck" button:
- * - on a wide screen it is a full-width row in the side column and the mat opens under it;
+ * - on a wide screen it floats at the bottom left (the open corner, clear of the card details on the right) and the mat opens as a window
+ *   above it that stays put while the page scrolls; press the button (or the X) to minimise it. `floatOnDesktop: false` puts it back as a
+ *   full-width row in the side column with the mat opening under it;
  * - on a phone it floats at the bottom right, wherever you are on the page, and the mat opens as a bottom sheet over the lower part of
  *   the screen. The sheet is not modal: the table above stays in view and can still be touched.
  * Nothing is fetched (a game's deck) or built until it is first opened, so a table that never uses it pays nothing on a phone.
@@ -23,13 +25,17 @@ const props = withDefaults(
         readOnly?: boolean;
         title?: string;
         floating?: boolean;
+        /** On a wide screen too, float the button and the mat at the bottom left instead of docking them in the column. */
+        floatOnDesktop?: boolean;
         /** Keep the docked panel shut (the Terrain tab has no use for it); the button stays. */
         collapsed?: boolean;
     }>(),
-    { floating: true },
+    { floating: true, floatOnDesktop: true },
 );
 
 const wide = useMediaQuery('(min-width: 1024px)');
+/** A floating mat (a phone's sheet, or the window on a wide screen) rather than a panel in the column. */
+const asSheet = computed(() => props.floating && (!wide.value || props.floatOnDesktop));
 const open = ref(false);
 const started = ref(false);
 const sheet = ref<HTMLElement | null>(null);
@@ -37,7 +43,7 @@ const opener = ref<{ $el?: HTMLElement } | null>(null);
 function toggle() {
     open.value = !open.value;
     // a sheet takes focus when it opens, and gives it back to the button when it closes, so the keyboard is not left behind it
-    if (!wide.value && props.floating) void nextTick(() => (open.value ? sheet.value?.focus() : opener.value?.$el?.focus()));
+    if (asSheet.value) void nextTick(() => (open.value ? sheet.value?.focus() : opener.value?.$el?.focus()));
     if (open.value && !started.value) {
         started.value = true;
         void props.feed.start?.();
@@ -55,7 +61,9 @@ function toggle() {
             :aria-expanded="open && !collapsed"
             :class="
                 floating
-                    ? 'max-lg:fixed max-lg:bottom-20 max-lg:right-3 max-lg:z-30 max-lg:rounded-full max-lg:shadow-lg lg:w-full lg:justify-between'
+                    ? floatOnDesktop
+                        ? 'fixed bottom-20 right-3 z-30 rounded-full shadow-lg lg:bottom-4 lg:left-4 lg:right-auto'
+                        : 'max-lg:fixed max-lg:bottom-20 max-lg:right-3 max-lg:z-30 max-lg:rounded-full max-lg:shadow-lg lg:w-full lg:justify-between'
                     : 'w-full justify-between'
             "
             ref="opener"
@@ -66,19 +74,23 @@ function toggle() {
                 ><Layers class="size-4" /><span :class="floating ? 'max-lg:hidden' : ''">{{ title ?? 'Fate deck' }}</span
                 ><span v-if="floating" class="lg:hidden">Fate</span></span
             >
-            <ChevronDown class="size-4 transition-transform" :class="[open && !collapsed ? 'rotate-180' : '', floating ? 'max-lg:hidden' : '']" />
+            <ChevronDown
+                v-if="!(floating && floatOnDesktop)"
+                class="size-4 transition-transform"
+                :class="[open && !collapsed ? 'rotate-180' : '', floating ? 'max-lg:hidden' : '']"
+            />
         </Button>
 
         <!-- wide: docked under the button -->
-        <div v-if="open && !collapsed && (wide || !floating)" class="mt-2 rounded-md border p-3" data-testid="fate-docked">
+        <div v-if="open && !collapsed && !asSheet" class="mt-2 rounded-md border p-3" data-testid="fate-docked">
             <FatePanel :feed="feed" :names="names" :read-only="readOnly" />
         </div>
 
         <!-- phone: a bottom sheet over the lower part of the screen, above the app's tab bar; the table above stays usable -->
         <Teleport to="body">
             <div
-                v-if="open && !wide && floating"
-                class="fixed inset-x-0 bottom-14 z-40 flex max-h-[62vh] flex-col rounded-t-xl border border-b-0 bg-background shadow-[0_-8px_24px_rgba(0,0,0,0.25)]"
+                v-if="open && asSheet && !(collapsed && wide)"
+                class="fixed inset-x-0 bottom-14 z-40 flex max-h-[62vh] flex-col rounded-t-xl border border-b-0 bg-background shadow-[0_-8px_24px_rgba(0,0,0,0.25)] lg:inset-x-auto lg:bottom-16 lg:left-4 lg:max-h-[70vh] lg:w-[30rem] lg:rounded-xl lg:border-b"
                 ref="sheet"
                 role="region"
                 tabindex="-1"

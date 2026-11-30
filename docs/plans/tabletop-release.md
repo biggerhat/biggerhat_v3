@@ -41,6 +41,7 @@ These cannot be verified from a headless browser and are the real release criter
 - **A tournament round with the round clock** (no running round in the harness).
 - **Replacement on death** end to end (it reuses tested code but has no browser step).
 - **Many models / a long game**: performance of the SVG board with a full crew each, 5 turns.
+- **The Nov 30 2026 feedback changes in a browser** (tested as logic only): the floating Fate window at the bottom left (and that it does not cover the card details), Undo and Ctrl+Z on the board, marker snapping, the dashed outline on hidden levels, the Random table button, and a refresh keeping the practice Fate deck. The help pictures of the Fate deck (`flows38`, now reading `fate-sheet`) need making again.
 - **Real card data**: the harness uses made-up crews; check bases, Sz/Sp, tokens and upgrades on real official models.
 
 ## Known gaps (not blockers, but say so in the release notes)

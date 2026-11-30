@@ -7,6 +7,7 @@ import {
     IGNORABLE_TRAITS,
     LANE_MIN,
     OPENINGS_MAX,
+    TABLE_LOCATIONS,
     addOpening,
     archwayAt,
     auraOrigin,
@@ -17,6 +18,7 @@ import {
     clampSize,
     clampToTable,
     clampTop,
+    climbablesInWay,
     constrainToContact,
     constrainWithin,
     contactSpots,
@@ -47,6 +49,7 @@ import {
     openingSpan,
     overRamp,
     pathCost,
+    peakAlongLeg,
     pieceBounds,
     placeCheck,
     placeReach,
@@ -66,6 +69,7 @@ import {
     shapeHandles,
     shapeOutline,
     sideSightLines,
+    snapToTableLocation,
     supportFraction,
     surfaceAt,
     tableChecks,
@@ -1549,4 +1553,36 @@ test('terrain chips: what the ground does to a model standing on or beside it', 
     assert.deepEqual(keys(tok(13, 16), [wall]), []);
     // high ground of 2" or more
     assert.deepEqual(keys(tok(13, 13), [piece('hill', rect(10, 10, 6, 6), 3)]), ['high']);
+});
+
+test('a leg that clips a taller piece on the way climbs it even though it starts and ends on the ground', () => {
+    const wall = piece('wall', rect(10, 10, 4, 4), 2);
+    // a 50mm base passing across the corner of a Ht 2 block, ground to ground
+    const peak = peakAlongLeg({ x: 8, y: 16, elev: 0 }, { x: 16, y: 8, elev: 0 }, 50, [wall]);
+    assert.ok(peak);
+    assert.equal(peak.elev, 2);
+    // a leg that never reaches it, or that ends on top of it, adds nothing
+    assert.equal(peakAlongLeg({ x: 2, y: 2, elev: 0 }, { x: 6, y: 2, elev: 0 }, 50, [wall]), null);
+    assert.equal(peakAlongLeg({ x: 8, y: 12, elev: 0 }, { x: 12, y: 12, elev: 2 }, 50, [wall]), null);
+});
+
+test('a marker near the middle of the table or of a quarter snaps to it, and one far from any stays where it is', () => {
+    assert.equal(TABLE_LOCATIONS.length, 5);
+    assert.deepEqual(snapToTableLocation({ x: 17.2, y: 18.9 }), { x: 18, y: 18 });
+    assert.deepEqual(snapToTableLocation({ x: 8, y: 10.5 }), { x: 9, y: 9 });
+    assert.equal(snapToTableLocation({ x: 13, y: 13 }), null);
+    assert.deepEqual(snapToTableLocation({ x: 18, y: 18 }, 0.1), { x: 18, y: 18 });
+});
+
+test('a Charge cannot climb or pass through climbable terrain taller than where the model stands (CRG pp.20, 56)', () => {
+    const wall = piece('wall', rect(10, 10, 4, 4), 2);
+    const stairs = { ...piece('stairs', rect(20, 10, 4, 4), 2), traits: ['climbable', 'ramp'] };
+    // clipping the corner of the Ht 2 block, or ending on top of it, is not allowed
+    assert.deepEqual(climbablesInWay({ x: 8, y: 16 }, { x: 16, y: 8 }, 50, [wall], 0), ['wall']);
+    assert.deepEqual(climbablesInWay({ x: 8, y: 12 }, { x: 12, y: 12 }, 50, [wall], 0), ['wall']);
+    // going round it, or charging across the roof from the roof, is fine
+    assert.deepEqual(climbablesInWay({ x: 2, y: 2 }, { x: 8, y: 2 }, 50, [wall], 0), []);
+    assert.deepEqual(climbablesInWay({ x: 11, y: 12 }, { x: 13, y: 12 }, 50, [wall], 2), []);
+    // stairs and ramps cost no climbing
+    assert.deepEqual(climbablesInWay({ x: 18, y: 12 }, { x: 22, y: 12 }, 50, [stairs], 0), []);
 });

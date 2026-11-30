@@ -19,6 +19,7 @@ use App\Http\Requests\Games\SwapRolesRequest;
 use App\Http\Requests\Games\UpdateOpponentNameRequest;
 use App\Models\Ability;
 use App\Models\Action;
+use App\Models\Campaign\AdvancementAbility;
 use App\Models\Campaign\CampaignArsenalModel;
 use App\Models\Campaign\CampaignArsenalModelInjury;
 use App\Models\Campaign\CampaignCrew;
@@ -32,6 +33,7 @@ use App\Models\GamePlayer;
 use App\Models\Scheme;
 use App\Models\Trigger;
 use App\Models\Upgrade;
+use App\Services\CampaignRules;
 use App\Services\LootDeckService;
 use App\Support\Campaign\AftermathCatalog;
 use App\Support\Game\GameSetupFlow;
@@ -827,7 +829,28 @@ class GameSetupController extends Controller
                     fn (array $e) => $this->attachedEquipmentShape($e),
                     AftermathCatalog::ownedEquipmentForAttachment($campaignCrew, null, $arsenalModel->id),
                 );
-                $attachedUpgrades = array_merge($injuryUpgrades, $boundEquipment, $equipmentByTarget[$arsenalModel->id] ?? []);
+                // Abilities this model took from the leader ability advancement table (Mutagen Injector, pg 27) are permanent, so they come along
+                // as an attached upgrade carrying the ability's text. The negative id keeps them apart from real Upgrade ids.
+                $mutagenAbilities = $arsenalModel->mutagenAbilities()->with('ability')->get()->map(function (AdvancementAbility $a) {
+                    $shape = $a->displayShape();
+
+                    return [
+                        'id' => -$a->id,
+                        'name' => $shape['name'],
+                        'front_image' => null,
+                        'back_image' => null,
+                        'description' => $shape['description'],
+                        'actions' => [],
+                        'abilities' => [[
+                            'name' => $shape['name'],
+                            'suits' => $shape['suits'],
+                            'defensive_ability_type' => $shape['defensive_ability_type'],
+                            'costs_stone' => $shape['costs_stone'],
+                            'description' => $shape['description'],
+                        ]],
+                    ];
+                })->values()->all();
+                $attachedUpgrades = array_merge($injuryUpgrades, $mutagenAbilities, $boundEquipment, $equipmentByTarget[$arsenalModel->id] ?? []);
 
                 // Hired from the owner's own Card Creator homebrew instead of the
                 // official catalog — no keywords/characteristics relations to check
@@ -853,7 +876,7 @@ class GameSetupController extends Controller
                         'speed' => $customCharacter->speed,
                         'size' => $customCharacter->size,
                         'characteristics' => array_merge($customCharacter->characteristics ?? [], $arsenalModel->gained_characteristics ?? []),
-                        'cost' => $customCharacter->cost ?? 0,
+                        'cost' => ($customCharacter->cost ?? 0) + CampaignRules::injuryCostBonus(array_column($injuryUpgrades, 'name')),
                         'station' => $customCharacter->getRawOriginal('station'),
                         'hiring_category' => 'in-keyword',
                         'front_image' => null,
@@ -876,7 +899,9 @@ class GameSetupController extends Controller
                 $sharesKeyword = $character->keywords->pluck('slug')->intersect($leaderKeywordSlugs)->isNotEmpty();
                 $isVersatile = $character->characteristics->pluck('name')->map(fn ($n) => strtolower($n))->contains('versatile');
                 $category = $sharesKeyword ? 'in-keyword' : ($isVersatile ? 'versatile' : 'ook');
-                $effectiveCost = $category === 'ook' ? ($character->cost + 1) : $character->cost;
+                // Headstrong (pg 34) adds 1 soulstone to the model's cost.
+                $effectiveCost = ($category === 'ook' ? ($character->cost + 1) : $character->cost)
+                    + CampaignRules::injuryCostBonus(array_column($injuryUpgrades, 'name'));
 
                 $this->createCrewMember(
                     $game,

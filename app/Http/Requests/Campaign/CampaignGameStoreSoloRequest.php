@@ -32,6 +32,9 @@ class CampaignGameStoreSoloRequest extends FormRequest
             // Opponent VP is optional (some scenarios are co-op-like). Default 0.
             'vp_opponent' => ['nullable', 'integer', 'min:0', 'max:20'],
             'won' => ['required', 'boolean'],
+            // The opposing crew's campaign rating (a logged game has no opposing crew to read it from). It feeds the Payday scrip: the lower-rated
+            // crew earns the difference. Left out it is 0, which means no difference to claim.
+            'opponent_cr' => ['nullable', 'integer', 'min:-50', 'max:99'],
             'withdrew' => ['sometimes', 'boolean'],
             // Turn is only meaningful when the player withdrew; reject the
             // inconsistent combo so downstream consumers can trust the row.

@@ -142,6 +142,19 @@ class CampaignArsenalModel extends Model
     }
 
     /**
+     * Entries of the leader ability advancement table this model gained outside the Leader (the Mutagen Injector's red joker, pg 27). They are
+     * permanent and are marked on the arsenal; they go with the model into a game.
+     *
+     * @return BelongsToMany<AdvancementAbility, $this>
+     */
+    public function mutagenAbilities(): BelongsToMany
+    {
+        return $this->belongsToMany(AdvancementAbility::class, 'campaign_arsenal_model_advancements', 'campaign_arsenal_model_id', 'advancement_ability_id')
+            ->withPivot('source')
+            ->withTimestamps();
+    }
+
+    /**
      * Attach one injury upgrade per the Determine Injuries rules (pg 34):
      *   - Peons and already-annihilated models never gain injuries.
      *   - A self-annihilating result (e.g. "Killed Off") removes the model.

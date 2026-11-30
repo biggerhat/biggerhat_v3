@@ -350,7 +350,7 @@ class CampaignGameController extends Controller
                 'base_game_id' => null,
                 'encounter_size' => $encounterSize,
                 'cr_a' => $crA,
-                'cr_b' => 0,
+                'cr_b' => (int) ($data['opponent_cr'] ?? 0),
                 'ss_bonus_to_lower' => 0,
                 'winner_crew_id' => $won ? $myCrew->id : null,
                 'withdrew_crew_id' => ! empty($data['withdrew']) ? $myCrew->id : null,
@@ -401,7 +401,17 @@ class CampaignGameController extends Controller
             ->join('custom_characters', 'custom_characters.id', '=', 'campaign_arsenal_models.custom_character_id')
             ->sum('custom_characters.cost');
 
-        return $officialCost + $customCost;
+        // Headstrong (pg 34) raises a model's soulstone cost by 1, and the arsenal total is a sum of costs.
+        $headstrong = (int) DB::table('campaign_arsenal_model_injuries as i')
+            ->join('campaign_arsenal_models as m', 'm.id', '=', 'i.campaign_arsenal_model_id')
+            ->join('upgrades as u', 'u.id', '=', 'i.injury_upgrade_id')
+            ->where('m.campaign_crew_id', $crew->id)
+            ->whereNull('m.annihilated_at')
+            ->whereNull('m.removed_at')
+            ->where('u.name', CampaignRules::HEADSTRONG)
+            ->count();
+
+        return $officialCost + $customCost + $headstrong;
     }
 
     /**

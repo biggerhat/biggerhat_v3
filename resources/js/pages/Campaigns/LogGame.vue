@@ -43,6 +43,7 @@ const form = ref({
     vp_self: 0,
     vp_opponent: 0,
     schemes_completed: 0,
+    opponent_cr: 0,
     won: false,
     withdrew: false,
     withdrew_turn: null as number | null,
@@ -59,6 +60,7 @@ const submit = () => {
         vp_self: form.value.vp_self,
         vp_opponent: form.value.vp_opponent,
         schemes_completed: form.value.schemes_completed,
+        opponent_cr: form.value.opponent_cr,
         won: form.value.won,
         withdrew: form.value.withdrew,
         withdrew_turn: form.value.withdrew ? form.value.withdrew_turn : null,
@@ -122,6 +124,15 @@ const submit = () => {
                     <Label for="schemes_completed">Schemes Completed (0–3)</Label>
                     <Input id="schemes_completed" type="number" min="0" max="3" v-model.number="form.schemes_completed" />
                     <p class="text-2xs text-muted-foreground">Drives your Aftermath hand size.</p>
+                </div>
+
+                <div>
+                    <Label for="opponent_cr">Opposing crew's campaign rating</Label>
+                    <Input id="opponent_cr" type="number" min="-50" max="99" v-model.number="form.opponent_cr" />
+                    <p class="text-2xs text-muted-foreground">
+                        Your CR is {{ my_cr }}. If theirs is higher, you earn the difference in scrip at Payday (pg 21); you can still change it
+                        there.
+                    </p>
                 </div>
 
                 <div class="space-y-2 rounded-md border p-3">

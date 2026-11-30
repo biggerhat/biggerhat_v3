@@ -13,6 +13,7 @@ use App\Http\Requests\Campaign\AddLeaderTotemInjuryRequest;
 use App\Http\Requests\Campaign\AddManualArsenalModelRequest;
 use App\Http\Requests\Campaign\AddManualEquipmentRequest;
 use App\Http\Requests\Campaign\AddManualInjuryRequest;
+use App\Http\Requests\Campaign\AddMutagenAbilityRequest;
 use App\Http\Requests\Campaign\AdjustLeaderXpRequest;
 use App\Http\Requests\Campaign\AdjustScripRequest;
 use App\Http\Requests\Campaign\RemoveArsenalModelRequest;
@@ -20,10 +21,12 @@ use App\Http\Requests\Campaign\RemoveCrewCardItemRequest;
 use App\Http\Requests\Campaign\RemoveEquipmentRequest;
 use App\Http\Requests\Campaign\RemoveLeaderTotemInjuryRequest;
 use App\Http\Requests\Campaign\RemoveManualInjuryRequest;
+use App\Http\Requests\Campaign\RemoveMutagenAbilityRequest;
 use App\Http\Requests\Campaign\UpdateArsenalModelRequest;
 use App\Http\Requests\Campaign\UpdateCrewStoryNoteRequest;
 use App\Jobs\Campaign\GenerateCombinedCrewCardImage;
 use App\Models\Ability;
+use App\Models\Campaign\AdvancementAbility;
 use App\Models\Campaign\Campaign;
 use App\Models\Campaign\CampaignAftermath;
 use App\Models\Campaign\CampaignArsenalModel;
@@ -251,6 +254,39 @@ class ArsenalSheetController extends Controller
         $this->broadcastToCampaign($campaign, new CampaignCrewUpdated($crew));
 
         return redirect()->back()->withMessage("{$injury->name} added.");
+    }
+
+    /**
+     * An ability a model gained from the leader ability advancement table, which the Mutagen Injector's red joker gives to any friendly model, not
+     * only the Leader (pg 27: "flip on the leader ability advancement table and apply one ability to the model... mark it on your arsenal").
+     * Owner-only manual entry: the flip happens at the table. A model can hold a given ability once.
+     */
+    public function addMutagenAbility(AddMutagenAbilityRequest $request, Campaign $campaign, CampaignCrew $crew, CampaignArsenalModel $model)
+    {
+        if ($model->annihilated_at !== null || $model->removed_at !== null) {
+            return redirect()->back()->withMessage('That model is out of the arsenal.', null, MessageTypeEnum::error);
+        }
+
+        $row = AdvancementAbility::query()->with('ability')->findOrFail($request->validated('advancement_ability_id'));
+
+        if ($model->mutagenAbilities()->whereKey($row->id)->exists()) {
+            return redirect()->back()->withMessage('Already has '.$row->displayShape()['name'].'.', null, MessageTypeEnum::error);
+        }
+
+        $model->mutagenAbilities()->attach($row->id, ['source' => 'mutagen_injector']);
+
+        $this->broadcastToCampaign($campaign, new CampaignCrewUpdated($crew));
+
+        return redirect()->back()->withMessage($row->displayShape()['name'].' added.');
+    }
+
+    public function removeMutagenAbility(RemoveMutagenAbilityRequest $request, Campaign $campaign, CampaignCrew $crew, CampaignArsenalModel $model, AdvancementAbility $ability)
+    {
+        $model->mutagenAbilities()->detach($ability->id);
+
+        $this->broadcastToCampaign($campaign, new CampaignCrewUpdated($crew));
+
+        return redirect()->back()->withMessage('Ability removed.');
     }
 
     /**
@@ -557,6 +593,7 @@ class ArsenalSheetController extends Controller
                 // Real Abilities gained permanently outside the base
                 // Character catalog row (currently only via Lucky Miss, pg 36).
                 'gainedAbilities:id,name,suits,defensive_ability_type,costs_stone,description',
+                'mutagenAbilities.ability',
             ]),
         ]);
         // Starter + Tier-4 borrowed effects (pg 32, 54) — full action/trigger
@@ -689,6 +726,8 @@ class ArsenalSheetController extends Controller
             // Real Abilities gained permanently from a Lucky Miss
             // result (pg 36) — additive to the model's base Character abilities.
             'gained_abilities' => $m->gainedAbilities->map(fn (Ability $a) => $this->shapeGainedAbility($a))->values()->all(),
+            // Abilities from the leader ability advancement table given to this model (the Mutagen Injector's red joker, pg 27).
+            'mutagen_abilities' => $m->mutagenAbilities->map(fn (AdvancementAbility $a) => $a->displayShape())->values()->all(),
             // Currently-held Crew Card actions/abilities this specific
             // model qualifies for (pg 15-16) — see CrewCardUpgradeMatcher.
             // @phpstan-ignore argument.type (Collection<TValue> is invariant in Larastan; the filtered shape here is correct at runtime)
@@ -801,6 +840,9 @@ class ArsenalSheetController extends Controller
             ] : null,
             // Owner-only, for the freeform "add injury" picker on the model drawer.
             'injury_catalog' => $isOwner ? fn () => AftermathCatalog::injuries() : null,
+            // Owner-only, for the "add ability" picker (Mutagen Injector, pg 27): the leader ability advancement table.
+            'mutagen_ability_options' => $isOwner ? fn () => AdvancementAbility::query()->with('ability')->orderBy('talent_name')->get()
+                ->map(fn (AdvancementAbility $a) => $a->displayShape())->sortBy('name')->values()->all() : null,
             'view_mode' => [
                 'is_member' => $isMember,
                 'is_owner' => $isOwner,

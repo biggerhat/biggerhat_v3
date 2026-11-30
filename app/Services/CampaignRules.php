@@ -28,6 +28,30 @@ class CampaignRules
     }
 
     /**
+     * The injury result "Headstrong" (pg 34, 5 of R or M): "Increase this model's soulstone cost by 1." The book does not say it is left out of
+     * the arsenal total, so the +1 counts wherever a model's cost does: the arsenal size that sets the encounter size, and the cost of the
+     * crew when the model is hired into a game.
+     */
+    public const HEADSTRONG = 'Headstrong';
+
+    /**
+     * Extra soulstone cost from a model's injuries: 1 for each Headstrong it holds (a model never holds the same injury twice, so 0 or 1).
+     *
+     * @param  iterable<string>  $injuryNames
+     */
+    public static function injuryCostBonus(iterable $injuryNames): int
+    {
+        $bonus = 0;
+        foreach ($injuryNames as $name) {
+            if ($name === self::HEADSTRONG) {
+                $bonus++;
+            }
+        }
+
+        return $bonus;
+    }
+
+    /**
      * Campaign Rating for a crew (pg 19).
      *
      * "equipment count + advancements (leader + totem) − injury count". CR can

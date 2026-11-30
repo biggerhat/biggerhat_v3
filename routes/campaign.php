@@ -56,6 +56,7 @@ Route::middleware(['auth', 'verified'])->group(function () {
 
     Route::get('/campaigns/{campaign}', [CampaignController::class, 'show'])->name('campaigns.show');
     Route::get('/campaigns/{campaign}/recap', [CampaignRecapController::class, 'show'])->name('campaigns.recap');
+    Route::delete('/campaigns/{campaign}/recap/games/{game}', [CampaignRecapController::class, 'destroyGame'])->name('campaigns.recap.games.destroy');
     Route::get('/campaigns/{campaign}/settings', [CampaignController::class, 'settings'])->name('campaigns.settings');
     Route::post('/campaigns/{campaign}', [CampaignController::class, 'update'])->name('campaigns.update');
     Route::post('/campaigns/{campaign}/start', [CampaignController::class, 'start'])->name('campaigns.start');
@@ -125,6 +126,11 @@ Route::middleware(['auth', 'verified'])->group(function () {
         ->name('campaigns.crews.arsenal.injuries.store');
     Route::delete('/campaigns/{campaign}/crews/{crew}/arsenal/models/{model}/injuries/{injury:id}', [ArsenalSheetController::class, 'removeManualInjury'])
         ->name('campaigns.crews.arsenal.injuries.destroy')
+        ->withoutScopedBindings();
+    Route::post('/campaigns/{campaign}/crews/{crew}/arsenal/models/{model}/abilities', [ArsenalSheetController::class, 'addMutagenAbility'])
+        ->name('campaigns.crews.arsenal.abilities.store');
+    Route::delete('/campaigns/{campaign}/crews/{crew}/arsenal/models/{model}/abilities/{ability}', [ArsenalSheetController::class, 'removeMutagenAbility'])
+        ->name('campaigns.crews.arsenal.abilities.destroy')
         ->withoutScopedBindings();
     Route::post('/campaigns/{campaign}/crews/{crew}/arsenal/custom/{character}/injuries', [ArsenalSheetController::class, 'addLeaderTotemInjury'])
         ->name('campaigns.crews.arsenal.custom-injuries.store');

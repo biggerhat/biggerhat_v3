@@ -52,10 +52,10 @@ it('shows each model of a miniature with its own stage', function () {
     CollectionModels::setQuantity($this->user, $this->mini->id, 3);
     $models = CollectionModel::where('user_id', $this->user->id)->orderBy('id')->get();
 
-    $this->actingAs($this->user)->putJson(route('collection.models.update', $models[0]), ['stage' => 'based', 'note' => ' Battle-worn '])->assertRedirect();
+    $this->actingAs($this->user)->putJson(route('collection.models.update', $models[0]), ['stage' => 'painted', 'note' => ' Battle-worn '])->assertRedirect();
     $this->actingAs($this->user)->putJson(route('collection.models.update', $models[1]), ['stage' => 'built'])->assertRedirect();
 
-    expect(stagesOf($this->user, $this->mini))->toBe(['based', 'built', 'unbuilt']);
+    expect(stagesOf($this->user, $this->mini))->toBe(['painted', 'built', 'unbuilt']);
     expect($models[0]->fresh()->note)->toBe('Battle-worn');
 
     $this->actingAs($this->user)->get(route('collection.index'))->assertInertia(fn ($page) => $page
@@ -241,4 +241,25 @@ it('counts the models, built and painted in each faction', function () {
         ->where('faction_stats', fn ($stats) => collect($stats)->firstWhere('faction', $faction) === null
             ? false
             : collect($stats)->firstWhere('faction', $faction)['models'] === 2 && collect($stats)->firstWhere('faction', $faction)['built'] === 2 && collect($stats)->firstWhere('faction', $faction)['painted'] === 0));
+});
+
+it('does not count a model that is only based as painted, since painting is the last stage', function () {
+    CollectionModels::setQuantity($this->user, $this->mini->id, 2);
+    $models = CollectionModel::where('user_id', $this->user->id)->orderBy('id')->get();
+    $this->actingAs($this->user)->putJson(route('collection.models.update', $models[0]), ['stage' => 'based'])->assertRedirect();
+    $this->actingAs($this->user)->putJson(route('collection.models.update', $models[1]), ['stage' => 'painted'])->assertRedirect();
+
+    $this->actingAs($this->user)->get(route('collection.index'))->assertInertia(fn ($page) => $page
+        ->where('collection.0.built_count', 2)
+        ->where('collection.0.painted_count', 1));
+});
+
+it('moves models that were marked based under the old order to painted', function () {
+    CollectionModels::setQuantity($this->user, $this->mini->id, 2);
+    $first = CollectionModel::where('user_id', $this->user->id)->orderBy('id')->first();
+    $first->update(['stage' => 'based']);
+
+    (require database_path('migrations/2026_11_30_100000_reorder_collection_model_stages.php'))->up();
+
+    expect($first->fresh()->stage)->toBe(ModelStageEnum::Painted);
 });

@@ -225,6 +225,8 @@ interface ArsenalRow {
     lucky_miss: string[];
     // Real Abilities gained permanently from a Lucky Miss result (pg 36).
     gained_abilities: GainedAbilityItem[];
+    // Abilities from the leader ability advancement table given to this model (Mutagen Injector red joker, pg 27).
+    mutagen_abilities: GainedAbilityItem[];
     // Currently-held Crew Card actions/abilities this specific model
     // qualifies for (pg 15-16) — see CrewCardUpgradeMatcher.
     upgrades: Array<{ id: number; type: string; name: string }>;
@@ -430,6 +432,8 @@ const props = defineProps<{
     crew_card_items?: Array<{ type: 'token' | 'marker'; id: number; name: string; description: string | null; base: string | null; manual: boolean }>;
     token_marker_catalog?: { tokens: Array<{ id: number; name: string }>; markers: Array<{ id: number; name: string }> } | null;
     injury_catalog?: Array<{ id: number; name: string; suit_pool: string | null; flip_value: number | null }> | null;
+    // Owner-only: the leader ability advancement table, for the "add ability" picker on a model.
+    mutagen_ability_options?: GainedAbilityItem[] | null;
 }>();
 
 const xpTrack = computed<XpBox[]>(() => props.leader_xp_track ?? []);
@@ -1281,6 +1285,38 @@ const removeInjury = async (model: ArsenalRow, injury: InjuryItem) => {
     unitPreviewRow.value = null;
     if (!(await confirmDialog({ title: 'Remove injury', message: `Remove ${injury.name} from this model?`, destructive: true }))) return;
     router.delete(route('campaigns.crews.arsenal.injuries.destroy', [props.campaign.id, props.crew.share_code, model.id, injury.id]), {
+        preserveScroll: true,
+    });
+};
+
+// An ability from the leader ability advancement table on a model that is not the Leader (the Mutagen Injector's red joker, pg 27).
+const addAbilityOpen = ref(false);
+const addAbilitySearch = ref('');
+const addAbilityResults = computed(() => {
+    const q = addAbilitySearch.value.trim().toLowerCase();
+    const held = new Set(unitPreviewRow.value?.mutagen_abilities.map((a) => a.id) ?? []);
+    return (props.mutagen_ability_options ?? []).filter((a) => !held.has(a.id) && (!q || a.name.toLowerCase().includes(q))).slice(0, 40);
+});
+
+const submitAddAbility = (model: ArsenalRow, abilityId: number) => {
+    router.post(
+        route('campaigns.crews.arsenal.abilities.store', [props.campaign.id, props.crew.share_code, model.id]),
+        { advancement_ability_id: abilityId },
+        {
+            preserveScroll: true,
+            onSuccess: () => {
+                addAbilityOpen.value = false;
+                addAbilitySearch.value = '';
+                unitPreviewRow.value = null;
+            },
+        },
+    );
+};
+
+const removeMutagenAbility = async (model: ArsenalRow, ability: GainedAbilityItem) => {
+    unitPreviewRow.value = null;
+    if (!(await confirmDialog({ title: 'Remove ability', message: `Remove ${ability.name} from this model?`, destructive: true }))) return;
+    router.delete(route('campaigns.crews.arsenal.abilities.destroy', [props.campaign.id, props.crew.share_code, model.id, ability.id]), {
         preserveScroll: true,
     });
 };
@@ -2404,6 +2440,7 @@ const exportCardImage = async (which: 'leader' | 'totem') => {
                                 model.gained_characteristics.length ||
                                 model.lucky_miss.length ||
                                 model.gained_abilities.length ||
+                                model.mutagen_abilities.length ||
                                 model.upgrades.length ||
                                 model.acquired_via === 'doppelganger' ||
                                 model.acquired_via === 'traitor'
@@ -2447,6 +2484,18 @@ const exportCardImage = async (which: 'leader' | 'totem') => {
                                 role="button"
                                 tabindex="0"
                                 title="Ability gained from a Lucky Miss result"
+                                @click.stop="viewGainedAbility(ab)"
+                                @keydown.enter.stop="viewGainedAbility(ab)"
+                            >
+                                {{ ab.name }}
+                            </Badge>
+                            <Badge
+                                v-for="ab in model.mutagen_abilities"
+                                :key="`m-${ab.id}`"
+                                class="cursor-pointer bg-teal-600 text-2xs text-white hover:bg-teal-600"
+                                role="button"
+                                tabindex="0"
+                                title="Ability from the leader ability advancement table (Mutagen Injector)"
                                 @click.stop="viewGainedAbility(ab)"
                                 @keydown.enter.stop="viewGainedAbility(ab)"
                             >
@@ -2829,6 +2878,31 @@ const exportCardImage = async (which: 'leader' | 'totem') => {
             </DialogContent>
         </Dialog>
 
+        <Dialog :open="addAbilityOpen" @update:open="(o: boolean) => (addAbilityOpen = o)">
+            <DialogContent class="max-w-sm">
+                <DialogHeader>
+                    <DialogTitle>Add Ability</DialogTitle>
+                    <DialogDescription>
+                        The Mutagen Injector's red joker (pg 27): flip on the leader ability advancement table and give the model one ability. It
+                        stays with the model.
+                    </DialogDescription>
+                </DialogHeader>
+                <Input v-model="addAbilitySearch" placeholder="Search abilities…" />
+                <div class="max-h-64 space-y-0.5 overflow-y-auto">
+                    <button
+                        v-for="ab in addAbilityResults"
+                        :key="ab.id"
+                        type="button"
+                        class="flex w-full items-center justify-between gap-2 rounded-md px-2 py-1.5 text-left text-sm transition-colors hover:bg-accent"
+                        @click="unitPreviewRow && submitAddAbility(unitPreviewRow, ab.id)"
+                    >
+                        <span class="min-w-0 flex-1 truncate font-medium">{{ ab.name }}</span>
+                    </button>
+                    <div v-if="!addAbilityResults.length" class="py-3 text-center text-xs text-muted-foreground">No abilities found</div>
+                </div>
+            </DialogContent>
+        </Dialog>
+
         <Dialog :open="!!charInjuryTarget" @update:open="(o: boolean) => !o && (charInjuryTarget = null)">
             <DialogContent class="max-w-sm">
                 <DialogHeader>
@@ -3027,6 +3101,36 @@ const exportCardImage = async (which: 'leader' | 'totem') => {
                         >
                             {{ up.name }}
                         </Badge>
+                        <Badge
+                            v-for="ab in unitPreviewRow.mutagen_abilities"
+                            :key="`dm-${ab.id}`"
+                            class="bg-teal-600 text-2xs text-white hover:bg-teal-600"
+                            title="Ability from the leader ability advancement table (Mutagen Injector)"
+                        >
+                            {{ ab.name }}
+                        </Badge>
+                        <template v-if="view_mode.is_owner">
+                            <button
+                                v-for="ab in unitPreviewRow.mutagen_abilities"
+                                :key="`dmr-${ab.id}`"
+                                type="button"
+                                class="rounded-full p-0.5 text-muted-foreground hover:text-destructive"
+                                :aria-label="`Remove ability ${ab.name}`"
+                                @click="removeMutagenAbility(unitPreviewRow, ab)"
+                            >
+                                <X class="size-3" />
+                            </button>
+                            <Button
+                                v-if="!unitPreviewRow.custom_character && mutagen_ability_options?.length"
+                                size="sm"
+                                variant="outline"
+                                class="h-6 px-2 text-2xs"
+                                title="Mutagen Injector red joker: one ability from the leader ability advancement table"
+                                @click="addAbilityOpen = true"
+                            >
+                                <Plus class="mr-1 size-3" /> Ability
+                            </Button>
+                        </template>
                     </div>
                 </DrawerHeader>
 

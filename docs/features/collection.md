@@ -23,7 +23,7 @@ Removing a miniature (`remove`, `remove-bulk`, quantity 0, the last model) delet
 
 ## Stages
 
-`unbuilt → built → primed → painted → based (table ready)`, in that order. Painted counts as built, and based counts as painted. "Built" and "painted"
+`unbuilt → built → primed → based (table ready) → painted`, in that order. Painted is the last step and counts as built; a model that is only based does not count as painted (until Nov 2026 the order ended with based, and the migration `2026_11_30_100000` moved those models to painted). "Built" and "painted"
 everywhere (summary card, filters, profile stats, achievement badges) are read from the stage with `isBuilt()` / `isPainted()`.
 
 ## Data from before the models

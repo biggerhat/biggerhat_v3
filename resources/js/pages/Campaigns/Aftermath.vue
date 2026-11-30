@@ -165,10 +165,28 @@ const paydayForm = ref({
     won: props.prefill.won,
     crew_cr: props.prefill.crew_cr,
     opponent_cr: props.prefill.opponent_cr,
+    scrip_override: null as number | null,
 });
 
+// The same sum the server does (pg 21): 1 per 3 VP rounded up, 1 for the win, and the rating difference when this crew is the lower-rated one.
+// A strategic withdrawal on turn 3 or later adjusts the VP on the server, so the amount on the button is the plain sum.
+const paydayBreakdown = computed(() => {
+    const fromVp = Math.ceil(Math.max(0, Number(paydayForm.value.vp) || 0) / 3);
+    const fromWin = paydayForm.value.won ? 1 : 0;
+    const fromCr = Math.max(0, (Number(paydayForm.value.opponent_cr) || 0) - (Number(paydayForm.value.crew_cr) || 0));
+    return { fromVp, fromWin, fromCr, total: fromVp + fromWin + fromCr };
+});
+const paydayScrip = computed(() =>
+    paydayForm.value.scrip_override === null || paydayForm.value.scrip_override === ('' as unknown)
+        ? paydayBreakdown.value.total
+        : Number(paydayForm.value.scrip_override),
+);
+
 const submitPayday = () => {
-    router.post(route('campaigns.aftermaths.payday', props.aftermath.id), paydayForm.value);
+    router.post(route('campaigns.aftermaths.payday', props.aftermath.id), {
+        ...paydayForm.value,
+        scrip_override: paydayForm.value.scrip_override === ('' as unknown) ? null : paydayForm.value.scrip_override,
+    });
 };
 
 // ───────── Phase 3 (Barter) ─────────
@@ -1066,6 +1084,10 @@ const submitInjuries = () => {
             <CardHeader>
                 <CardTitle>Phase 2 — Payday</CardTitle>
                 <p class="text-sm text-muted-foreground">1 scrip per 3 VP (round up) + 1 if won + (opponent CR − your CR) when lower-rated.</p>
+                <p class="text-sm text-muted-foreground">
+                    Check both campaign ratings: a game you logged by hand has no opposing crew, so the opponent's CR is whatever you entered when you
+                    logged it.
+                </p>
             </CardHeader>
             <CardContent class="space-y-3">
                 <div class="grid gap-3 md:grid-cols-4">
@@ -1088,10 +1110,28 @@ const submitInjuries = () => {
                         </label>
                     </div>
                 </div>
+                <p class="text-sm" data-testid="payday-breakdown">
+                    <span class="font-medium">{{ paydayBreakdown.total }} scrip</span>
+                    <span class="text-muted-foreground">
+                        = {{ paydayBreakdown.fromVp }} from VP + {{ paydayBreakdown.fromWin }} for the win + {{ paydayBreakdown.fromCr }} for the
+                        rating difference
+                    </span>
+                </p>
+                <div class="max-w-xs">
+                    <Label for="payday-override">Scrip earned (only if the table ruled differently)</Label>
+                    <Input
+                        id="payday-override"
+                        type="number"
+                        min="0"
+                        max="99"
+                        :placeholder="String(paydayBreakdown.total)"
+                        v-model.number="paydayForm.scrip_override"
+                    />
+                </div>
                 <div class="flex flex-wrap items-center justify-between gap-2">
                     <Button v-if="canGoBack" variant="ghost" :disabled="!is_owner" @click="goBackAPhase">← Back</Button>
                     <div v-else />
-                    <Button :disabled="!is_owner" @click="submitPayday">Confirm &amp; advance</Button>
+                    <Button :disabled="!is_owner" @click="submitPayday">Confirm {{ paydayScrip }} scrip &amp; advance</Button>
                 </div>
             </CardContent>
         </Card>

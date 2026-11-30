@@ -46,4 +46,23 @@ class AdvancementAbility extends Model
     {
         return $this->belongsTo(Ability::class);
     }
+
+    /**
+     * The ability as a card shows it: the real Ability's text when the row names one, else the campaign-only text on the row itself.
+     *
+     * @return array{id: int, name: string, suits: string|null, defensive_ability_type: string|null, costs_stone: bool, description: string|null}
+     */
+    public function displayShape(): array
+    {
+        $source = $this->ability;
+
+        return [
+            'id' => $this->id,
+            'name' => (string) ($source->name ?? $this->talent_name),
+            'suits' => $source->suits ?? $this->suits,
+            'defensive_ability_type' => $source->defensive_ability_type ?? $this->defensive_ability_type,
+            'costs_stone' => (bool) ($source->costs_stone ?? false),
+            'description' => $source->description ?? $this->effect_text,
+        ];
+    }
 }

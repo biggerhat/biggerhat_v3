@@ -239,6 +239,7 @@ const props = defineProps<{
         scheme_history: OpponentSchemeTurn[];
     } | null;
     next_schemes: SchemeData[];
+    scheme_change_options?: SchemeData[];
     opponent_next_schemes: SchemeData[];
     tokens: { id: number; name: string; slug: string; description: string | null }[];
     character_upgrades: {
@@ -2089,6 +2090,7 @@ const allKnownSchemes = computed(() => {
     for (const s of props.schemes) map.set(s.id, s);
     for (const s of props.current_schemes) map.set(s.id, s);
     for (const s of props.next_schemes) map.set(s.id, s);
+    for (const s of props.scheme_change_options ?? []) map.set(s.id, s);
     for (const s of props.opponent_next_schemes) map.set(s.id, s);
     return map;
 });
@@ -2195,6 +2197,36 @@ const submitEditTurn = async () => {
         showError('Network error. Please check your connection.');
     } finally {
         editTurnSubmitting.value = false;
+    }
+};
+
+// ─── Change my scheme (fix a wrong pick) ───
+const changeSchemeOpen = ref(false);
+const changeSchemeChoice = ref<number | null>(null);
+const changeSchemeSubmitting = ref(false);
+const changeSchemeChoices = computed(() => (props.scheme_change_options ?? []).filter((s) => s.id !== myPlayer.value?.current_scheme_id));
+const openChangeScheme = () => {
+    changeSchemeChoice.value = null;
+    changeSchemeOpen.value = true;
+};
+const submitChangeScheme = async () => {
+    if (!changeSchemeChoice.value) return;
+    changeSchemeSubmitting.value = true;
+    try {
+        const res = await gameApi.patch<{ error?: string }>(route('games.play.scheme.change', props.game.uuid), {
+            scheme_id: changeSchemeChoice.value,
+            ...(isSolo.value ? { slot: 1 } : {}),
+        });
+        if (!res.ok) {
+            showError(res.data?.error ?? 'Could not change your scheme.');
+            return;
+        }
+        changeSchemeOpen.value = false;
+        router.reload({ only: ['game', 'current_schemes', 'next_schemes', 'scheme_change_options', 'opponent_scheme_intel'] });
+    } catch {
+        showError('Network error. Please check your connection.');
+    } finally {
+        changeSchemeSubmitting.value = false;
     }
 };
 
@@ -4074,6 +4106,16 @@ const observerSetupLabel = computed(() => {
                                             >
                                                 <component :is="schemeHidden ? EyeOff : Eye" class="size-3" />
                                             </button>
+                                            <button
+                                                v-if="changeSchemeChoices.length"
+                                                type="button"
+                                                aria-label="Change your scheme"
+                                                title="Change your scheme"
+                                                class="rounded p-0.5 text-muted-foreground hover:text-foreground"
+                                                @click="openChangeScheme"
+                                            >
+                                                <Pencil class="size-3" />
+                                            </button>
                                         </div>
                                         <div v-if="schemeHidden" class="text-center text-sm font-medium text-muted-foreground">Hidden</div>
                                         <template v-else>
@@ -5791,6 +5833,38 @@ const observerSetupLabel = computed(() => {
                         Save
                     </Button>
                 </div>
+            </div>
+        </DialogContent>
+    </Dialog>
+
+    <Dialog :open="changeSchemeOpen" @update:open="(v: boolean) => (changeSchemeOpen = v)">
+        <DialogContent class="max-w-sm">
+            <DialogHeader>
+                <DialogTitle>Change your scheme</DialogTitle>
+                <DialogDescription>
+                    Picked the wrong one? Choose the scheme you are actually holding. Your scheme notes for it start empty.
+                </DialogDescription>
+            </DialogHeader>
+            <div class="space-y-1.5" role="radiogroup" aria-label="Scheme">
+                <button
+                    v-for="scheme in changeSchemeChoices"
+                    :key="scheme.id"
+                    type="button"
+                    role="radio"
+                    :aria-checked="changeSchemeChoice === scheme.id"
+                    class="flex w-full items-center gap-2 rounded-md border px-2.5 py-2 text-left text-xs transition-colors"
+                    :class="changeSchemeChoice === scheme.id ? 'border-primary bg-primary/10' : 'hover:bg-muted'"
+                    @click="changeSchemeChoice = scheme.id"
+                >
+                    <span class="font-medium">{{ scheme.name }}</span>
+                </button>
+            </div>
+            <div class="flex justify-end gap-2">
+                <Button variant="ghost" :disabled="changeSchemeSubmitting" @click="changeSchemeOpen = false">Cancel</Button>
+                <Button :disabled="changeSchemeSubmitting || !changeSchemeChoice" @click="submitChangeScheme">
+                    <Loader2 v-if="changeSchemeSubmitting" class="mr-2 size-4 animate-spin" />
+                    Change scheme
+                </Button>
             </div>
         </DialogContent>
     </Dialog>

@@ -45,6 +45,7 @@ use App\Models\Upgrade;
 use App\Models\User;
 use App\Notifications\Game\GameOpponentJoined;
 use App\Services\Game\RoundClock;
+use App\Services\Game\SchemeChange;
 use App\Services\Game\TurnSequence;
 use App\Support\Campaign\AftermathCatalog;
 use App\Support\Game\CrewUpgradeCatalog;
@@ -580,6 +581,17 @@ class GameController extends Controller
                 }
 
                 return self::schemesFromCache($schemeCache, $myPlayer->scheme_pool ?? []);
+            },
+            // What the player may switch the scheme they hold to (fixing a wrong pick): their pool, plus what the last turn should have offered
+            'scheme_change_options' => function () use ($game, $schemeCache, $isSelf) {
+                if (! $isSelf || $game->status !== GameStatusEnum::InProgress) {
+                    return [];
+                }
+                $myPlayer = $game->players->first(fn ($p) => $p->user_id === Auth::id());
+
+                return $myPlayer && $myPlayer->current_scheme_id
+                    ? self::schemesFromCache($schemeCache, app(SchemeChange::class)->allowedIds($game, $myPlayer))
+                    : [];
             },
             'opponent_next_schemes' => function () use ($game, $schemeCache, $isSelf) {
                 if (! $isSelf || ! $game->is_solo || $game->status !== GameStatusEnum::InProgress) {

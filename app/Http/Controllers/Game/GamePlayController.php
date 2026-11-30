@@ -15,6 +15,7 @@ use App\Events\TournamentUpdated;
 use App\Exceptions\FateException;
 use App\Http\Controllers\Controller;
 use App\Http\Controllers\Game\Concerns\BroadcastsGameEvents;
+use App\Http\Requests\Games\ChangeSchemeRequest;
 use App\Http\Requests\Games\ChooseInitiativeRequest;
 use App\Http\Requests\Games\GamePlayAdjustBonanzaVpRequest;
 use App\Http\Requests\Games\GamePlayAttachLootRequest;
@@ -45,6 +46,7 @@ use App\Models\TournamentGame;
 use App\Models\Upgrade;
 use App\Services\Fate\FateDeckService;
 use App\Services\Game\BoardHistory;
+use App\Services\Game\SchemeChange;
 use App\Services\Game\TurnSequence;
 use App\Services\LootDeckService;
 use App\Support\Game\SafeBroadcast;
@@ -861,6 +863,33 @@ class GamePlayController extends Controller
         return response()->json(['success' => true, 'total_points' => $player->fresh()->total_points]);
     }
 
+    /** Correct the scheme a player goes on holding after a wrong pick; the rules are in {@see SchemeChange}. */
+    public function changeScheme(ChangeSchemeRequest $request, Game $game): JsonResponse
+    {
+        $this->assertInProgress($game);
+        $slot = $request->integer('slot');
+        if ($game->is_solo && $slot === 2) {
+            return response()->json(['error' => "The opponent's scheme is identified as it is revealed"], 422);
+        }
+        $player = ($game->is_solo && $slot) ? $this->getPlayerForSlot($game, $slot) : $this->getMyPlayer($game);
+        $validated = $request->validated();
+        $schemeId = (int) $validated['scheme_id'];
+
+        $result = DB::transaction(function () use ($game, $player, $schemeId, $validated) {
+            Game::lockForUpdate()->find($game->id);
+
+            return app(SchemeChange::class)->apply($game, $player->fresh(), $schemeId, $validated['scheme_notes'] ?? null);
+        });
+
+        if (! $result) {
+            return response()->json(['error' => 'That scheme is not one you can switch to'], 422);
+        }
+
+        SafeBroadcast::send(fn () => broadcast(new GameCrewMemberUpdated($game, 'scheme_changed'))->toOthers());
+
+        return response()->json(['success' => true]);
+    }
+
     public function submitTurnScore(SubmitTurnRequest $request, Game $game): JsonResponse
     {
         $slot = $request->integer('slot');
@@ -934,8 +963,18 @@ class GamePlayController extends Controller
             $schemeAction = 'scored'; // If scoring points, it's scored
         }
         // Enforce: scored/discarded must have a next_scheme_id (unless last turn)
-        if (in_array($schemeAction, ['scored', 'discarded']) && ! $nextSchemeId && $game->current_turn < $game->max_turns) {
-            // Allow it but don't update — they'll need to pick next turn
+        // A scored scheme is spent, so the turn cannot be submitted still holding it: the next one must be chosen (the Submit Turn button already
+        // insists; this is the same rule for any other client). Not needed on the last turn, once the 6 VP scheme cap is reached, or with nothing to pick.
+        if (
+            $schemeAction === 'scored'
+            && ! $nextSchemeId
+            && $game->current_turn < $game->max_turns
+            && $previousTurns->sum('scheme_points') + $validated['scheme_points'] < 6
+            && $player->current_scheme_id
+            && ! ($game->is_solo && $slot === 2) // the solo opponent's scheme is identified, not chosen
+            && ! empty($player->scheme_pool)
+        ) {
+            return response()->json(['error' => 'Choose your next scheme before submitting a scored turn'], 422);
         }
 
         $totalTurnPoints = $validated['strategy_points'] + $validated['scheme_points'];

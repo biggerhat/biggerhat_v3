@@ -46,6 +46,7 @@ it('records turn scores correctly', function () {
         'strategy_points' => 1,
         'scheme_points' => 2,
         'scheme_action' => 'scored',
+        'next_scheme_id' => $this->schemes[2]->id,
     ])->assertOk();
 
     $turn = GameTurn::where('game_id', $this->game->id)
@@ -76,6 +77,7 @@ it('advances turn when both players submit scores', function () {
         'strategy_points' => 0,
         'scheme_points' => 1,
         'scheme_action' => 'scored',
+        'next_scheme_id' => $this->schemes[2]->id,
     ])->assertOk();
 
     $this->game->refresh();

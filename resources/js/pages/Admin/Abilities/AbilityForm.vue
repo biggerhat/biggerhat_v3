@@ -8,10 +8,18 @@ import { Label } from '@/components/ui/label';
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from '@/components/ui/select';
 import { Switch } from '@/components/ui/switch';
 import { Textarea } from '@/components/ui/textarea';
+import EffectsEditor from '@/components/Admin/EffectsEditor.vue';
 import { Head, router, usePage } from '@inertiajs/vue3';
 import { onMounted, type PropType, ref } from 'vue';
 
 const props = defineProps({
+    effect_options: {
+        type: Object as PropType<any>,
+        required: false,
+        default() {
+            return { types: [], applies_to: [], scopes: [], traits: [], max: 8 };
+        },
+    },
     ability: {
         type: [Object, Array] as PropType<any>,
         required: false,
@@ -50,6 +58,7 @@ const props = defineProps({
 });
 
 const formInfo = ref({
+    effects: [] as any[],
     game_mode_type: 'standard',
     name: null,
     suits: null,
@@ -70,6 +79,7 @@ onMounted(() => {
     formInfo.value.defensive_ability_type = props.ability?.defensive_ability_type ?? null;
     formInfo.value.suits = props.ability?.suits ?? null;
     formInfo.value.description = props.ability?.description ?? null;
+    formInfo.value.effects = JSON.parse(JSON.stringify(props.ability?.effects ?? []));
 
     props.ability?.characters.forEach((character) => {
         formInfo.value.characters.push(character.display_name);
@@ -147,6 +157,10 @@ onMounted(() => {
                                 <Textarea id="description" v-model="formInfo.description" placeholder="Type the ability text here." />
                                 <InputError :message="usePage().props.errors.description" />
                             </div>
+                        </div>
+                        <div class="flex flex-col space-y-1.5">
+                            <Label>Tabletop effects</Label>
+                            <EffectsEditor v-model="formInfo.effects" :options="props.effect_options" />
                         </div>
                         <div class="flex flex-col space-y-1.5">
                             <div class="flex flex-col space-y-1.5">

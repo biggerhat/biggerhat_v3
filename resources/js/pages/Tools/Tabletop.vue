@@ -185,6 +185,7 @@ const replaceCharacter = (id: string, c: CharacterOption) =>
                   sp: c.sp,
                   peon: c.station === 'peon',
                   ignores: c.ignores?.length ? [...c.ignores] : undefined,
+                  cardEffects: c.effects && (c.effects.moves.length || c.effects.auras.length) ? c.effects : undefined,
                   info: { tokens: [], ...t.info, maxHealth: c.health, health: Math.min(t.info?.health ?? c.health, c.health) },
                   card: {
                       faction: c.faction_key,

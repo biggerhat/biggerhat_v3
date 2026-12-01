@@ -4,6 +4,7 @@ namespace App\Http\Requests\Admin;
 
 use App\Enums\DefensiveAbilityTypeEnum;
 use App\Enums\GameModeTypeEnum;
+use App\Support\Tabletop\Effects;
 use Illuminate\Foundation\Http\FormRequest;
 use Illuminate\Validation\Rule;
 
@@ -31,6 +32,7 @@ class AbilityRequest extends FormRequest
             'description' => ['nullable', 'string'],
             'characters' => ['nullable', 'array'],
             'characters.*' => ['string'],
+            ...Effects::rules(),
         ];
     }
 }

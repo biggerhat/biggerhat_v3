@@ -7,6 +7,7 @@ use App\Enums\SuitEnum;
 use App\Http\Controllers\Controller;
 use App\Http\Requests\Admin\TriggerRequest;
 use App\Models\Trigger;
+use App\Support\Tabletop\Effects;
 use Illuminate\Http\Request;
 
 class TriggerAdminController extends Controller
@@ -21,6 +22,7 @@ class TriggerAdminController extends Controller
     public function create(Request $request)
     {
         return inertia('Admin/Triggers/TriggerForm', [
+            'effect_options' => fn () => Effects::options(),
             'suits' => SuitEnum::toSelectOptions(),
             'game_mode_types' => fn () => GameModeTypeEnum::toSelectOptions(),
         ]);
@@ -29,6 +31,7 @@ class TriggerAdminController extends Controller
     public function edit(Request $request, Trigger $trigger)
     {
         return inertia('Admin/Triggers/TriggerForm', [
+            'effect_options' => fn () => Effects::options(),
             'trigger' => $trigger->loadMissing(['actions']),
             'suits' => SuitEnum::toSelectOptions(),
             'game_mode_types' => fn () => GameModeTypeEnum::toSelectOptions(),

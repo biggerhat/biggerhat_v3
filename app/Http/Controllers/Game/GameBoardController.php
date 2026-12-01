@@ -17,6 +17,7 @@ use App\Http\Requests\Games\UpdateBoardRequest;
 use App\Http\Requests\Games\UpdateBoardSetupRequest;
 use App\Http\Requests\Games\UpdateMarkersRequest;
 use App\Http\Requests\Games\UpdateTerrainRequest;
+use App\Models\Character;
 use App\Models\Game;
 use App\Models\GameCrewMember;
 use App\Models\GamePlayer;
@@ -26,10 +27,12 @@ use App\Services\Game\RoundClock;
 use App\Services\Game\TurnSequence;
 use App\Support\Game\CrewUpgradeCatalog;
 use App\Support\Game\GameDeployment;
+use App\Support\Tabletop\CardEffects;
 use App\Support\Tabletop\Layouts;
 use App\Support\Tabletop\MarkerCatalogue;
 use App\Support\Tabletop\TabletopAccess;
 use App\Support\Tabletop\TabletopImages;
+use App\Support\Tabletop\TerrainDefaults;
 use App\Support\Tabletop\TokenCatalogue;
 use Illuminate\Http\RedirectResponse;
 use Illuminate\Support\Facades\DB;
@@ -108,6 +111,9 @@ class GameBoardController extends Controller
             // where the models and markers stood at the end of each turn, for the look back
             'history' => $game->board_state['history'] ?? (object) [],
             'models' => $this->models($game),
+            // what each model's card gives the board (terrain it ignores by default, for one move, and the areas it creates). Read once when the
+            // board opens, not on the reloads that follow each change; the page asks again only when a model it has not seen turns up.
+            'model_effects' => fn () => $this->modelEffects($game),
             'positions' => $game->board_state['positions'] ?? (object) [],
             'terrain' => $game->board_state['terrain'] ?? [],
             // the Game tab: the strategy, every player's points, the scheme the viewer holds, and the pool the schemes come from
@@ -192,6 +198,31 @@ class GameBoardController extends Controller
         }
 
         return $models;
+    }
+
+    /**
+     * The terrain defaults and card effects of each model that has any, by model id. A model with nothing to give is left out.
+     *
+     * @return array<int|string, array{ignores: list<string>, effects: array<string, mixed>}>
+     */
+    private function modelEffects(Game $game): array
+    {
+        $members = $game->players->flatMap(fn (GamePlayer $p) => $p->crewMembers)->filter(fn (GameCrewMember $m) => $m->character_id !== null);
+        $characters = Character::query()->whereIn('id', $members->pluck('character_id')->unique())->with(CardEffects::with())->get(['id'])->keyBy('id');
+        $out = [];
+        foreach ($members as $member) {
+            $character = $characters->get($member->character_id);
+            if ($character === null) {
+                continue;
+            }
+            $ignores = TerrainDefaults::for($character);
+            $effects = CardEffects::for($character);
+            if ($ignores !== [] || ! CardEffects::isEmpty($effects)) {
+                $out[(string) $member->id] = ['ignores' => $ignores, 'effects' => $effects];
+            }
+        }
+
+        return $out;
     }
 
     public function update(UpdateBoardRequest $request, Game $game): RedirectResponse

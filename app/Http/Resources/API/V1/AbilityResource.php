@@ -24,6 +24,8 @@ class AbilityResource extends JsonResource
             'defensive_ability_type' => $this->defensive_ability_type,
             'costs_stone' => $this->costs_stone,
             'description' => $this->description,
+            /** What the tabletop acts on (hand size, terrain ignored or created); the text above stays the rule. */
+            'effects' => $this->effects,
         ];
     }
 }

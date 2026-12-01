@@ -3,6 +3,7 @@
 namespace App\Http\Requests\Admin;
 
 use App\Enums\GameModeTypeEnum;
+use App\Support\Tabletop\Effects;
 use Illuminate\Foundation\Http\FormRequest;
 use Illuminate\Validation\Rule;
 
@@ -28,6 +29,7 @@ class TriggerRequest extends FormRequest
             'description' => ['nullable', 'string'],
             // Optional — defaults to 'standard' on the column when not sent.
             'game_mode_type' => ['sometimes', 'string', Rule::enum(GameModeTypeEnum::class)],
+            ...Effects::rules(),
         ];
     }
 }

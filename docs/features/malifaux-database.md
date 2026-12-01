@@ -21,7 +21,7 @@ Public prefixes → `Database\*Controller`:
 ## Models / Enums
 `Character` (station, faction, second_faction, `miniatures`, `keywords`,
 `characteristics`, `tokens`, `markers`, `characterUpgrades`, `summons`,
-`replacesInto`, `has_totem_id`), `Ability`, `Action`, `Trigger`, `Upgrade`,
+`replacesInto`, `has_totem_id`), `Ability`, `Action`, `Trigger` (each with an optional `effects` list the tabletop acts on: `App\Support\Tabletop\Effects`, edited under "Tabletop effects" on its admin form), `Upgrade`,
 `Keyword`, `Scheme`, `Strategy`, `Marker`, `Token`, `Miniature`, `Characteristic`,
 `Package`/`PackageStoreLink`, `Blueprint`, `Wishlist`/`WishlistItem`, `SavedSearch`.
 - `FactionEnum`, `CharacterStationEnum` (Master, Henchman, Enforcer, Minion…),

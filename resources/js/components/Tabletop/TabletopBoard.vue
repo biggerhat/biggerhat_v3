@@ -64,6 +64,7 @@ import {
     traceLine,
     modelsWithin,
     type Aura,
+    type AuraEffect,
     type DeploymentKind,
     type MarkerOption,
     type ModelInfo,
@@ -637,6 +638,22 @@ const MOVE_KINDS: { value: MoveKind; label: string; hint: string }[] = [
 const placeWhole = ref(false);
 /** Step move: grabbing the same model again carries on from where it was dropped, so legs add up (2" one way, then 5" another is 7"). */
 const stepMove = ref(false);
+/**
+ * Which of a model's one-move card effects are switched on for the move it is making, by token id (Clamber: ignoring terrain for this action).
+ * Chosen from its panel, kept until switched off, not kept past a reload.
+ */
+const moveChoices = ref<Record<string, string[]>>({});
+/** The terrain a model ignores right now: what it always ignores, and what the chosen card effects add to this move. */
+const effectiveIgnores = (t: Token): string[] => {
+    const chosen = moveChoices.value[t.id];
+    if (!chosen?.length || !t.cardEffects) return t.ignores ?? [];
+    const extra = t.cardEffects.moves.filter((m) => chosen.includes(m.id)).flatMap((m) => m.traits);
+    return [...new Set([...(t.ignores ?? []), ...extra])];
+};
+function toggleMoveChoice(t: Token, id: string) {
+    const now = moveChoices.value[t.id] ?? [];
+    moveChoices.value = { ...moveChoices.value, [t.id]: now.includes(id) ? now.filter((x) => x !== id) : [...now, id] };
+}
 /** What the move so far costs, and how that compares with a Walk (Sp) when the card says. */
 const trailCost = computed(() => {
     const t = trail.value;
@@ -662,12 +679,12 @@ const trailCost = computed(() => {
     // ignores terrain (Flight) or is placed is not asked.
     const crossed =
         (t.kind === 'walk' || t.kind === 'charge') && !token.marker
-            ? terrainAlongPath(points, t.baseMm, worldTerrain.value, token.ignores ?? [])
+            ? terrainAlongPath(points, t.baseMm, worldTerrain.value, effectiveIgnores(token))
             : null;
     // A Charge is not a Walk, so it cannot climb, and the sides of climbable terrain are impassable: it may not touch anything taller than it stands on
     // (unless the model ignores impassable terrain: Unimpeded, Incorporeal).
     const climbed =
-        t.kind === 'charge' && !token.marker && !token.ignores?.includes('impassable')
+        t.kind === 'charge' && !token.marker && !effectiveIgnores(token).includes('impassable')
             ? [...new Set(raw.slice(1).flatMap((q, i) => climbablesInWay(raw[i], q, t.baseMm, worldTerrain.value, raw[i].elev)))]
             : [];
     const cost = { ...flown, total: flown.total + (crossed?.severe ?? 0) };
@@ -864,6 +881,23 @@ function addAura(owner: Token) {
         { id: `a${Date.now().toString(36)}${auras.value.length}`, ownerId: owner.id, range: 6, locked: false },
     ];
 }
+/** Add the aura a model's card says it creates (its range and terrain traits filled in). */
+function addCardAura(owner: Token, effect: AuraEffect) {
+    if (aurasOf(owner.id).length >= AURAS_PER_MODEL || auraFromCard(owner, effect)) return;
+    privateAuras.value = [
+        ...privateAuras.value,
+        {
+            id: `a${Date.now().toString(36)}${auras.value.length}`,
+            ownerId: owner.id,
+            range: clampAura(effect.radius),
+            locked: false,
+            traits: [...effect.traits],
+            source: effect.source,
+        },
+    ];
+}
+/** The aura already on the board that was added from this card effect, if any. */
+const auraFromCard = (owner: Token, effect: AuraEffect) => aurasOf(owner.id).find((a) => a.source === effect.source);
 /** Switch one of the terrain traits an aura counts as on or off. */
 function toggleAuraTrait(aura: Aura, trait: string) {
     const now = aura.traits ?? [];
@@ -2376,6 +2410,7 @@ function addCharacter(c: CharacterOption) {
         sp: c.sp,
         peon: c.station === 'peon',
         ...(c.ignores?.length ? { ignores: [...c.ignores] } : {}),
+        ...(c.effects && (c.effects.moves.length || c.effects.auras.length) ? { cardEffects: c.effects } : {}),
         info: { health: c.health, maxHealth: c.health, tokens: [] },
         card: {
             faction: c.faction_key,
@@ -4187,6 +4222,51 @@ const fmt = (n: number) => (Math.round(n * 10) / 10).toString();
                                     </label>
                                 </div>
                             </details>
+                            <div v-if="selected.cardEffects && !selected.marker" class="mt-2 space-y-1" data-testid="card-effects">
+                                <p class="text-2xs font-semibold uppercase tracking-wide text-muted-foreground">From its card</p>
+                                <label
+                                    v-for="m in selected.cardEffects.moves"
+                                    :key="m.id"
+                                    class="flex cursor-pointer items-start gap-2 rounded-md border px-2 py-1 text-xs"
+                                    :class="moveChoices[selected.id]?.includes(m.id) ? 'border-primary bg-primary/10' : ''"
+                                    data-testid="card-move"
+                                >
+                                    <input
+                                        type="checkbox"
+                                        class="mt-0.5"
+                                        :checked="!!moveChoices[selected.id]?.includes(m.id)"
+                                        :disabled="selected.locked"
+                                        @change="toggleMoveChoice(selected, m.id)"
+                                    />
+                                    <span
+                                        ><span class="font-medium">{{ m.source }}</span
+                                        >: this move ignores {{ m.traits.join(', ') }} terrain
+                                        <span class="text-muted-foreground"
+                                            >({{ m.scope === 'action' ? 'this action only' : 'this activation' }})</span
+                                        ></span
+                                    >
+                                </label>
+                                <div
+                                    v-for="a in selected.cardEffects.auras"
+                                    :key="a.id"
+                                    class="flex items-center justify-between gap-2 text-xs"
+                                    data-testid="card-aura"
+                                >
+                                    <span
+                                        ><span class="font-medium">{{ a.source }}</span
+                                        >: {{ a.radius }}" of {{ a.traits.join(', ') }} terrain<span v-if="a.friendly_immune">
+                                            (friendly models unaffected)</span
+                                        ></span
+                                    >
+                                    <Button
+                                        size="sm"
+                                        variant="outline"
+                                        :disabled="selected.locked || !!auraFromCard(selected, a) || aurasOf(selected.id).length >= AURAS_PER_MODEL"
+                                        @click="addCardAura(selected, a)"
+                                        >{{ auraFromCard(selected, a) ? 'Added' : 'Add aura' }}</Button
+                                    >
+                                </div>
+                            </div>
                             <div v-if="selectedCover && !selected.locked" class="mt-2 flex flex-wrap items-center gap-1" data-testid="under-toggle">
                                 <Button
                                     size="sm"

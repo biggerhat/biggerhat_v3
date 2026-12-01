@@ -57,6 +57,10 @@ export interface FatePlayer {
     deck_count: number;
     hand_count: number;
     over_max: number;
+    /** This player's own hand limit in a game: the game's, changed by the hand-size effects on the crews (absent in the practice deck). */
+    hand_max?: number;
+    /** How much of that comes from effects: +1 Arcane Reservoir, -1 Unseen Manipulator (absent in the practice deck). */
+    hand_bonus?: number;
     /** Oldest first: the newest card is last. */
     discard: number[];
     removed: number[];

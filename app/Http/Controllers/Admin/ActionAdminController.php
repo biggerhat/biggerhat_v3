@@ -13,6 +13,7 @@ use App\Http\Requests\Admin\ActionRequest;
 use App\Models\Action;
 use App\Models\Character;
 use App\Models\Trigger;
+use App\Support\Tabletop\Effects;
 use Illuminate\Http\Request;
 
 class ActionAdminController extends Controller
@@ -63,6 +64,7 @@ class ActionAdminController extends Controller
     private function getFormData(): array
     {
         return [
+            'effect_options' => fn () => Effects::options(),
             'action_types' => fn () => ActionTypeEnum::toSelectOptions(),
             'range_types' => fn () => ActionRangeTypeEnum::toSelectOptions(),
             'suits' => fn () => SuitEnum::toSelectOptions(),

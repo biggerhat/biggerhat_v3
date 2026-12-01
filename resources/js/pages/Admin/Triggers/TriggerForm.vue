@@ -6,10 +6,18 @@ import { Input } from '@/components/ui/input';
 import { Label } from '@/components/ui/label';
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from '@/components/ui/select';
 import { Textarea } from '@/components/ui/textarea';
+import EffectsEditor from '@/components/Admin/EffectsEditor.vue';
 import { Head, router, usePage } from '@inertiajs/vue3';
 import { onMounted, type PropType, ref } from 'vue';
 
 const props = defineProps({
+    effect_options: {
+        type: Object as PropType<any>,
+        required: false,
+        default() {
+            return { types: [], applies_to: [], scopes: [], traits: [], max: 8 };
+        },
+    },
     trigger: {
         type: [Object, Array] as PropType<any>,
         required: false,
@@ -34,6 +42,7 @@ const props = defineProps({
 });
 
 const formInfo = ref({
+    effects: [] as any[],
     name: null,
     suits: null,
     stone_cost: 0,
@@ -50,6 +59,7 @@ onMounted(() => {
     formInfo.value.stone_cost = props.trigger?.stone_cost ?? 0;
     formInfo.value.suits = props.trigger?.suits ?? null;
     formInfo.value.description = props.trigger?.description ?? null;
+    formInfo.value.effects = JSON.parse(JSON.stringify(props.trigger?.effects ?? []));
     formInfo.value.game_mode_type = props.trigger?.game_mode_type ?? 'standard';
 });
 </script>
@@ -104,6 +114,10 @@ onMounted(() => {
                                 <Textarea id="description" v-model="formInfo.description" placeholder="Type the trigger text here." />
                                 <InputError :message="usePage().props.errors.description" />
                             </div>
+                        </div>
+                        <div class="flex flex-col space-y-1.5">
+                            <Label>Tabletop effects</Label>
+                            <EffectsEditor v-model="formInfo.effects" :options="props.effect_options" />
                         </div>
                     </div>
                 </form>

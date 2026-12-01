@@ -37,6 +37,7 @@ import {
     Radius,
     Scale,
     ScrollText,
+    Settings,
     Shield,
     ShieldCheck,
     Shuffle,
@@ -338,7 +339,8 @@ export function buildTosMyStuff(ctx: TosMyStuffContext): NavItem[] {
     return [
         // Same destination as Malifaux's "My Hub" entry below — the hub covers
         // both game systems, so it's not TOS- or Malifaux-specific.
-        { title: 'My Hub', href: route('overview'), icon: Gauge, keywords: 'dashboard overview hub settings profile' },
+        { title: 'My Hub', href: route('overview'), icon: Gauge, keywords: 'dashboard overview hub' },
+        { title: 'Settings', href: route('profile.edit'), icon: Settings, keywords: 'settings account profile password appearance theme' },
         { title: 'My Collection', href: route('tos.collection.index'), icon: Package, keywords: 'collection unit sculpts owned tos' },
         // Same destination as Malifaux's "My Wishlists" — Wishlist items can
         // hold either game system's content, so the list itself isn't TOS-specific.
@@ -444,7 +446,13 @@ export function buildMyHatNav(ctx: MyHatNavContext): NavGroup[] {
             title: 'My Hub',
             href: route('overview'),
             icon: Gauge,
-            keywords: 'dashboard overview hub settings profile',
+            keywords: 'dashboard overview hub',
+        },
+        {
+            title: 'Settings',
+            href: route('profile.edit'),
+            icon: Settings,
+            keywords: 'settings account profile password appearance theme',
         },
         {
             title: 'My Collection',

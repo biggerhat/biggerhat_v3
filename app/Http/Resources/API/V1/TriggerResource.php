@@ -21,6 +21,8 @@ class TriggerResource extends JsonResource
             'suits' => $this->suits,
             'stone_cost' => $this->stone_cost,
             'description' => $this->description,
+            /** What the tabletop acts on (hand size, terrain ignored or created); the text above stays the rule. */
+            'effects' => $this->effects,
             'actions' => ActionResource::collection($this->whenLoaded('actions')),
         ];
     }

@@ -10,6 +10,7 @@ use App\Enums\ResistanceTypeEnum;
 use App\Models\Character;
 use App\Models\Trigger;
 use App\Rules\SingleMatch;
+use App\Support\Tabletop\Effects;
 use Illuminate\Foundation\Http\FormRequest;
 use Illuminate\Validation\Rule;
 
@@ -53,6 +54,7 @@ class ActionRequest extends FormRequest
             // kind (Action advancement lives on its own table). Cleared by the
             // controller unless the mode is campaign.
             'campaign_advancement_kind' => ['nullable', 'string', 'in:summoning'],
+            ...Effects::rules(),
         ];
     }
 }

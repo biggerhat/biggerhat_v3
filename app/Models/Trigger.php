@@ -3,6 +3,7 @@
 namespace App\Models;
 
 use App\Enums\GameModeTypeEnum;
+use App\Traits\HasEffects;
 use App\Traits\HasGameModeType;
 use App\Traits\UsesSelectOptionsScope;
 use App\Traits\UsesSlugName;
@@ -15,6 +16,8 @@ use Illuminate\Database\Eloquent\Relations\BelongsToMany;
  */
 class Trigger extends Model
 {
+    use HasEffects;
+
     /** @use HasFactory<\Database\Factories\TriggerFactory> */
     use HasFactory;
 

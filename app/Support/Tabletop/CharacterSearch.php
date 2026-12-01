@@ -31,7 +31,7 @@ class CharacterSearch
             ->orderByRaw('display_name like ? desc', [addcslashes(trim($query), '%_\\').'%'])
             ->orderBy('display_name')
             ->limit(self::LIMIT)
-            ->with('miniatures:id,character_id,front_image,back_image', 'abilities:abilities.id,abilities.name,abilities.description')
+            ->with('miniatures:id,character_id,front_image,back_image', 'abilities:abilities.id,abilities.name,abilities.description,abilities.effects')
             ->get(['id', 'display_name', 'faction', 'station', 'base', 'size', 'speed', 'health', 'defense', 'willpower'])
             ->map(fn (Character $c) => [
                 'id' => $c->id,

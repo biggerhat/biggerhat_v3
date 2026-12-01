@@ -3,6 +3,7 @@
 namespace App\Models;
 
 use App\Enums\GameModeTypeEnum;
+use App\Traits\HasEffects;
 use App\Traits\HasGameModeType;
 use App\Traits\UsesSelectOptionsScope;
 use App\Traits\UsesUpgrades;
@@ -17,6 +18,8 @@ use Illuminate\Support\Str;
  */
 class Action extends Model
 {
+    use HasEffects;
+
     /** @use HasFactory<\Database\Factories\ActionFactory> */
     use HasFactory;
 

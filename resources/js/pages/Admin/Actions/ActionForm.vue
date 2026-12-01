@@ -7,10 +7,18 @@ import { Input } from '@/components/ui/input';
 import { Label } from '@/components/ui/label';
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from '@/components/ui/select';
 import { Textarea } from '@/components/ui/textarea';
+import EffectsEditor from '@/components/Admin/EffectsEditor.vue';
 import { Head, router, usePage } from '@inertiajs/vue3';
 import { onMounted, type PropType, ref } from 'vue';
 
 const props = defineProps({
+    effect_options: {
+        type: Object as PropType<any>,
+        required: false,
+        default() {
+            return { types: [], applies_to: [], scopes: [], traits: [], max: 8 };
+        },
+    },
     action: {
         type: [Object, Array] as PropType<any>,
         required: false,
@@ -77,6 +85,7 @@ const props = defineProps({
 });
 
 const formInfo = ref({
+    effects: [] as any[],
     game_mode_type: 'standard',
     name: null,
     type: null,
@@ -121,6 +130,7 @@ onMounted(() => {
     formInfo.value.target_suits = props.action?.target_suits ?? null;
     formInfo.value.damage = props.action?.damage ?? null;
     formInfo.value.description = props.action?.description ?? null;
+    formInfo.value.effects = JSON.parse(JSON.stringify(props.action?.effects ?? []));
     formInfo.value.internal_notes = props.action?.internal_notes ?? null;
 
     // Campaign-only — hydrate from the action if present.
@@ -283,6 +293,10 @@ onMounted(() => {
                                 <Textarea id="description" v-model="formInfo.description" placeholder="Type the action text here." />
                                 <InputError :message="usePage().props.errors.description" />
                             </div>
+                        </div>
+                        <div class="flex flex-col space-y-1.5">
+                            <Label>Tabletop effects</Label>
+                            <EffectsEditor v-model="formInfo.effects" :options="props.effect_options" />
                         </div>
                         <div class="flex flex-col space-y-1.5">
                             <div class="flex flex-col space-y-1.5">

@@ -9,6 +9,7 @@ use App\Http\Controllers\Controller;
 use App\Http\Requests\Admin\AbilityRequest;
 use App\Models\Ability;
 use App\Models\Character;
+use App\Support\Tabletop\Effects;
 use Illuminate\Http\Request;
 
 class AbilityAdminController extends Controller
@@ -23,6 +24,7 @@ class AbilityAdminController extends Controller
     public function create(Request $request)
     {
         return inertia('Admin/Abilities/AbilityForm', [
+            'effect_options' => fn () => Effects::options(),
             'defensive_ability_types' => fn () => DefensiveAbilityTypeEnum::toSelectOptions(),
             'suits' => fn () => SuitEnum::toSelectOptions(),
             'characters' => fn () => Character::toSelectOptions('display_name', 'slug'),
@@ -33,6 +35,7 @@ class AbilityAdminController extends Controller
     public function edit(Request $request, Ability $ability)
     {
         return inertia('Admin/Abilities/AbilityForm', [
+            'effect_options' => fn () => Effects::options(),
             'ability' => $ability->loadMissing(['characters']),
             'defensive_ability_types' => fn () => DefensiveAbilityTypeEnum::toSelectOptions(),
             'suits' => fn () => SuitEnum::toSelectOptions(),

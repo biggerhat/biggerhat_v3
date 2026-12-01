@@ -3,6 +3,7 @@
 namespace App\Models;
 
 use App\Enums\GameModeTypeEnum;
+use App\Traits\HasEffects;
 use App\Traits\HasGameModeType;
 use App\Traits\UsesCharacters;
 use App\Traits\UsesSelectOptionsScope;
@@ -16,6 +17,8 @@ use Illuminate\Database\Eloquent\Model;
  */
 class Ability extends Model
 {
+    use HasEffects;
+
     /** @use HasFactory<\Database\Factories\AbilityFactory> */
     use HasFactory;
 

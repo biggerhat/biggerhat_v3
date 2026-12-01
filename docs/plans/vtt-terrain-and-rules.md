@@ -251,3 +251,9 @@ Incorporeal's production text has no terrain wording at all (it reduces damage),
 4. The per-action ignores (offered when declaring a move) and then the aura type.
 
 **Not in scope.** Conditional effects ("while within 6" of a friendly model") stay as text a player applies by hand, or get a condition field later. Effects on one named friendly or enemy model need a different shape (a model target, not a player) and are their own effect type when something needs them.
+
+### Status of the effects plan
+
+- **Step 1 done**: migration `2026_12_08_100000_add_effects_to_abilities_actions_triggers` (nullable JSON `effects`), `App\Support\Tabletop\Effects` (types, validation rules, `clean()`, the admin editor's `options()`), the `HasEffects` trait on `Ability`, `Action` and `Trigger` (reads as a list, cleaned on every write), the three admin FormRequests, the shared `components/Admin/EffectsEditor.vue` on the three admin forms ("Tabletop effects"), and `effects` on the `/api/v1` resources. Trait order is stored as in `TerrainDefaults::TRAITS`.
+- **Step 2 done**: `TerrainDefaults::for()` reads an `ignores_terrain` effect with scope `always` first and keeps the text reading only for Unimpeded and Incorporeal until they are flagged. `php artisan effects:backfill-terrain` (dry run; `--write` saves) flags abilities whose text is a plain "This model is unaffected by ... terrain" sentence and lists the named ones it left for a person. **Run it on production after deploy, then review the flagged abilities in the admin** (Towering Figure and Unimpeded are the expected ones; conditional ones such as Breakneck Pace are deliberately skipped and need a hand-set scope).
+- **Next**: step 3 (the two hand-size effects, entered by hand, and the Fate deck reading the pooled value per player: needs the crew's effects resolved onto the game when a model or upgrade changes), then per-action ignores and auras.

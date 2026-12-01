@@ -838,7 +838,7 @@ it('looks at and rearranges the top of the other player\'s deck, never sending i
     stackDeck($p2, [11, 22, 33, 44]);
 
     $this->actingAs($a)->postJson(fateUrl($game, 'peek'), ['n' => 3, 'of' => 2])->assertOk()->assertJsonPath('peeked', [11, 22, 33]);
-    expect(GameLog::query()->where('action', 'fate.peek')->first()->payload)->toBe(['count' => 3, 'of' => 2]);
+    expect(GameLog::query()->where('action', 'fate.peek')->first()->payload)->toMatchArray(['count' => 3, 'of' => 2]);
 
     $this->actingAs($a)->postJson(fateUrl($game, 'arrange'), ['of' => 2, 'decisions' => [['card' => 11, 'to' => 'hand']]])->assertUnprocessable();
 

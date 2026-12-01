@@ -10,7 +10,7 @@ import { Dialog, DialogContent, DialogDescription, DialogFooter, DialogHeader, D
 import { CARD_HOVER, CARD_HOVER_GROUP } from '@/lib/cardHover';
 import { type SharedData } from '@/types';
 import { Head, Link, router, usePage } from '@inertiajs/vue3';
-import { BarChart3, ChevronRight, ClipboardList, Eye, PenLine, Plus, Swords, Trash2, Trophy } from 'lucide-vue-next';
+import { BarChart3, ChevronRight, ClipboardList, Eye, PenLine, Plus, ScrollText, Swords, Trash2, Trophy } from 'lucide-vue-next';
 import { computed, ref } from 'vue';
 
 interface GamePlayer {
@@ -135,17 +135,22 @@ const formatDate = (dateStr: string) => {
                     <HelpButton topic="game-tracker" />
                 </div>
             </template>
-            <template v-if="isLoggedIn" #actions>
+            <template #actions>
                 <div class="my-auto flex flex-wrap gap-2 px-2 pb-2 md:pb-0 md:pr-4">
-                    <Button as-child size="sm" variant="outline">
-                        <Link :href="route('stats.my')"><BarChart3 class="mr-1.5 size-4" /> My stats</Link>
+                    <Button as-child size="sm" variant="outline" data-testid="games-reports">
+                        <Link :href="route('battle-reports.index')"><ScrollText class="mr-1.5 size-4" /> Battle reports</Link>
                     </Button>
-                    <Button as-child size="sm" variant="outline" data-testid="games-log">
-                        <Link :href="route('games.logged.create')"><ClipboardList class="mr-1.5 size-4" /> Log a game</Link>
-                    </Button>
-                    <Button as-child size="sm">
-                        <Link :href="route('games.create')"><Plus class="mr-1.5 size-4" /> New game</Link>
-                    </Button>
+                    <template v-if="isLoggedIn">
+                        <Button as-child size="sm" variant="outline">
+                            <Link :href="route('stats.my')"><BarChart3 class="mr-1.5 size-4" /> My stats</Link>
+                        </Button>
+                        <Button as-child size="sm" variant="outline" data-testid="games-log">
+                            <Link :href="route('games.logged.create')"><ClipboardList class="mr-1.5 size-4" /> Log a game</Link>
+                        </Button>
+                        <Button as-child size="sm">
+                            <Link :href="route('games.create')"><Plus class="mr-1.5 size-4" /> New game</Link>
+                        </Button>
+                    </template>
                 </div>
             </template>
         </PageBanner>

@@ -13,7 +13,7 @@ use App\Http\Controllers\API\TokenAPIController;
 use App\Http\Controllers\API\UpgradeAPIController;
 use App\Http\Middleware\AuthenticateBotTelemetry;
 
-Route::prefix('api')->name('api.')->group(function () {
+Route::prefix('api')->name('api.')->middleware('throttle:api-site')->group(function () {
     Route::get('/characters', [CharacterAPIController::class, 'view'])->name('characters.view');
     Route::get('/characters/search', [CharacterAPIController::class, 'search'])->name('characters.search');
     Route::get('/characters/compare', [CharacterAPIController::class, 'compare'])->name('characters.compare');

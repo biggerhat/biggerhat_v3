@@ -73,6 +73,7 @@ const BUILDERS: Record<string, Builder> = {
               ]
             : null;
     },
+    'BattleReports/Show': listDetail('Battle reports', () => route('battle-reports.index'), 'report', 'title'),
     'Tournaments/View': listDetail('Tournaments', () => route('tournaments.index'), 'tournament'),
     'Tournaments/Manage': listDetail('Tournaments', () => route('tournaments.index'), 'tournament'),
     'Tools/CrewBuilder/View': listDetail('Crew Builder', () => route('tools.crew_builder.index'), 'build'),

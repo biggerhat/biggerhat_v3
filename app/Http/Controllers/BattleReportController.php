@@ -52,10 +52,16 @@ class BattleReportController extends Controller
     {
         $user = $request->user();
 
+        // One plain-text search over the title and the writer's name (a list is never filtered by anything that is not in the URL).
+        $search = trim((string) $request->query('search', ''));
+
         $public = BattleReport::public()
             ->with(['author:id,name,slug', 'game.players.user:id,name', 'game.strategy:id,name', ...array_map(fn ($w) => 'tournamentGame.'.$w, LinkableRounds::WITH)])
+            ->when($search !== '', fn ($q) => $q->where(fn ($w) => $w->whereSearch('title', $search)
+                ->orWhereHas('author', fn ($a) => $a->whereSearch('name', $search))))
             ->latest('published_at')
             ->paginate(self::PER_PAGE)
+            ->withQueryString()
             ->through(fn (BattleReport $r) => $this->row($r));
 
         $mine = $user === null ? [] : BattleReport::where('user_id', $user->id)
@@ -65,7 +71,7 @@ class BattleReportController extends Controller
             ->map(fn (BattleReport $r) => $this->row($r) + $this->statusOf($r))
             ->all();
 
-        return inertia('BattleReports/Index', ['reports' => $public, 'mine' => $mine])
+        return inertia('BattleReports/Index', ['reports' => $public, 'mine' => $mine, 'search' => $search])
             ->withViewData(['page_meta' => $this->pageMeta('Battle reports', 'Written accounts of Malifaux games from the BiggerHat community.')]);
     }
 

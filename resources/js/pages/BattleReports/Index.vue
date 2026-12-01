@@ -8,9 +8,10 @@ import { Badge } from '@/components/ui/badge';
 import { Button } from '@/components/ui/button';
 import { Card, CardContent } from '@/components/ui/card';
 import { type SharedData } from '@/types';
-import { Head, Link, usePage } from '@inertiajs/vue3';
-import { PenLine } from 'lucide-vue-next';
-import { computed } from 'vue';
+import { Input } from '@/components/ui/input';
+import { Head, Link, router, usePage } from '@inertiajs/vue3';
+import { PenLine, Search } from 'lucide-vue-next';
+import { computed, ref } from 'vue';
 
 /** Battle reports people wrote: the public ones for everyone, and (signed in) your own, drafts included. */
 interface Row {
@@ -23,7 +24,8 @@ interface Row {
     status?: string;
     status_label?: string;
 }
-defineProps<{
+const props = defineProps<{
+    search: string;
     reports: {
         data: Row[];
         current_page: number;
@@ -40,6 +42,14 @@ defineProps<{
     };
     mine: Row[];
 }>();
+
+const term = ref(props.search);
+const runSearch = () =>
+    router.get(route('battle-reports.index'), term.value.trim() ? { search: term.value.trim() } : {}, {
+        only: ['reports', 'search'],
+        preserveState: true,
+        replace: true,
+    });
 
 const signedIn = computed(() => !!usePage<SharedData>().props.auth.user);
 </script>
@@ -92,6 +102,10 @@ const signedIn = computed(() => !!usePage<SharedData>().props.auth.user);
 
         <section aria-labelledby="public-h" data-testid="public-reports">
             <h2 id="public-h" class="mb-2 text-lg font-semibold">From the community</h2>
+            <form role="search" class="relative mb-3" data-testid="report-search" @submit.prevent="runSearch">
+                <Search class="pointer-events-none absolute left-3 top-1/2 size-4 -translate-y-1/2 text-muted-foreground" aria-hidden="true" />
+                <Input v-model="term" type="search" class="pl-9" placeholder="Search by title or writer" aria-label="Search battle reports" />
+            </form>
             <ul v-if="reports.data.length" class="space-y-3">
                 <li v-for="r in reports.data" :key="r.uuid">
                     <Card>
@@ -108,7 +122,11 @@ const signedIn = computed(() => !!usePage<SharedData>().props.auth.user);
                     </Card>
                 </li>
             </ul>
-            <EmptyState v-else title="No battle reports yet" description="Be the first: write up a game you played." />
+            <EmptyState
+                v-else
+                :title="search ? 'No reports match' : 'No battle reports yet'"
+                :description="search ? 'Try a different title or writer.' : 'Be the first: write up a game you played.'"
+            />
             <InertiaPagination :paginator="reports" :only="['reports']" />
         </section>
     </div>

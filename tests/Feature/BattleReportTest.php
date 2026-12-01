@@ -145,6 +145,19 @@ it('puts the game on a report, with a link only when the reader can open the gam
     $this->get(route('battle-reports.show', $b))->assertInertia(fn ($p) => $p->where('game.origin', 'logged')->where('game.url', null)->where('game.players.0.points', 7)->where('game.winner_slot', 1));
 });
 
+it('searches the public reports by title or by the writer\'s name', function () {
+    $writer = User::factory()->create(['name' => 'Zebulon Quill']);
+    BattleReport::factory()->public()->create(['title' => 'Ambush at the docks']);
+    BattleReport::factory()->public()->create(['title' => 'Quiet night', 'user_id' => $writer->id]);
+
+    $titles = fn (string $q) => collect($this->get(route('battle-reports.index', ['search' => $q]))->assertOk()->viewData('page')['props']['reports']['data'])->pluck('title')->all();
+
+    expect($titles('docks'))->toBe(['Ambush at the docks'])
+        ->and($titles('Zebulon'))->toBe(['Quiet night'])
+        ->and($titles('nothing like this'))->toBe([])
+        ->and($titles(''))->toHaveCount(2);
+});
+
 it('lists public reports for everyone and the writer\'s own, drafts included', function () {
     $me = User::factory()->create();
     BattleReport::factory()->public()->create(['title' => 'Public one']);

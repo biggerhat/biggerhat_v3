@@ -1,5 +1,6 @@
 <?php
 
+use App\Http\Middleware\ApiGuard;
 use App\Http\Middleware\EnsureHasAdminPermission;
 use App\Http\Middleware\HandleAppearance;
 use App\Http\Middleware\HandleInertiaRequests;
@@ -20,7 +21,7 @@ return Application::configure(basePath: dirname(__DIR__))
         then: function () {
             Route::prefix('api/v1')
                 ->name('api.v1.')
-                ->middleware(['throttle:api', SubstituteBindings::class])
+                ->middleware(['throttle:api', ApiGuard::class, SubstituteBindings::class])
                 ->group(base_path('routes/api_v1.php'));
         },
     )

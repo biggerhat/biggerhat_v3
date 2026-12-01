@@ -77,6 +77,12 @@ class AppServiceProvider extends ServiceProvider
             ? Limit::none()
             : Limit::perMinute(30)->by($request->ip()));
 
+        // The site's own JSON helpers under /api (autocompletes, the card creator, blog embeds) are not the public API, and the pages call them as
+        // you type, so the limit is looser than 'api' (a few requests a second) but they are no longer open-ended for a script.
+        RateLimiter::for('api-site', fn (Request $request) => $this->app->environment('testing')
+            ? Limit::none()
+            : Limit::perMinute(180)->by($request->ip()));
+
         // Advanced Search needs no login and each request can mean many subqueries (see App\Support\Search::filterList()), so it is limited per IP.
         // 60 a minute covers real interactive filtering; the CSV export is heavier and gets less. Off in the tests for the reason above.
         RateLimiter::for('search', fn (Request $request) => $this->app->environment('testing')

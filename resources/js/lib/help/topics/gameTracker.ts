@@ -282,7 +282,7 @@ const gameTracker: HelpTopic = {
             items: [
                 {
                     title: 'Starting a report',
-                    body: 'On a finished game, press Write a battle report: it is on the game summary and on a logged game, and the pen beside each game in your list does the same. Battle reports in the footer opens the list, where Write a report starts one with no game. Pick the game under The game it is about (your finished games, from the tracker or logged by hand, and rounds you played in finished tournaments that were not tracked), give it a Title, and write. A game has one report from you; it shows as Edit in your list once written.',
+                    body: 'On a finished game, press Write a battle report: it is on the game summary and on a logged game, and the pen beside each game in your list does the same. Battle reports opens the list (under Community in the sidebar, and at the top of the Game Tracker page), where Write a report starts one with no game. Pick the game under The game it is about (your finished games, from the tracker or logged by hand, and rounds you played in finished tournaments that were not tracked), give it a Title, and write. A game has one report from you; it shows as Edit in your list once written.',
                 },
                 {
                     title: 'The editor',

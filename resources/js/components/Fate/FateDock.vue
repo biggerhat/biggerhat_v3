@@ -57,12 +57,13 @@ function toggle() {
         <Button
             v-show="!(open && !wide) && !(collapsed && floating && !wide)"
             type="button"
-            :variant="open && !collapsed ? 'default' : 'outline'"
+            :variant="'default'"
             :aria-expanded="open && !collapsed"
             :class="
                 floating
                     ? floatOnDesktop
-                        ? 'fixed bottom-20 right-3 z-30 rounded-full shadow-lg lg:bottom-4 lg:left-4 lg:right-auto'
+                        ? 'fixed bottom-20 right-3 z-30 rounded-full shadow-lg lg:bottom-4 lg:left-[calc(var(--sidebar-width,16rem)+1rem)] lg:right-auto ' +
+                          (open && !collapsed ? 'ring-2 ring-primary/50 brightness-125' : '')
                         : 'max-lg:fixed max-lg:bottom-20 max-lg:right-3 max-lg:z-30 max-lg:rounded-full max-lg:shadow-lg lg:w-full lg:justify-between'
                     : 'w-full justify-between'
             "
@@ -90,7 +91,7 @@ function toggle() {
         <Teleport to="body">
             <div
                 v-if="open && asSheet && !(collapsed && wide)"
-                class="fixed inset-x-0 bottom-14 z-40 flex max-h-[62vh] flex-col rounded-t-xl border border-b-0 bg-background shadow-[0_-8px_24px_rgba(0,0,0,0.25)] lg:inset-x-auto lg:bottom-16 lg:left-4 lg:max-h-[70vh] lg:w-[30rem] lg:rounded-xl lg:border-b"
+                class="fixed inset-x-0 bottom-14 z-40 flex max-h-[62vh] flex-col rounded-t-xl border border-b-0 bg-background shadow-[0_-8px_24px_rgba(0,0,0,0.25)] lg:inset-x-auto lg:bottom-16 lg:left-[calc(var(--sidebar-width,16rem)+1rem)] lg:max-h-[calc(100vh-5rem)] lg:w-[30rem] lg:rounded-xl lg:border-b"
                 ref="sheet"
                 role="region"
                 tabindex="-1"
@@ -104,7 +105,7 @@ function toggle() {
                         ><X class="size-4"
                     /></Button>
                 </div>
-                <div class="overflow-y-auto overscroll-contain p-3">
+                <div class="min-h-0 overflow-y-auto overscroll-contain p-3">
                     <FatePanel :feed="feed" :names="names" :read-only="readOnly" />
                 </div>
             </div>

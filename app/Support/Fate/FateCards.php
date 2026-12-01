@@ -18,6 +18,9 @@ final class FateCards
     /** The most cards a control hand holds (CRG p.7). */
     public const HAND_MAX = 7;
 
+    /** A player's own limit may go one above the game's (the Arcane Reservoir: draw up to 8). */
+    public const HAND_EXTRA = 1;
+
     /**
      * The hand maximum in Gaining Grounds game modes that change it (Gaining Grounds One, game modes): Double Rush and Enforcer Engagement
      * use 4. Every other encounter uses the standard 7. (All Out Brawl, 3, is a 4-8 player mode the tracker does not have.)

@@ -924,3 +924,22 @@ it('lists a player\'s crew-build upgrades for them alone', function () {
     $this->actingAs($b)->get(route('games.board', $game->uuid))
         ->assertInertia(fn (Assert $page) => $page->where('players.0.reference_upgrade_ids', []));
 });
+
+it('tells the Game tab the strategy, points, the viewer\'s own scheme and the scheme pool', function () {
+    [$a, $b] = [User::factory()->create(), User::factory()->create()];
+    [$game, $m1] = boardGame($a, $b);
+    $scheme = \App\Models\Scheme::factory()->create(['name' => 'Undercover Agent']);
+    $game->update(['scheme_pool' => [$scheme->id]]);
+    $game->players()->where('slot', 1)->update(['total_points' => 4, 'current_scheme_id' => $scheme->id]);
+
+    $this->actingAs($a)->get(route('games.board', $game->uuid))
+        ->assertInertia(fn (Assert $page) => $page
+            ->where('game_info.points.1', 4)
+            ->where('game_info.mine.1', 'Undercover Agent')
+            ->missing('game_info.mine.2')
+            ->where('game_info.schemes.0.name', 'Undercover Agent'));
+
+    // the opponent is not told which scheme slot 1 holds
+    $this->actingAs($b)->get(route('games.board', $game->uuid))
+        ->assertInertia(fn (Assert $page) => $page->missing('game_info.mine.1'));
+});

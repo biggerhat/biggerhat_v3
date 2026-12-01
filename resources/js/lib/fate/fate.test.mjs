@@ -367,3 +367,29 @@ test('saved text that is not a whole deck is refused and changes nothing', () =>
     assert.equal(fate.load(JSON.stringify({})), false);
     assert.equal(JSON.stringify(fate.state().players), before);
 });
+
+test("a hand limit can go one above the game's (Arcane Reservoir), and no higher", () => {
+    const fate = local();
+    fate.act('refill', { slot: 1, max: 8 });
+    assert.equal(hand(fate).length, HAND_MAX + 1);
+    fate.act('refill', { slot: 2, max: 20 });
+    assert.equal(hand(fate, 2).length, HAND_MAX + 1);
+});
+
+test("peek and arrange can be about the other player's deck, which can never send a card to a hand", () => {
+    const fate = local();
+    const [a, b] = fate.act('peek', { slot: 1, n: 2, of: 2 }).peeked;
+    assert.match(fate.act('arrange', { slot: 1, of: 2, decisions: [{ card: a, to: 'hand' }] }).error, /cannot go to a hand/);
+    fate.act('arrange', {
+        slot: 1,
+        of: 2,
+        decisions: [
+            { card: a, to: 'bottom' },
+            { card: b, to: 'discard' },
+        ],
+    });
+    const theirs = fate.state().players.find((p) => p.slot === 2);
+    assert.deepEqual(theirs.discard, [b]);
+    assert.equal(fate.act('peek', { slot: 2, n: 1 }).peeked[0] === a, false);
+    assert.ok(fate.log().some((l) => /rearranged the top 2 cards of Red's deck/.test(l.text)));
+});

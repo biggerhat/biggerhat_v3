@@ -80,6 +80,7 @@ import GameTokenDialog from '@/components/Game/GameTokenDialog.vue';
 import FateCardFace from '@/components/Fate/FateCardFace.vue';
 import GameCrewMemberRow from '@/components/Game/GameCrewMemberRow.vue';
 import ModelInfoPanel from '@/components/Tabletop/ModelInfoPanel.vue';
+import TabletopGamePanel, { type GameTabInfo } from '@/components/Tabletop/TabletopGamePanel.vue';
 import { Dialog, DialogContent, DialogDescription, DialogHeader, DialogTitle } from '@/components/ui/dialog';
 import type { LayoutSaveTarget, SavedLayout } from '@/lib/tabletop/layouts';
 import { sampleTerrain } from '@/lib/tabletop/sampleTable';
@@ -109,6 +110,7 @@ import {
     Maximize,
     Minus,
     Mountain,
+    ListChecks,
     Settings2,
     Plus,
     Route,
@@ -186,6 +188,8 @@ const props = withDefaults(
         tokenOptions?: { id: number; name: string }[];
         /** The Fate deck (a game's, or the sandbox's practice deck): a model can flip for itself and its result is drawn beside it. */
         fate?: FateFeed;
+        /** A game's turn, points, soulstones, strategy and schemes for the Game tab. Without it the tab is counters for this device (the sandbox). */
+        gameInfo?: GameTabInfo | null;
         /** The scheme notes of the players this viewer plays, by slot: with them a model or marker can be picked as the scheme's. */
         schemeNotes?: Record<number, { selected_model?: string | null; selected_marker?: string | null }>;
         /** A game's crew as the play screen's rows show it (health, activation, tokens, card). With it the models are listed as those rows and the tabletop options open under the chosen one. */
@@ -386,7 +390,7 @@ watch(mode, (m) => {
     if (m !== 'ruler') ruler.value = null;
 });
 /** The tabs at the top of the side column: the models, the terrain, and the table itself (its saved copies and settings). The ruler and the aim are tools of the board. */
-type TabId = 'move' | 'terrain' | 'table';
+type TabId = 'move' | 'terrain' | 'game' | 'table';
 const showTable = ref(false);
 /** On a phone the terrain editor is a sheet over the lower part of the screen, so the board stays in view while you edit. */
 const compactScreen = useMediaQuery('(max-width: 1023px)');
@@ -394,15 +398,18 @@ const compactScreen = useMediaQuery('(max-width: 1023px)');
 const reduceMotion = useMediaQuery('(prefers-reduced-motion: reduce)');
 const scrollBehavior = (): ScrollBehavior => (reduceMotion.value ? 'auto' : 'smooth');
 const terrainSheet = computed(() => compactScreen.value && mode.value === 'terrain' && !props.readOnly);
-const activeTab = computed<TabId>(() => (showTable.value ? 'table' : mode.value === 'terrain' ? 'terrain' : 'move'));
+const showGame = ref(false);
+const activeTab = computed<TabId>(() => (showTable.value ? 'table' : showGame.value ? 'game' : mode.value === 'terrain' ? 'terrain' : 'move'));
 /** A watcher cannot change the terrain, so has no Terrain tab. */
 const tabs = computed<{ id: TabId; label: string; icon: unknown }[]>(() => [
     { id: 'move', label: 'Models', icon: Users },
     ...(props.readOnly ? [] : [{ id: 'terrain' as const, label: 'Terrain', icon: Mountain }]),
+    { id: 'game', label: 'Game', icon: ListChecks },
     { id: 'table', label: 'Table', icon: Settings2 },
 ]);
 const openTab = (tab: TabId) => {
     showTable.value = tab === 'table';
+    showGame.value = tab === 'game';
     // the Models tab always returns to plain moving (it is how a tool such as the ruler or the aim is put away)
     if (tab === 'terrain') mode.value = 'terrain';
     else if (tab === 'move' || mode.value === 'terrain') mode.value = 'move';
@@ -657,9 +664,10 @@ const trailCost = computed(() => {
         (t.kind === 'walk' || t.kind === 'charge') && !token.marker
             ? terrainAlongPath(points, t.baseMm, worldTerrain.value, token.ignores ?? [])
             : null;
-    // A Charge is not a Walk, so it cannot climb, and the sides of climbable terrain are impassable: it may not touch anything taller than it stands on.
+    // A Charge is not a Walk, so it cannot climb, and the sides of climbable terrain are impassable: it may not touch anything taller than it stands on
+    // (unless the model ignores impassable terrain: Unimpeded, Incorporeal).
     const climbed =
-        t.kind === 'charge' && !token.marker
+        t.kind === 'charge' && !token.marker && !token.ignores?.includes('impassable')
             ? [...new Set(raw.slice(1).flatMap((q, i) => climbablesInWay(raw[i], q, t.baseMm, worldTerrain.value, raw[i].elev)))]
             : [];
     const cost = { ...flown, total: flown.total + (crossed?.severe ?? 0) };
@@ -1334,6 +1342,8 @@ const tokenLabel = (t: Token) =>
 const surfaceFill = (top: number) => `hsl(var(--primary) / ${Math.min(0.1 + top * 0.09, 0.6)})`;
 /** Over a texture the height tint is lighter, so the picture still reads and the levels still tell apart. */
 const texturedFill = (top: number) => `hsl(var(--primary) / ${Math.min(0.03 + top * 0.035, 0.25)})`;
+/** How much of a level above the one being looked at shows through (its texture and fill), about 30%. */
+const DIMMED_OPACITY = 0.3;
 const dimmed = (elevation: number) => level.value !== 'all' && elevation > level.value;
 
 const labelAt = (shape: Shape): Point => {
@@ -1401,6 +1411,18 @@ function gripAt(p: Point): boolean {
     return true;
 }
 
+/**
+ * A box dragged across empty table with a mouse: left button picks every model and marker inside it, right button only those the viewer
+ * may move (their own crew). The pick stays until Escape or a click on bare table, and the bar offers the flags that make sense in bulk.
+ */
+const marquee = ref<{ a: Point; b: Point; mine: boolean } | null>(null);
+const groupIds = ref<string[]>([]);
+const groupTokens = computed(() => tokens.value.filter((t) => groupIds.value.includes(t.id)));
+const groupModels = computed(() => groupTokens.value.filter((t) => !t.marker && !t.locked && !t.killed));
+function setGroupActivated(activated: boolean) {
+    for (const t of groupModels.value) emit('modelChange', t.id, { activated });
+    note.value = `${groupModels.value.length} ${groupModels.value.length === 1 ? 'model' : 'models'} marked ${activated ? 'activated' : 'not activated'}.`;
+}
 const pointers = new Map<number, Point>();
 let drag:
     | { kind: 'token'; id: string; dx: number; dy: number; startElevation: number; before: { x: number; y: number; under?: boolean } }
@@ -1424,6 +1446,7 @@ let drag:
           /** A press on bare table that lets go of the chosen model, unless it turns out to be a pan. */ tap?: boolean;
           travel?: number;
       }
+    | { kind: 'marquee'; button: number }
     | { kind: 'ruler' }
     | { kind: 'sight' }
     | null = null;
@@ -1786,6 +1809,9 @@ function onKey(e: KeyboardEvent) {
         e.preventDefault();
         endKeyMove();
         cancelMove();
+    } else if (e.key === 'Escape' && groupIds.value.length) {
+        e.preventDefault();
+        groupIds.value = [];
     } else if (e.key === 'Escape' && selectedId.value) {
         e.preventDefault();
         endKeyMove();
@@ -1817,6 +1843,13 @@ function onDown(e: PointerEvent) {
         const [a, b] = [...pointers.values()];
         pinch = { distance: Math.hypot(a.x - b.x, a.y - b.y), width: view.value.w, centre: toBoard((a.x + b.x) / 2, (a.y + b.y) / 2) };
         drag = null;
+        return;
+    }
+    // a mouse drag across the table in Move mode picks models in a box: the left button everything, the right button only the viewer's own
+    if (e.pointerType === 'mouse' && e.button === 2 && !spaceHeld && mode.value === 'move' && !tokenAt(toBoard(e.clientX, e.clientY))) {
+        const q = toBoard(e.clientX, e.clientY);
+        marquee.value = { a: q, b: q, mine: true };
+        drag = { kind: 'marquee', button: 2 };
         return;
     }
     // the middle or right button, or the space bar held down, always moves the view: Sight guidelines and the ruler use a plain drag for themselves
@@ -1929,7 +1962,12 @@ function onDown(e: PointerEvent) {
             };
         }
     } else {
-        // empty table: drag to move the view; a still click lets go of the model (see onUp)
+        // empty table: a mouse drags a selection box (Move mode), a finger drags the view; a still click lets go of the model (see onUp)
+        if (e.pointerType === 'mouse' && e.button === 0 && mode.value === 'move' && !guidedId.value) {
+            marquee.value = { a: p, b: p, mine: false };
+            drag = { kind: 'marquee', button: 0 };
+            return;
+        }
         drag = { kind: 'pan', last: { x: e.clientX, y: e.clientY }, tap: true, travel: 0 };
     }
 }
@@ -2006,6 +2044,8 @@ function flushMove() {
         }
         terrain.value = terrain.value.map((x) => (x.id === id ? next : x));
         drag.moved = true;
+    } else if (drag.kind === 'marquee') {
+        if (marquee.value) marquee.value = { ...marquee.value, b: toBoard(e.clientX, e.clientY) };
     } else if (drag.kind === 'pan') {
         const rect = svg.value!.getBoundingClientRect();
         const k = view.value.w / rect.width;
@@ -2218,7 +2258,7 @@ function onUp(e: PointerEvent) {
                     );
                 if (trailCost.value?.climbed.length)
                     parts.unshift(
-                        `Not a legal Charge: it cannot climb or pass through ${trailCost.value.climbed.join(', ')} (climbable terrain is impassable except its top, and only a Walk may climb it)`,
+                        `Not a legal Charge: it cannot climb or pass through ${trailCost.value.climbed.join(', ')} (climbable terrain is impassable except its top, and only a Walk may climb it; if this model ignores it, tick "impassable" under Ignores terrain)`,
                     );
                 if (crossed?.impassable.length)
                     parts.push(`passes through impassable terrain (${crossed.impassable.join(', ')}), which a Walk cannot do`);
@@ -2264,6 +2304,23 @@ function onUp(e: PointerEvent) {
     if (drag?.kind === 'handle') {
         turning.value = 0;
         if (typeof drag.grip === 'object' && drag.grip.kind === 'vertex') pickedVertex.value = drag.grip.index;
+    }
+    if (drag?.kind === 'marquee' && marquee.value) {
+        const { a, b, mine } = marquee.value;
+        marquee.value = null;
+        const [x0, x1] = [Math.min(a.x, b.x), Math.max(a.x, b.x)];
+        const [y0, y1] = [Math.min(a.y, b.y), Math.max(a.y, b.y)];
+        if (x1 - x0 < 0.4 && y1 - y0 < 0.4) {
+            // a still click: let go of the model and the group
+            selectedId.value = null;
+            groupIds.value = [];
+        } else {
+            groupIds.value = tokens.value.filter((t) => t.x >= x0 && t.x <= x1 && t.y >= y0 && t.y <= y1 && !(mine && t.locked)).map((t) => t.id);
+            selectedId.value = null;
+            note.value = groupIds.value.length
+                ? `${groupIds.value.length} picked${mine ? ' (yours only)' : ''}. Escape lets them go.`
+                : 'Nothing inside that box.';
+        }
     }
     // a still click on bare table lets go of the chosen model; a drag (moving the view) does not, and neither does a click while Sight guidelines are on
     if (drag?.kind === 'pan' && drag.tap && (drag.travel ?? 0) < 4 && !guidedId.value) selectedId.value = null;
@@ -2318,6 +2375,7 @@ function addCharacter(c: CharacterOption) {
         sz: c.sz,
         sp: c.sp,
         peon: c.station === 'peon',
+        ...(c.ignores?.length ? { ignores: [...c.ignores] } : {}),
         info: { health: c.health, maxHealth: c.health, tokens: [] },
         card: {
             faction: c.faction_key,
@@ -2594,6 +2652,7 @@ const fmt = (n: number) => (Math.round(n * 10) / 10).toString();
                                 v-if="textureOf(piece)"
                                 v-bind="shapeAttrs(surface.shape)"
                                 :fill="textureOf(piece)!"
+                                :opacity="dimmed(surface.top) ? DIMMED_OPACITY : 1"
                                 pointer-events="none"
                                 data-testid="terrain-texture"
                                 :data-kind="piece.kind"
@@ -2602,7 +2661,7 @@ const fmt = (n: number) => (Math.round(n * 10) / 10).toString();
                                 :is="shapeTag(surface.shape)"
                                 v-bind="shapeAttrs(surface.shape)"
                                 :fill="textureOf(piece) ? texturedFill(surface.top) : surfaceFill(surface.top)"
-                                :fill-opacity="dimmed(surface.top) ? 0.25 : 1"
+                                :fill-opacity="dimmed(surface.top) ? DIMMED_OPACITY : 1"
                                 :stroke="mode === 'terrain' && piece.id === selectedPieceId ? 'hsl(45 95% 55%)' : 'hsl(var(--foreground) / 0.55)'"
                                 :stroke-width="mode === 'terrain' && piece.id === selectedPieceId ? 0.22 : dimmed(surface.top) ? 0.1 : 0.07"
                                 :stroke-dasharray="dimmed(surface.top) ? '0.4 0.3' : undefined"
@@ -2799,7 +2858,7 @@ const fmt = (n: number) => (Math.round(n * 10) / 10).toString();
                     <g
                         v-for="t in tokens"
                         :key="t.id"
-                        :opacity="dimmed(elevationOf(t)) ? 0.25 : t.killed ? 0.35 : t.info?.activated ? 0.7 : 1"
+                        :opacity="dimmed(elevationOf(t)) ? DIMMED_OPACITY : t.killed ? 0.35 : t.info?.activated ? 0.7 : 1"
                         :data-testid="`token-${t.id}`"
                     >
                         <circle
@@ -3271,6 +3330,30 @@ const fmt = (n: number) => (Math.round(n * 10) / 10).toString();
                             :stroke-width="aimOffscreen.size * 0.15"
                         />
                     </g>
+                    <g v-if="groupTokens.length || marquee" pointer-events="none" data-testid="group-select">
+                        <circle
+                            v-for="t in groupTokens"
+                            :key="t.id"
+                            :cx="t.x"
+                            :cy="t.y"
+                            :r="baseRadius(t.baseMm) + 0.25"
+                            fill="none"
+                            stroke="hsl(45 95% 55%)"
+                            stroke-width="0.14"
+                            stroke-dasharray="0.3 0.2"
+                        />
+                        <rect
+                            v-if="marquee"
+                            :x="Math.min(marquee.a.x, marquee.b.x)"
+                            :y="Math.min(marquee.a.y, marquee.b.y)"
+                            :width="Math.abs(marquee.a.x - marquee.b.x)"
+                            :height="Math.abs(marquee.a.y - marquee.b.y)"
+                            :fill="marquee.mine ? 'hsl(45 95% 55% / 0.12)' : 'hsl(var(--primary) / 0.12)'"
+                            :stroke="marquee.mine ? 'hsl(45 95% 55%)' : 'hsl(var(--primary))'"
+                            stroke-width="0.1"
+                            stroke-dasharray="0.4 0.3"
+                        />
+                    </g>
                     <g v-if="ruler" pointer-events="none">
                         <line
                             :x1="ruler.from.x"
@@ -3331,7 +3414,7 @@ const fmt = (n: number) => (Math.round(n * 10) / 10).toString();
                 <div
                     role="tablist"
                     aria-label="What to work on"
-                    :class="['grid flex-1 gap-1 rounded-lg bg-muted p-1 max-lg:shadow-md', readOnly ? 'grid-cols-2' : 'grid-cols-3']"
+                    :class="['grid flex-1 gap-1 rounded-lg bg-muted p-1 max-lg:shadow-md', readOnly ? 'grid-cols-3' : 'grid-cols-4']"
                     data-testid="mode-tabs"
                     @keydown.right.prevent="stepTab(1)"
                     @keydown.left.prevent="stepTab(-1)"
@@ -3388,6 +3471,32 @@ const fmt = (n: number) => (Math.round(n * 10) / 10).toString();
             </div>
 
             <div v-show="activeTab === 'move'" class="space-y-3" data-testid="board-tools">
+                <div
+                    v-if="groupIds.length"
+                    class="flex flex-wrap items-center gap-1 rounded-md border p-2"
+                    role="group"
+                    aria-label="Picked models"
+                    data-testid="group-bar"
+                >
+                    <span class="text-xs text-muted-foreground">{{ groupIds.length }} picked</span>
+                    <Button
+                        v-if="groupModels.length && !readOnly"
+                        size="sm"
+                        variant="outline"
+                        data-testid="group-activate"
+                        @click="setGroupActivated(true)"
+                        >Activated</Button
+                    >
+                    <Button
+                        v-if="groupModels.length && !readOnly"
+                        size="sm"
+                        variant="outline"
+                        data-testid="group-reset"
+                        @click="setGroupActivated(false)"
+                        >Not activated</Button
+                    >
+                    <Button size="sm" variant="ghost" data-testid="group-clear" @click="groupIds = []">Let go</Button>
+                </div>
                 <div
                     v-if="mode === 'move' && moveKind !== 'walk'"
                     class="rounded-md border p-3 text-sm text-muted-foreground"
@@ -3523,6 +3632,10 @@ const fmt = (n: number) => (Math.round(n * 10) / 10).toString();
                     </div>
                 </div>
             </div>
+            <div v-show="activeTab === 'game'" role="tabpanel" aria-label="Game" class="rounded-md border p-3" data-testid="game-tab-panel">
+                <TabletopGamePanel :info="gameInfo ?? null" :side-names="sideNames ?? { a: 'Blue', b: 'Red' }" />
+            </div>
+
             <div v-show="activeTab !== 'table'" data-testid="fate-wrap">
                 <slot name="fate" :terrain="mode === 'terrain'" />
             </div>

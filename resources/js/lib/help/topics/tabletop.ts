@@ -32,8 +32,8 @@ const tabletop: HelpTopic = {
             intro: 'The tabletop keeps track of bases, terrain and distances so you do not have to. It is a sandbox on its own, and the board of a game.',
             items: [
                 {
-                    title: 'Two tabs',
-                    body: 'Three tabs sit at the top of the side column. Models is for the models and markers on the table: moving, measuring and their health. Terrain is for laying out the table. Table is for the table itself: saving and loading it, its surface, deployment zones and what is drawn on it. Switch with a click, or with the left and right arrow keys while a tab has focus. The question mark beside the tabs opens this help.',
+                    title: 'The tabs',
+                    body: "Four tabs sit at the top of the side column (three when watching a game). Models is for the models and markers on the table: moving, measuring and their health. Terrain is for laying out the table. Game is the turn, points and soulstones beside the table: in a game it shows the tracker's turn, each player's points and soulstones, the strategy, the scheme you hold and the scheme pool (change them on the play screen); in the sandbox it is turn, VP and Soulstone counters kept on this device, with a Reset. Table is for the table itself: saving and loading it, its surface, deployment zones and what is drawn on it. Switch with a click, or with the left and right arrow keys while a tab has focus. The question mark beside the tabs opens this help.",
                 },
                 {
                     title: 'Looking around',
@@ -49,7 +49,7 @@ const tabletop: HelpTopic = {
                 },
                 {
                     title: 'The model list',
-                    body: "Each model has the same row as the game tracker: health, activation, tokens and its card (tap the name). Choose a row, or tap the model, and the Options button opens what is specific to the table, in groups: Check (sight guidelines, your scheme's model), Movement (what it ignores, and going under or on top of terrain), Fate (a flip for the model, on one row: minus, plus, Flip), and Notes and auras, with Mark killed and Remove together at the end. Under the model's name, small chips say what the ground does to it: Concealment, Hazardous, Severe or Dense when its base is on that terrain, Cover (terrain) when blocking terrain is within 2 inches, and High ground when it stands 2 inches or more up. Each kind has its own colour: purple for Concealment, green for Cover, red for Hazardous, amber for Severe, grey for Dense and blue for High ground. Hover a chip for the reason. The chips look at the ground only: an aura that conceals the model (a Concealing aura, say) is not counted, so apply it yourself when it comes up. Whether a particular shot gets cover or concealment depends on who is shooting, which the sight guidelines show. Add characters, markers and terrain with the Add button above the list. With a large crew, turn on Compact model list (Table tab, under Surface and zones) for one line per model: its name, health, Options and a menu with Tokens, Upgrades and Replace. The choice is kept on this device.",
+                    body: "Each model has the same row as the game tracker: health, activation, tokens and its card (tap the name). Choose a row, or tap the model, and the Options button opens what is specific to the table, in groups: Check (sight guidelines, your scheme's model), Movement (what it ignores, and going under or on top of terrain; a character with Unimpeded or Incorporeal is added with the terrain its card says it ignores already ticked), Fate (a flip for the model, on one row: minus, plus, Flip), and Notes and auras, with Mark killed and Remove together at the end. Under the model's name, small chips say what the ground does to it: Concealment, Hazardous, Severe or Dense when its base is on that terrain, Cover (terrain) when blocking terrain is within 2 inches, and High ground when it stands 2 inches or more up. Each kind has its own colour: purple for Concealment, green for Cover, red for Hazardous, amber for Severe, grey for Dense and blue for High ground. Hover a chip for the reason. The chips look at the ground only: an aura that conceals the model (a Concealing aura, say) is not counted, so apply it yourself when it comes up. Whether a particular shot gets cover or concealment depends on who is shooting, which the sight guidelines show. Add characters, markers and terrain with the Add button above the list. With a large crew, turn on Compact model list (Table tab, under Surface and zones) for one line per model: its name, health, Options and a menu with Tokens, Upgrades and Replace. The choice is kept on this device.",
                     image: {
                         src: 'tabletop/model-options.webp',
                         alt: "A model's options panel: its size and position, a Sight guidelines button, a Mark killed button, the Ignores terrain, Fate flip and Notes sections, and Add aura.",
@@ -65,11 +65,15 @@ const tabletop: HelpTopic = {
             items: [
                 {
                     title: 'Walk, Charge, Jump, Flight, Place',
-                    body: 'Choose how the model moves with the buttons in the bar above the board (next to Ruler and Step). Walk spends movement and is stopped by terrain. Charge is a straight line up to its Sp, once per activation and not while engaged. It is not a Walk, so it cannot climb: the sides of climbable terrain are impassable, and the note says so when a Charge touches a piece taller than the model stands on. Jump crosses a gap. Flight is a Walk that ignores terrain height. Place puts a model down within a range with no movement. Hover a button for its short description. For Place, its range and Whole base are in the note that opens under the tabs. Pressing Ruler or Step does not rearrange the toolbar: choosing a move button simply goes back to moving models.',
+                    body: 'Choose how the model moves with the buttons in the bar above the board (next to Ruler and Step). Walk spends movement and is stopped by terrain. Charge is a straight line up to its Sp (a model that ignores impassable terrain, ticked under Ignores terrain, is not stopped by climbable terrain), once per activation and not while engaged. It is not a Walk, so it cannot climb: the sides of climbable terrain are impassable, and the note says so when a Charge touches a piece taller than the model stands on. Jump crosses a gap. Flight is a Walk that ignores terrain height. Place puts a model down within a range with no movement. Hover a button for its short description. For Place, its range and Whole base are in the note that opens under the tabs. Pressing Ruler or Step does not rearrange the toolbar: choosing a move button simply goes back to moving models.',
                 },
                 {
                     title: 'Step',
                     body: 'Turn on Step, then grab the same model again to carry on from where you dropped it: 2" one way and 5" another is 7". Without Step, a new drag starts a fresh measure. In Step, a Walk or Flight can go no further than its Sp: the green ring is what is left, measured out from the edge of the base, and it shrinks and moves to the new spot after every step. Undo step takes back the last leg, Cancel move (or Escape) puts the model back where it began, and Confirm move keeps it where it is, finishes the move and gives it a fresh measure.',
+                },
+                {
+                    title: 'Picking several models',
+                    body: 'With a mouse, drag across empty table in the Models tab to draw a box: every model and marker inside it is picked and ringed. Hold the right button instead to pick only the models you may move. The bar then shows how many are picked, with Activated, Not activated and Let go; Escape or a click on bare table lets them go too. Move the view with Space + drag, the middle button, or (on a touch screen) a plain drag.',
                 },
                 {
                     title: 'Undo',
@@ -264,11 +268,11 @@ const tabletop: HelpTopic = {
             items: [
                 {
                     title: 'Opening it',
-                    body: 'Press Fate deck. On a wide screen the button floats at the bottom left of the page and the deck opens as a window above it, clear of the card details; on a phone it opens as a sheet over the lower part of the screen, and the table above stays usable. Press the button or the X to minimise it, or Escape on a phone. In the sandbox the practice deck is kept on this device, so a refresh does not shuffle it away; resetting the table starts it afresh.',
+                    body: 'Press Fate deck. On a wide screen the button floats at the bottom left of the table area, just right of the sidebar so the menu stays reachable, in your accent colour (brighter while the deck is open), and the deck opens as a window above it that is as tall as the screen allows, clear of the card details; on a phone it opens as a sheet over the lower part of the screen, and the table above stays usable. Press the button or the X to minimise it, or Escape on a phone. In the sandbox the practice deck is kept on this device, so a refresh does not shuffle it away; resetting the table starts it afresh.',
                 },
                 {
                     title: 'Draw, discard and look',
-                    body: 'Tap your deck to draw (it says so under it). Your hand sits in one row that fits the width: when there are many cards they overlap, and each shows its value and suit in its top corner, so nothing scrolls sideways. Tap a hand card for its menu (discard, and more). Tap your discard pile to look through it. "Up to" draws to your hand size; the minus and plus beside it lower the limit for a master or effect that shrinks your hand (it goes no higher than the game\'s, and is forgotten when the page reloads). "Start phase" runs the discard-then-draw routine, and its box "Shuffle my discard pile into the deck first" puts the discard back in and shuffles before you draw (the rules do this at the end of the turn). Shuffle puts your discard pile back into your deck. In the practice deck, Undo takes back the last thing you did to it: a draw, a flip, a discard, a shuffle. When a flip has its result, the other cards you flipped are dimmed, and Done discards them all with it. After a flip from a model\'s options, the Fate mat scrolls into view if it is open but off screen.',
+                    body: 'Tap your deck to draw (it says so under it). Your hand sits in one row that fits the width: when there are many cards they overlap, and each shows its value and suit in its top corner, so nothing scrolls sideways. Tap a hand card for its menu (discard, and more). Tap your discard pile to look through it. "Up to" draws to your hand size; the minus and plus beside it lower the limit for a master or effect that shrinks your hand (plus goes up one past the game\'s, so "Up to 8" covers an Arcane Reservoir; it is forgotten when the page reloads). "Start phase" runs the discard-then-draw routine, and its box "Shuffle my discard pile into the deck first" puts the discard back in and shuffles before you draw (the rules do this at the end of the turn). Shuffle puts your discard pile back into your deck. Effects, under the mat, has Look at top: choose "my deck" or the other player\'s deck (Glimpse, Intuition and the like), look at that many cards, and put each on the top, the bottom or the discard pile (your own deck can also send one to your hand). Nothing is told to the other player except what reaches the discard pile and how many cards you looked at. In the practice deck, Undo takes back the last thing you did to it: a draw, a flip, a discard, a shuffle. When a flip has its result, the other cards you flipped are dimmed, and Done discards them all with it. After a flip from a model\'s options, the Fate mat scrolls into view if it is open but off screen.',
                     image: {
                         src: 'tabletop/fate-deck.webp',
                         alt: "The Fate deck: the other player's strip, your deck and discard pile, the flip controls, a hand of two cards, and the Up to and Start phase buttons.",
@@ -340,11 +344,21 @@ const tabletop: HelpTopic = {
             title: 'Mouse and touch',
             shortcuts: [
                 { keys: ['Wheel'], does: 'Zoom the table. On a phone, pinch.' },
-                { keys: ['Drag'], does: 'Drag a model or terrain piece to move it; drag empty table to move the view.' },
-                { keys: ['Space + drag', 'Middle or right button + drag'], does: 'Move the view, even with Sight guidelines or the ruler on.' },
+                {
+                    keys: ['Drag'],
+                    does: 'Drag a model or terrain piece to move it. With a mouse, dragging empty table in the Models tab draws a box that picks every model and marker inside it (the bar then offers Activated, Not activated and Let go; Escape lets them go). On a touch screen, dragging empty table moves the view.',
+                },
+                {
+                    keys: ['Right button + drag'],
+                    does: 'Draw a box that picks only the models you may move (your own crew), for the same bulk flags.',
+                },
+                {
+                    keys: ['Space + drag', 'Middle button + drag'],
+                    does: 'Move the view, even with Sight guidelines or the ruler on or a box being drawn.',
+                },
                 {
                     keys: ['Click'],
-                    does: 'Choose a model. Click empty table to let go of it (not while Sight guidelines are on), or to place a model that is waiting to be set down. Dragging empty table moves the view and keeps the model chosen.',
+                    does: 'Choose a model. Click empty table to let go of it (not while Sight guidelines are on), or to place a model that is waiting to be set down. Dragging empty table with a mouse draws a pick box; on a touch screen it moves the view and keeps the model chosen.',
                 },
             ],
         },

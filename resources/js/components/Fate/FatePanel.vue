@@ -8,6 +8,7 @@ import { Button } from '@/components/ui/button';
 import {
     BLACK_JOKER,
     COUNT,
+    HAND_EXTRA,
     RED_JOKER,
     SUITS,
     cardLabel,
@@ -53,11 +54,12 @@ const topOf = (p: FatePlayer) => p.discard[p.discard.length - 1];
 
 /** A hand limit lower than the game's, per player (a master or effect can shrink the hand). Not kept past a reload. */
 const limits = ref<Record<number, number>>({});
-const handLimit = computed(() => Math.min(state.value?.hand_max ?? 7, limits.value[actingSlot.value ?? 0] ?? state.value?.hand_max ?? 7));
-const lowered = computed(() => handLimit.value < (state.value?.hand_max ?? 7));
+const gameMax = computed(() => state.value?.hand_max ?? 7);
+const handLimit = computed(() => Math.min(gameMax.value + HAND_EXTRA, limits.value[actingSlot.value ?? 0] ?? gameMax.value));
+const lowered = computed(() => handLimit.value !== gameMax.value);
 function changeLimit(by: number) {
     if (actingSlot.value === null) return;
-    limits.value = { ...limits.value, [actingSlot.value]: Math.max(1, Math.min(state.value?.hand_max ?? 7, handLimit.value + by)) };
+    limits.value = { ...limits.value, [actingSlot.value]: Math.max(1, Math.min(gameMax.value + HAND_EXTRA, handLimit.value + by)) };
 }
 /** How far over the limit this player's hand is, by their own limit. */
 const overMax = computed(() => Math.max(0, (mine.value?.hand_count ?? 0) - handLimit.value));
@@ -158,15 +160,21 @@ async function cheat(f: FateFlip) {
 const peekN = ref(1);
 const peeked = ref<number[]>([]);
 const peekOpen = ref(false);
+/** Whose deck "Look" is about: mine, or the other player's (Glimpse, Intuition and other effects that let you look at, and rearrange, theirs). */
+const peekOf = ref<'mine' | 'theirs'>('mine');
+/** The slot whose deck is open in the peek dialog (kept from the Look, so Apply still goes to the same deck). */
+const peekedSlot = ref<number | null>(null);
 async function peek() {
-    const r = await run('peek', { n: peekN.value });
+    const of = peekOf.value === 'theirs' && opponentSlot.value !== null ? opponentSlot.value : null;
+    const r = await run('peek', { n: peekN.value, ...(of !== null ? { of } : {}) });
     if (r.peeked?.length) {
         peeked.value = r.peeked;
+        peekedSlot.value = of;
         peekOpen.value = true;
     }
 }
 async function arrange(decisions: { card: number; to: string }[]) {
-    const r = await run('arrange', { decisions });
+    const r = await run('arrange', { decisions, ...(peekedSlot.value !== null ? { of: peekedSlot.value } : {}) });
     if (!r.error) peekOpen.value = false;
 }
 const searched = ref<number[]>([]);
@@ -626,7 +634,7 @@ const pileOpen = computed({
                         class="rounded-l-none px-2"
                         aria-label="Raise the hand limit"
                         title="Back towards the game's limit"
-                        :disabled="busy || !lowered"
+                        :disabled="busy || handLimit >= gameMax + HAND_EXTRA"
                         data-testid="fate-limit-plus"
                         @click="changeLimit(1)"
                         ><Plus class="size-3.5"
@@ -775,6 +783,18 @@ const pileOpen = computed({
                             data-testid="fate-peek-n"
                         />
                     </label>
+                    <label v-if="opponentSlot !== null" class="flex items-center gap-1">
+                        of
+                        <select
+                            v-model="peekOf"
+                            class="rounded-md border bg-background px-1.5 py-1"
+                            aria-label="Whose deck to look at"
+                            data-testid="fate-peek-of"
+                        >
+                            <option value="mine">my deck</option>
+                            <option value="theirs">{{ nameOf(opponentSlot) }}'s deck</option>
+                        </select>
+                    </label>
                     <Button size="sm" variant="outline" :disabled="busy" data-testid="fate-peek" @click="peek">Look</Button>
                     <Button size="sm" variant="outline" :disabled="busy" data-testid="fate-search" @click="search">Search the deck</Button>
                     <Button size="sm" variant="outline" :disabled="busy" data-testid="fate-shuffle" @click="run('shuffle')"
@@ -877,7 +897,13 @@ const pileOpen = computed({
             </div>
         </template>
 
-        <FatePeekDialog v-model:open="peekOpen" :cards="peeked" :busy="busy" @arrange="arrange" />
+        <FatePeekDialog
+            v-model:open="peekOpen"
+            :cards="peeked"
+            :busy="busy"
+            :owner="peekedSlot !== null ? nameOf(peekedSlot) : null"
+            @arrange="arrange"
+        />
         <FateSearchDialog v-model:open="searchOpen" :cards="searched" :busy="busy" @take="take" />
         <FateStartDialog v-model:open="startOpen" :hand="mine?.hand ?? []" :hand-max="handLimit" :busy="busy" @apply="startPhase" />
         <FatePileDialog

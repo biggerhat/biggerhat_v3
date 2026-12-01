@@ -21,6 +21,7 @@ use App\Models\Game;
 use App\Models\GameCrewMember;
 use App\Models\GamePlayer;
 use App\Models\Marker;
+use App\Models\Scheme;
 use App\Services\Game\RoundClock;
 use App\Services\Game\TurnSequence;
 use App\Support\Game\CrewUpgradeCatalog;
@@ -109,6 +110,8 @@ class GameBoardController extends Controller
             'models' => $this->models($game),
             'positions' => $game->board_state['positions'] ?? (object) [],
             'terrain' => $game->board_state['terrain'] ?? [],
+            // the Game tab: the strategy, every player's points, the scheme the viewer holds, and the pool the schemes come from
+            'game_info' => fn () => $this->gameInfo($game, $readOnly),
             'markers' => MarkerCatalogue::options(),
             'placed_markers' => $game->board_state['markers'] ?? [],
             'shared_auras' => $game->board_state['auras'] ?? [],
@@ -123,6 +126,32 @@ class GameBoardController extends Controller
             'terrain_images' => TabletopImages::terrain(),
             'layouts' => Inertia::defer(fn () => Layouts::mine(auth()->user())),
         ]);
+    }
+
+    /**
+     * What the Game tab reads: the strategy, each player's points so far, the scheme the viewer holds (only their own: a scheme is hidden
+     * information) and the scheme pool, which both players choose from.
+     *
+     * @return array{strategy: string|null, points: array<int, int>, schemes: array<int, array{id: int, name: string}>, mine: array<int, string|null>}
+     */
+    private function gameInfo(Game $game, bool $readOnly): array
+    {
+        $game->loadMissing(['strategy:id,name', 'players.currentScheme:id,name']);
+
+        $mine = [];
+        foreach ($game->players as $player) {
+            if (! $readOnly && $this->controls($player, $game)) {
+                $mine[$player->slot] = $player->currentScheme?->name;
+            }
+        }
+
+        return [
+            'strategy' => $game->strategy?->name,
+            'points' => $game->players->mapWithKeys(fn (GamePlayer $p) => [$p->slot => (int) $p->total_points])->all(),
+            'schemes' => Scheme::query()->whereIn('id', $game->scheme_pool ?? [])->orderBy('name')->get(['id', 'name'])
+                ->map(fn (Scheme $s) => ['id' => $s->id, 'name' => $s->name])->all(),
+            'mine' => $mine,
+        ];
     }
 
     /** Every crew member on the table, with the slot of the player who owns it. */

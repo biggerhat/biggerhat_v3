@@ -823,3 +823,32 @@ it('takes a duel total only from the flip\'s player, for a duel flip, within ran
     $plain = $this->actingAs($x)->postJson(fateUrl($g2, 'flip'), ['modifier' => 0])->json('flip');
     $this->actingAs($x)->postJson(fateUrl($g2, 'total'), ['flip' => $plain, 'total' => 8])->assertUnprocessable();
 });
+
+it('lets a player draw up to one past the hand limit (the Arcane Reservoir), and no further', function () {
+    [$game, $p1, , $a] = fateGame();
+
+    $this->actingAs($a)->postJson(fateUrl($game, 'refill'), ['discard' => [], 'max' => 8])->assertOk()
+        ->assertJsonPath('state.players.0.hand_count', 8);
+    expect(inZone($p1, 'hand'))->toHaveCount(8);
+    $this->actingAs($a)->postJson(fateUrl($game, 'refill'), ['discard' => [], 'max' => 9])->assertUnprocessable();
+});
+
+it('looks at and rearranges the top of the other player\'s deck, never sending it to a hand', function () {
+    [$game, , $p2, $a] = fateGame();
+    stackDeck($p2, [11, 22, 33, 44]);
+
+    $this->actingAs($a)->postJson(fateUrl($game, 'peek'), ['n' => 3, 'of' => 2])->assertOk()->assertJsonPath('peeked', [11, 22, 33]);
+    expect(GameLog::query()->where('action', 'fate.peek')->first()->payload)->toMatchArray(['count' => 3, 'of' => 2]);
+
+    $this->actingAs($a)->postJson(fateUrl($game, 'arrange'), ['of' => 2, 'decisions' => [['card' => 11, 'to' => 'hand']]])->assertUnprocessable();
+
+    $this->actingAs($a)->postJson(fateUrl($game, 'arrange'), ['of' => 2, 'decisions' => [
+        ['card' => 11, 'to' => 'bottom'],
+        ['card' => 22, 'to' => 'discard'],
+        ['card' => 33, 'to' => 'top'],
+    ]])->assertOk();
+
+    expect(inZone($p2, 'discard'))->toBe([22]);
+    expect(inZone($p2, 'deck')[0])->toBe(33);
+    expect(GameLog::query()->where('action', 'fate.arrange')->first()->payload)->toMatchArray(['of' => 2, 'looked_at' => 3]);
+});

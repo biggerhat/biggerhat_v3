@@ -17,6 +17,8 @@ export interface CharacterOption {
     wp?: number | null;
     front_image?: string | null;
     back_image?: string | null;
+    /** Terrain traits its abilities say it ignores (Unimpeded, Incorporeal). */
+    ignores?: string[];
 }
 
 const props = defineProps<{ url: string }>();

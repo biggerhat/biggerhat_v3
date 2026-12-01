@@ -2,6 +2,7 @@
 
 use App\Enums\PermissionEnum;
 use App\Enums\RoleEnum;
+use App\Models\Ability;
 use App\Models\Character;
 use App\Models\User;
 use Database\Seeders\PermissionSeeder;
@@ -134,4 +135,16 @@ it('has a texture the server accepts for every terrain preset', function () {
         $kind = ($row[2] ?? '') !== '' ? $row[2] : $row[1];
         expect(isset(\App\Support\Tabletop\TabletopImages::TERRAIN_KINDS[$kind]))->toBeTrue("preset {$row[1]} uses kind {$kind}, which the server does not accept");
     }
+});
+
+it('gives a character the terrain its Unimpeded or Incorporeal ability says it ignores', function () {
+    Feature::for(null)->activate('experiment-tabletop');
+    $gwyll = Character::factory()->create(['name' => 'Gwyll', 'title' => null]);
+    $gwyll->abilities()->attach(Ability::factory()->create(['name' => 'Unimpeded', 'description' => 'This model ignores Severe terrain and may move through Impassable terrain.'])->id);
+    $plain = Character::factory()->create(['name' => 'Gwynn', 'title' => null]);
+    $plain->abilities()->attach(Ability::factory()->create(['name' => 'Flight', 'description' => 'Ignores Severe terrain.'])->id);
+
+    $this->getJson(route('tools.tabletop.characters', ['q' => 'gwyll']))->assertJsonPath('characters.0.ignores', ['severe', 'impassable']);
+    // Flight is a move, not a terrain default
+    $this->getJson(route('tools.tabletop.characters', ['q' => 'gwynn']))->assertJsonPath('characters.0.ignores', []);
 });

@@ -22,6 +22,20 @@ const battleReports: HelpTopic = {
                 {
                     title: 'The game and the title',
                     body: 'Pick the game under The game it is about: your finished games, from the tracker or logged by hand, and rounds you played in finished tournaments that were not tracked. If it is not there, Log a game first. The title fills in from the game and you can change it. A game has one report from you; a game that already has one says "(has a report)". A report can also be about no game at all.',
+                    image: {
+                        src: 'battle-reports/form.webp',
+                        alt: 'The Write a battle report form: a title box, the game it is about, the crew you played, the editor with two lines of text, three switches and the Save report button.',
+                        callouts: [
+                            'The title. It fills in from the game, and you can change it.',
+                            'The game it is about: pick one of your finished games.',
+                            'The crew you played: one of your Crew Builder lists, or no crew list.',
+                            'The editor, where you write the report and add photos.',
+                            "Show the game's scoreboard above the report.",
+                            'Let readers comment.',
+                            'Ask to make this report public: a moderator reads it first.',
+                            'Save report.',
+                        ],
+                    },
                 },
                 {
                     title: 'The editor',
@@ -76,6 +90,16 @@ const battleReports: HelpTopic = {
                 {
                     title: 'Comments and Nice report',
                     body: 'On a public report, signed-in readers can leave a comment and press Nice report (press it again to take it back). The writer is told about comments. Let readers comment turns comments off for your report; you can remove any comment under it, and so can the moderators.',
+                    image: {
+                        src: 'battle-reports/report.webp',
+                        alt: "A public battle report: the game's scoreboard and the crew list above the text, then a Nice report button, one comment and a box to add another.",
+                        callouts: [
+                            'Nice report, with the count of readers who pressed it. Press it again to take it back.',
+                            'A comment under the report. Its writer and the report writer can remove it.',
+                            'The box for your own comment.',
+                            'Report this, for a report that should not be public.',
+                        ],
+                    },
                 },
                 {
                     title: 'Reporting a report',
@@ -91,6 +115,16 @@ const battleReports: HelpTopic = {
                 {
                     title: 'The queue',
                     body: 'Waiting lists the reports writers asked to make public, oldest first; Reported lists public reports readers flagged; Public and Not approved are the decisions made. Open a report with its title to read it as the writer wrote it. You cannot approve your own report (a super admin can).',
+                    image: {
+                        src: 'battle-reports/queue.webp',
+                        alt: 'The moderators queue: four tabs (Waiting, Reported, Public, Not approved) and one waiting report with the start of its text, an Approve button, a reason box and a Do not approve button.',
+                        callouts: [
+                            'Waiting: reports writers asked to make public.',
+                            'Reported: public reports that readers flagged.',
+                            'Approve makes the report public and tells the writer.',
+                            'Do not approve, with the reason in the box beside it, which the writer sees.',
+                        ],
+                    },
                 },
                 {
                     title: 'Deciding',

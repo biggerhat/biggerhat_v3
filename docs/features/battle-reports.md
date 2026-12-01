@@ -48,4 +48,4 @@ form); the Game Tracker help only points to it. Keep it in step with this page.
 
 ## Help
 
-Changing this feature means changing the Battle reports help topic (`docs/features/help.md`). It has no pictures yet.
+Changing this feature means changing the Battle reports help topic (`docs/features/help.md`). Its pictures (`public/images/help/battle-reports/`) are made by `scripts/ui-audit/tournaments/flows38.cjs` (the Battle reports block at the end); remake them when the form, the report page or the queue changes.

@@ -1,4 +1,19 @@
 {
+    "battle-reports/form.webp": {
+        "w": 788,
+        "h": 1105,
+        "callouts": 8
+    },
+    "battle-reports/queue.webp": {
+        "w": 895,
+        "h": 261,
+        "callouts": 4
+    },
+    "battle-reports/report.webp": {
+        "w": 788,
+        "h": 699,
+        "callouts": 4
+    },
     "crew-builder/hiring-pool.webp": {
         "w": 610,
         "h": 440,

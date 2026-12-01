@@ -88,7 +88,7 @@ function save() {
         <template #subtitle>
             <div class="my-auto flex items-center gap-2 px-2 py-0 text-xs text-muted-foreground md:py-2 md:text-sm md:text-foreground">
                 Tell the story of a game. Only you can see it until you make it public.
-                <HelpButton topic="game-tracker" section="reports" />
+                <HelpButton topic="battle-reports" />
             </div>
         </template>
     </PageBanner>

@@ -50,7 +50,7 @@ const signedIn = computed(() => !!usePage<SharedData>().props.auth.user);
         <template #subtitle>
             <div class="my-auto flex flex-wrap items-center gap-2 px-2 py-0 text-xs text-muted-foreground md:py-2 md:text-sm md:text-foreground">
                 Games written up by the people who played them.
-                <HelpButton topic="game-tracker" section="reports" />
+                <HelpButton topic="battle-reports" />
             </div>
         </template>
         <template #actions>

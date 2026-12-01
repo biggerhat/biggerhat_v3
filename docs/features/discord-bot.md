@@ -37,7 +37,7 @@ Autocomplete does **not** search per keystroke. The bot downloads each list once
 
 ### Not used by the bot yet
 
-`characteristics` (name and slug only), `lore-media`, `games`, and the whole `tos/*` set (allegiances, allegiance cards, units, assets,
+`characteristics` (name and slug only), `lore-media`, `games` (the list holds only games whose owner made them observable, or logged games made public; any finished tracked game can still be fetched by its uuid), and the whole `tos/*` set (allegiances, allegiance cards, units, assets,
 stratagems, special unit rules, abilities, actions, triggers, public companies and garrisons). The Other Side is the biggest gap and would
 fit a single `/tos <kind> <name>` command. The bot's `docs/api-coverage.md` tracks this.
 
@@ -48,6 +48,7 @@ fit a single `/tos <kind> <name>` command. The bot's `docs/api-coverage.md` trac
   paginators); characters use `display_name`, `slug`, `nicknames`, `miniatures[]`; transmissions use `title`, `url`,
   `transmission_type_label`; crews return `share_code`, `url`, `master`, and on show `members[]`, `crew_upgrades[]`. Renaming or removing
   one breaks a command without any test here failing, so tell the bot repo (or add a field instead of renaming it).
+- `model_count` on `crews` is the whole crew: the master, its totem(s), the hires and custom models.
 - A new public resource should get an `api.json` entry (the `@queryParam` doc blocks) and a line in the bot's `docs/api-coverage.md`.
 - The `per_page` cap differs by endpoint (100 for most, 50 for `crews` and `games`). The bot asks for 100 and follows `last_page`, so a
   smaller cap only costs more requests.

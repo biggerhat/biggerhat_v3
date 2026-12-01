@@ -10,8 +10,8 @@ class TokenAPIController extends Controller
 {
     public function view(Request $request)
     {
-        $name = $request->get('name');
+        $name = $this->searchTerm($request);
 
-        return Token::whereSearch('name', $name)->get();
+        return Token::whereSearch('name', $name)->limit(50)->get();
     }
 }

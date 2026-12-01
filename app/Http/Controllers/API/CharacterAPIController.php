@@ -11,20 +11,20 @@ class CharacterAPIController extends Controller
 {
     public function view(Request $request)
     {
-        $name = $request->get('name');
+        $name = $this->searchTerm($request);
 
         $miniatures = Miniature::where('display_name', $name)
             ->orWhereHas('character', function ($query) use ($name) {
                 $query->where('nicknames', $name);
             })
-            ->with('character')->get();
+            ->with('character')->limit(50)->get();
 
         if ($miniatures->count() === 0) {
             $miniatures = Miniature::whereSearch('display_name', $name)
                 ->orWhereHas('character', function ($query) use ($name) {
                     $query->whereSearch('nicknames', $name);
                 })
-                ->with('character')->get();
+                ->with('character')->limit(50)->get();
         }
 
         return $miniatures->unique('character_id');
@@ -32,7 +32,7 @@ class CharacterAPIController extends Controller
 
     public function search(Request $request)
     {
-        $q = $request->get('q', '');
+        $q = $this->searchTerm($request, 'q');
         if (strlen($q) < 2) {
             return response()->json([]);
         }
@@ -79,7 +79,7 @@ class CharacterAPIController extends Controller
 
     public function compare(Request $request): \Illuminate\Http\JsonResponse
     {
-        $slugs = array_filter(explode(',', $request->get('slugs', '')));
+        $slugs = array_filter(explode(',', $this->searchTerm($request, 'slugs')));
         $slugs = array_slice($slugs, 0, 4);
 
         if (empty($slugs)) {

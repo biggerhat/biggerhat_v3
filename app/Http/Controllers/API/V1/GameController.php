@@ -16,6 +16,9 @@ class GameController extends Controller
     /**
      * List recent completed games
      *
+     * Only games whose owner made them observable (or, for a game logged by hand, public) are listed. Any finished tracked game can still be
+     * fetched by its uuid, as on the site.
+     *
      * @queryParam faction string Filter by player faction. Example: arcanists
      * @queryParam per_page int Results per page (max 50). Example: 15
      */
@@ -56,7 +59,7 @@ class GameController extends Controller
      */
     public function show(Game $game): JsonResponse
     {
-        if ($game->status !== GameStatusEnum::Completed || ($game->isLogged() && ! $game->is_public)) {
+        if ($game->status !== GameStatusEnum::Completed || ! $game->isReadableByApi()) {
             abort(404);
         }
 

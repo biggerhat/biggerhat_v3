@@ -10,8 +10,8 @@ class SchemeAPIController extends Controller
 {
     public function view(Request $request)
     {
-        $name = $request->get('name');
+        $name = $this->searchTerm($request);
 
-        return Scheme::whereSearch('name', $name)->get();
+        return Scheme::whereSearch('name', $name)->limit(50)->get();
     }
 }

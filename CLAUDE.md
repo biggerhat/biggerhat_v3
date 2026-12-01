@@ -22,6 +22,7 @@ file locations, models/enums, conventions, and gotchas (saves re-discovery):
 - [cooperative-mode.md](docs/features/cooperative-mode.md) — NP classes + encounters reference data (play tracker not built yet)
 - [lore-linking.md](docs/features/lore-linking.md) — Lore ↔ Characters/TOS Units pivots
 - [aethervox-channels.md](docs/features/aethervox-channels.md) — "Across the Aethervox" channels/transmissions
+- [discord-bot.md](docs/features/discord-bot.md) — the Discord bot (`hat_golem` repo): which API endpoints it uses, the 30/min rate limit, the heartbeat, what not to rename
 - [help.md](docs/features/help.md) — the in-app help (`/help`): how it is built, and **the rule for keeping it current**
 
 Other docs: [ssr.md](docs/ssr.md) — what Inertia SSR needs on the server and what has broken it;

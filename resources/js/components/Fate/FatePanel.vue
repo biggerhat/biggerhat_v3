@@ -54,7 +54,8 @@ const topOf = (p: FatePlayer) => p.discard[p.discard.length - 1];
 
 /** A hand limit lower than the game's, per player (a master or effect can shrink the hand). Not kept past a reload. */
 const limits = ref<Record<number, number>>({});
-const gameMax = computed(() => state.value?.hand_max ?? 7);
+/** The limit before a player lowers it or asks for one more: the game's, changed by the hand-size effects on their crew. */
+const gameMax = computed(() => mine.value?.hand_max ?? state.value?.hand_max ?? 7);
 const handLimit = computed(() => Math.min(gameMax.value + HAND_EXTRA, limits.value[actingSlot.value ?? 0] ?? gameMax.value));
 const lowered = computed(() => handLimit.value !== gameMax.value);
 function changeLimit(by: number) {
@@ -324,11 +325,11 @@ const pileOpen = computed({
                 <span class="min-w-0 truncate font-medium">{{ nameOf(p.slot) }}</span>
                 <!-- their hand: a count, as overlapping card backs -->
                 <span class="flex items-center pl-3" data-testid="fate-hand-backs" :aria-label="`${p.hand_count} cards in hand`">
-                    <FateCardFace v-for="n in Math.min(p.hand_count, state.hand_max)" :key="n" back small class="-ml-3" />
+                    <FateCardFace v-for="n in Math.min(p.hand_count, p.hand_max ?? state.hand_max)" :key="n" back small class="-ml-3" />
                     <span v-if="!p.hand_count" class="pl-0 text-xs text-muted-foreground">no cards</span>
                 </span>
                 <span class="text-xs text-muted-foreground">
-                    Hand <span data-testid="fate-hand-count">{{ p.hand_count }}/{{ state.hand_max }}</span> · Deck {{ deckSize(p) }}
+                    Hand <span data-testid="fate-hand-count">{{ p.hand_count }}/{{ p.hand_max ?? state.hand_max }}</span> · Deck {{ deckSize(p) }}
                 </span>
                 <button
                     v-if="p.discard.length"
@@ -680,6 +681,9 @@ const pileOpen = computed({
                         >
                     </span>
                 </div>
+                <p v-if="mine.hand_bonus" class="text-xs text-muted-foreground" data-testid="fate-hand-bonus">
+                    Hand limit {{ gameMax }}: {{ mine.hand_bonus > 0 ? '+' : '' }}{{ mine.hand_bonus }} from the abilities in the crews.
+                </p>
                 <p v-if="overMax" class="text-xs text-amber-600 dark:text-amber-400" data-testid="fate-over-max">
                     {{ overMax }} over the hand limit: discard down at the end of the action.
                 </p>

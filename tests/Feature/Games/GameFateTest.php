@@ -189,7 +189,7 @@ it('refills to a lower hand limit when asked (a master that shrinks the hand), n
 
     $this->actingAs($a)->postJson(fateUrl($game, 'refill'), ['discard' => [], 'max' => 5])->assertOk()
         ->assertJsonPath('state.players.0.hand_count', 5);
-    $this->actingAs($a)->postJson(fateUrl($game, 'refill'), ['discard' => [], 'max' => 9])->assertUnprocessable();
+    $this->actingAs($a)->postJson(fateUrl($game, 'refill'), ['discard' => [], 'max' => 12])->assertUnprocessable();
     expect(inZone($p1, 'hand'))->toHaveCount(5);
 });
 
@@ -830,7 +830,7 @@ it('lets a player draw up to one past the hand limit (the Arcane Reservoir), and
     $this->actingAs($a)->postJson(fateUrl($game, 'refill'), ['discard' => [], 'max' => 8])->assertOk()
         ->assertJsonPath('state.players.0.hand_count', 8);
     expect(inZone($p1, 'hand'))->toHaveCount(8);
-    $this->actingAs($a)->postJson(fateUrl($game, 'refill'), ['discard' => [], 'max' => 9])->assertUnprocessable();
+    $this->actingAs($a)->postJson(fateUrl($game, 'refill'), ['discard' => [], 'max' => 12])->assertUnprocessable();
 });
 
 it('looks at and rearranges the top of the other player\'s deck, never sending it to a hand', function () {
@@ -851,4 +851,77 @@ it('looks at and rearranges the top of the other player\'s deck, never sending i
     expect(inZone($p2, 'discard'))->toBe([22]);
     expect(inZone($p2, 'deck')[0])->toBe(33);
     expect(GameLog::query()->where('action', 'fate.arrange')->first()->payload)->toMatchArray(['of' => 2, 'looked_at' => 3]);
+});
+
+/** Give a player's crew a model whose ability carries these hand-size effects. */
+function crewWithHandEffect(Game $game, GamePlayer $player, array $effect, bool $killed = false): void
+{
+    $ability = App\Models\Ability::factory()->create(['effects' => [$effect]]);
+    $character = App\Models\Character::factory()->create();
+    $character->abilities()->attach($ability->id);
+    App\Models\GameCrewMember::factory()->create(['game_id' => $game->id, 'game_player_id' => $player->id, 'character_id' => $character->id, 'is_killed' => $killed]);
+}
+
+it('pools hand-size effects: only the strongest of those that do not stack, and a rise and a fall both apply', function () {
+    $pool = App\Support\Tabletop\HandSize::pool(...);
+
+    expect($pool([]))->toBe(0)
+        ->and($pool([['delta' => 1, 'stacks' => false], ['delta' => 1, 'stacks' => false]]))->toBe(1)
+        ->and($pool([['delta' => 1, 'stacks' => false], ['delta' => 2, 'stacks' => false]]))->toBe(2)
+        ->and($pool([['delta' => 1, 'stacks' => false], ['delta' => -1, 'stacks' => false]]))->toBe(0)
+        ->and($pool([['delta' => -1, 'stacks' => false], ['delta' => -2, 'stacks' => false]]))->toBe(-2)
+        ->and($pool([['delta' => 1, 'stacks' => true], ['delta' => 1, 'stacks' => true], ['delta' => 1, 'stacks' => false]]))->toBe(3);
+});
+
+it('gives a player a hand of 8 with Arcane Reservoir, and takes one from the opponent of Unseen Manipulator', function () {
+    [$game, $p1, $p2, $a] = fateGame();
+    crewWithHandEffect($game, $p1, ['type' => 'hand_size', 'delta' => 1, 'applies_to' => 'self']);
+    crewWithHandEffect($game, $p1, ['type' => 'hand_size', 'delta' => -1, 'applies_to' => 'opponent']);
+
+    $deltas = App\Support\Tabletop\HandSize::deltas($game);
+    expect($deltas[$p1->id])->toBe(1)->and($deltas[$p2->id])->toBe(-1);
+
+    app(FateDeckService::class)->ensureDecks($game);
+    $state = $this->actingAs($a)->getJson(fateUrl($game, 'show'))->assertOk()->json('state');
+    $byId = collect($state['players'])->keyBy('player_id');
+    expect($state['hand_max'])->toBe(7)
+        ->and($byId[$p1->id])->toMatchArray(['hand_max' => 8, 'hand_bonus' => 1])
+        ->and($byId[$p2->id])->toMatchArray(['hand_max' => 6, 'hand_bonus' => -1]);
+
+    // a refill draws to the player's own limit
+    $this->actingAs($a)->postJson(fateUrl($game, 'refill'), ['slot' => 1, 'discard' => []])->assertOk();
+    expect(inZone($p1, 'hand'))->toHaveCount(8);
+});
+
+it('ignores a model that is dead, and the same effect on two models counts once', function () {
+    [$game, $p1, $p2] = fateGame();
+    crewWithHandEffect($game, $p1, ['type' => 'hand_size', 'delta' => 1, 'applies_to' => 'self'], killed: true);
+    expect(App\Support\Tabletop\HandSize::deltas($game)[$p1->id])->toBe(0);
+
+    crewWithHandEffect($game, $p1, ['type' => 'hand_size', 'delta' => 1, 'applies_to' => 'self']);
+    crewWithHandEffect($game, $p1, ['type' => 'hand_size', 'delta' => 1, 'applies_to' => 'self']);
+    expect(App\Support\Tabletop\HandSize::deltas($game)[$p1->id])->toBe(1)->and(App\Support\Tabletop\HandSize::deltas($game)[$p2->id])->toBe(0);
+});
+
+it('reads the hand-size effect out of Arcane Reservoir and Unseen Manipulator, and nothing else', function () {
+    $read = App\Console\Commands\BackfillHandSizeEffects::read(...);
+
+    expect($read('Crews containing one or more models with this ability increase their maximum hand size by one.'))->toMatchArray(['delta' => 1, 'applies_to' => 'self'])
+        ->and($read('The opposing player’s maximum hand size is reduced by 1.'))->toMatchArray(['delta' => -1, 'applies_to' => 'opponent'])
+        ->and($read('This model may draw up to its maximum hand size.'))->toBeNull()
+        ->and($read('X is the difference between its hand and maximum hand size (to a maximum of 3).'))->toBeNull();
+
+    App\Models\Ability::factory()->create(['name' => 'Arcane Reservoir', 'description' => 'Crews containing one or more models with this ability increase their maximum hand size by one.']);
+    $this->artisan('effects:backfill-hand-size')->expectsOutputToContain('Would flag 1')->assertSuccessful();
+    expect(App\Models\Ability::where('name', 'Arcane Reservoir')->first()->effects)->toBe([]);
+    $this->artisan('effects:backfill-hand-size', ['--write' => true])->assertSuccessful();
+    expect(App\Models\Ability::where('name', 'Arcane Reservoir')->first()->effects[0])->toMatchArray(['type' => 'hand_size', 'delta' => 1, 'applies_to' => 'self']);
+});
+
+it('never draws past one above the player\'s own limit, whatever max is asked for', function () {
+    [$game, $p1, , $a] = fateGame();
+
+    $this->actingAs($a)->postJson(fateUrl($game, 'refill'), ['slot' => 1, 'discard' => [], 'max' => 11])->assertOk();
+
+    expect(inZone($p1, 'hand'))->toHaveCount(FateCards::HAND_MAX + FateCards::HAND_EXTRA);
 });

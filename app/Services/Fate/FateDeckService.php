@@ -12,6 +12,7 @@ use App\Models\GameLog;
 use App\Models\GamePlayer;
 use App\Models\User;
 use App\Support\Fate\FateCards;
+use App\Support\Tabletop\HandSize;
 use Illuminate\Support\Collection;
 use Illuminate\Support\Facades\DB;
 
@@ -48,6 +49,19 @@ class FateDeckService
     }
 
     /**
+     * One player's hand limit: the game's, changed by the `hand_size` effects on the crews (never below 1). `$deltas` is
+     * {@see HandSize::deltas()}, so a caller that needs several players asks the database once.
+     *
+     * @param  array<int, int>|null  $deltas
+     */
+    public function handMaxFor(GamePlayer $player, ?array $deltas = null): int
+    {
+        $deltas ??= HandSize::deltas($player->game);
+
+        return max(1, $this->handMax($player->game) + ($deltas[$player->id] ?? 0));
+    }
+
+    /**
      * The players in a game that this user controls: their own slot, or both slots of a solo game they created. An observer controls none.
      *
      * @return list<int> game_player ids
@@ -80,22 +94,27 @@ class FateDeckService
         $prompts = GameFatePrompt::query()->where('game_id', $game->id)->whereNull('dismissed_at')->orderBy('id')->get();
         $players = $game->players()->orderBy('slot')->get(['id', 'slot']);
         $handMax = $this->handMax($game);
+        $deltas = HandSize::deltas($game);
         $slotOf = $players->pluck('slot', 'id');
         $byRow = $cards->keyBy('id');
 
         return [
             'started' => $cards->isNotEmpty(),
             'hand_max' => $handMax,
-            'players' => $players->map(function (GamePlayer $p) use ($cards, $controlled, $handMax) {
+            'players' => $players->map(function (GamePlayer $p) use ($cards, $controlled, $handMax, $deltas) {
                 $mine = $cards->where('game_player_id', $p->id);
                 $hand = $mine->where('zone', FateZoneEnum::Hand);
+                // this player's own limit: the game's, changed by the hand-size effects on the crews (Arcane Reservoir, Unseen Manipulator)
+                $limit = max(1, $handMax + ($deltas[$p->id] ?? 0));
 
                 return [
                     'slot' => $p->slot,
                     'player_id' => $p->id,
                     'deck_count' => $mine->where('zone', FateZoneEnum::Deck)->count(),
                     'hand_count' => $hand->count(),
-                    'over_max' => max(0, $hand->count() - $handMax),
+                    'hand_max' => $limit,
+                    'hand_bonus' => $limit - $handMax,
+                    'over_max' => max(0, $hand->count() - $limit),
                     'discard' => $mine->where('zone', FateZoneEnum::Discard)->pluck('card')->values()->all(),
                     'removed' => $mine->where('zone', FateZoneEnum::Removed)->pluck('card')->values()->all(),
                     // a hand is the one hidden thing here: only its controller is given the cards
@@ -189,7 +208,8 @@ class FateDeckService
             foreach ($rows as $row) {
                 $this->move($row, FateZoneEnum::Discard, $this->bottom($player, FateZoneEnum::Discard));
             }
-            $handMax = $this->handMax($player->game);
+            // the limit the crews' effects give this player; a player may still ask for one more by hand, for an effect not entered yet
+            $handMax = $this->handMaxFor($player);
             $limit = $max === null ? $handMax : min($handMax + FateCards::HAND_EXTRA, $max);
             if ($shuffle) {
                 $this->reshuffle($player);

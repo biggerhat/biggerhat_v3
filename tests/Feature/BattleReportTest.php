@@ -275,7 +275,7 @@ it('approves: the report becomes public, dated, and its writer is told', functio
     $mod = moderator();
     $report = BattleReport::factory()->pending()->create(['title' => 'Approve me']);
 
-    $this->actingAs($mod)->post(route('admin.battle_reports.approve', $report))->assertRedirect();
+    $this->actingAs($mod)->post(route('admin.battle_reports.approve', $report), ['revision' => $report->revision()])->assertRedirect();
 
     $report->refresh();
     expect($report->status)->toBe(BattleReportStatusEnum::Approved)->and($report->published_at)->not->toBeNull()->and($report->moderated_by)->toBe($mod->id);
@@ -306,16 +306,16 @@ it('keeps approval to people with the permission, and the writer out of approvin
 
     $this->post(route('admin.battle_reports.approve', BattleReport::factory()->pending()->create()))->assertRedirect(route('login'));
     $this->actingAs($plain)->get(route('admin.battle_reports.index'))->assertForbidden();
-    $this->actingAs($plain)->post(route('admin.battle_reports.approve', $report))->assertForbidden();
-    $this->actingAs($report->author)->post(route('admin.battle_reports.approve', $report))->assertForbidden();
+    $this->actingAs($plain)->post(route('admin.battle_reports.approve', $report), ['revision' => $report->revision()])->assertForbidden();
+    $this->actingAs($report->author)->post(route('admin.battle_reports.approve', $report), ['revision' => $report->revision()])->assertForbidden();
 
     // A moderator may not approve their own report; a super admin may.
     $mod = moderator();
     $own = BattleReport::factory()->pending()->create(['user_id' => $mod->id]);
-    $this->actingAs($mod)->post(route('admin.battle_reports.approve', $own))->assertForbidden();
+    $this->actingAs($mod)->post(route('admin.battle_reports.approve', $own), ['revision' => $own->revision()])->assertForbidden();
     $admin = reportSuperAdmin();
     $adminOwn = BattleReport::factory()->pending()->create(['user_id' => $admin->id]);
-    $this->actingAs($admin)->post(route('admin.battle_reports.approve', $adminOwn))->assertRedirect();
+    $this->actingAs($admin)->post(route('admin.battle_reports.approve', $adminOwn), ['revision' => $adminOwn->revision()])->assertRedirect();
     expect($adminOwn->fresh()->status)->toBe(BattleReportStatusEnum::Approved);
 });
 
@@ -329,12 +329,47 @@ it('lets a super admin into the queue and lists each status', function () {
     $this->actingAs(moderator())->get(route('admin.battle_reports.index', ['status' => 'approved']))->assertInertia(fn ($p) => $p->has('reports', 1)->where('status', 'approved'));
 });
 
+it('does not approve a report the writer changed after the moderator opened it', function () {
+    Notification::fake();
+    $mod = moderator();
+    $report = BattleReport::factory()->pending()->create();
+    $seen = $report->revision();
+
+    $this->travel(2)->seconds();
+    $report->update(['title' => 'Swapped after the moderator looked']);
+
+    $this->actingAs($mod)->post(route('admin.battle_reports.approve', $report), ['revision' => $seen])->assertRedirect();
+    expect($report->fresh()->status)->toBe(BattleReportStatusEnum::Pending);
+    Notification::assertNothingSent();
+
+    $this->actingAs($mod)->post(route('admin.battle_reports.approve', $report), ['revision' => $report->fresh()->revision()])->assertRedirect();
+    expect($report->fresh()->status)->toBe(BattleReportStatusEnum::Approved);
+    $this->actingAs($mod)->post(route('admin.battle_reports.approve', BattleReport::factory()->pending()->create()))->assertSessionHasErrors('revision');
+});
+
+it('takes one appeal, and a reaction toggles cleanly', function () {
+    Notification::fake();
+    $rejected = BattleReport::factory()->rejected()->create();
+    $this->actingAs($rejected->author);
+    $this->post(route('battle-reports.appeal', $rejected), ['note' => 'Please look again'])->assertRedirect();
+    $this->post(route('battle-reports.appeal', $rejected), ['note' => 'Again'])->assertForbidden();
+    expect($rejected->fresh()->appeal_note)->toBe('Please look again');
+    expect($rejected->fresh()->status)->toBe(BattleReportStatusEnum::Pending);
+
+    $public = BattleReport::factory()->public()->create();
+    $reader = User::factory()->create();
+    $this->actingAs($reader)->post(route('battle-reports.react', $public))->assertRedirect();
+    expect($public->reactions()->count())->toBe(1);
+    $this->actingAs($reader)->post(route('battle-reports.react', $public))->assertRedirect();
+    expect($public->reactions()->count())->toBe(0);
+});
+
 it('does not approve a report twice or one that is not waiting', function () {
     Notification::fake();
     $mod = moderator();
     $private = BattleReport::factory()->create();
 
-    $this->actingAs($mod)->post(route('admin.battle_reports.approve', $private));
+    $this->actingAs($mod)->post(route('admin.battle_reports.approve', $private), ['revision' => $private->revision()]);
 
     expect($private->fresh()->status)->toBe(BattleReportStatusEnum::Private);
     Notification::assertNothingSent();
@@ -566,7 +601,7 @@ it('keeps a turn-down on record after the report is deleted, and forgives one re
     $again = BattleReport::factory()->public()->create(['user_id' => $me->id]);
     $this->actingAs($mod)->post(route('admin.battle_reports.reject', $again), ['note' => 'Hm']);
     $this->actingAs($me)->post(route('battle-reports.appeal', $again), ['note' => 'It is fine really']);
-    $this->actingAs($mod)->post(route('admin.battle_reports.approve', $again));
+    $this->actingAs($mod)->post(route('admin.battle_reports.approve', $again), ['revision' => $again->revision()]);
     expect($again->fresh()->status)->toBe(BattleReportStatusEnum::Approved)
         ->and(App\Models\BattleReportDecision::where('battle_report_id', $again->id)->where('decision', 'rejected')->first()->overturned_at)->not->toBeNull();
     // The deleted report's turn-down still stands, so trust stays gone.

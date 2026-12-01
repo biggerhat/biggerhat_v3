@@ -58,6 +58,14 @@ class CrewBuild extends Model
         return $this->belongsTo(Character::class, 'master_id');
     }
 
+    /** Every model in the crew: the master (some have more than one), its totem(s), the hires and any custom models. Needs `master.totem` loaded. */
+    public function modelCount(): int
+    {
+        $totem = $this->master?->totem;
+
+        return ($this->master?->count ?: 1) + ($totem ? ($totem->count ?: 1) : 0) + count($this->crew_data ?? []) + count($this->custom_crew_data ?? []);
+    }
+
     public function copiedFrom(): BelongsTo
     {
         return $this->belongsTo(CrewBuild::class, 'copied_from_id');

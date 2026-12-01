@@ -10,8 +10,8 @@ class StrategyAPIController extends Controller
 {
     public function view(Request $request)
     {
-        $name = $request->get('name');
+        $name = $this->searchTerm($request);
 
-        return Strategy::whereSearch('name', $name)->get();
+        return Strategy::whereSearch('name', $name)->limit(50)->get();
     }
 }

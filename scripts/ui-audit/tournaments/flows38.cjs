@@ -403,6 +403,110 @@ const click = (s, spec) => s.page.evaluate(`(${FIND})(${JSON.stringify(spec)})?.
         });
     });
 
+    // ---------- Battle reports ----------
+    const alice = await session('alice@example.test');
+    const mod = await session('mod@example.test');
+    const typeInto = async (sess, sel, text) => {
+        await sess.page.$eval(sel, (el) => el.scrollIntoView({ block: 'center' }));
+        await sess.page.click(sel, { clickCount: 3 });
+        await sess.page.keyboard.press('Backspace');
+        await sess.page.type(sel, text);
+    };
+    const pressTid = (sess, testid) =>
+        sess.page.$eval(`[data-testid=${testid}]`, (b) => {
+            b.scrollIntoView({ block: 'center' });
+            b.click();
+        });
+    const pickOption = async (sess, id, re) => {
+        await sess.page.$eval(`#${id}`, (el) => el.scrollIntoView({ block: 'center' }));
+        await sess.page.click(`#${id}`);
+        await L.sleep(250);
+        const ok = await sess.page.evaluate((src) => {
+            const el = [...document.querySelectorAll('[role=option]')].find((e) => new RegExp(src, 'i').test(e.innerText.trim()));
+            if (!el) return false;
+            el.setAttribute('data-h-click', '1');
+            return true;
+        }, re.source);
+        if (!ok) throw new Error(`no option ${re} in #${id}`);
+        await sess.page.click('[data-h-click]');
+        await L.sleep(200);
+    };
+    let reportUrl = '';
+    await L.step('help picture: Battle reports, the form', carol, async () => {
+        await L.visit(carol, '/games/log');
+        await carol.page.waitForSelector('[data-testid=log-form]');
+        await typeInto(carol, '#log-name', 'Friday league, round 2');
+        await pressTid(carol, 'log-result-win');
+        await pickOption(carol, 'me-faction', /^Guild$/);
+        await typeInto(carol, '#me-master', 'Marshal Hale');
+        await typeInto(carol, '#me-vp', '9');
+        await typeInto(carol, '#opp-name', 'Sam');
+        await pickOption(carol, 'opp-faction', /Bayou/);
+        await typeInto(carol, '#opp-master', 'Swamp Boss');
+        await typeInto(carol, '#opp-vp', '4');
+        await pressTid(carol, 'log-submit');
+        await carol.page.waitForFunction(() => /\/games\/logged\/[0-9a-f-]{36}$/.test(location.pathname), { timeout: 12000 });
+        await carol.page.waitForSelector('[data-testid=logged-report]', { timeout: 9000 });
+        await pressTid(carol, 'logged-report');
+        await carol.page.waitForSelector('[data-testid=report-form]');
+        await carol.page.waitForSelector('.ProseMirror', { timeout: 8000 });
+        await pickOption(carol, 'report-crew', /Marshal Hale/);
+        await carol.page.$eval('.ProseMirror', (el) => el.scrollIntoView({ block: 'center' }));
+        await carol.page.click('.ProseMirror');
+        await carol.page.keyboard.type('The Patrol held the bridge until turn four, then the swamp rose behind us.');
+        await carol.page.keyboard.press('Enter');
+        await carol.page.keyboard.type('Sergeant Pike took the last scheme marker with a Lookout on his shoulder.');
+        await carol.page.$eval('[data-testid=report-public]', (b) => b.click());
+        await L.sleep(300);
+        await carol.page.evaluate(() => window.scrollTo(0, 0));
+        await snap(carol, 'battle-reports/form.webp', {
+            region: '[data-testid=report-form]',
+            callouts: [
+                '#report-title',
+                '#report-game',
+                '#report-crew',
+                '.ProseMirror',
+                { sel: '#report-show-game', at: 'left' },
+                { sel: '#report-comments', at: 'left' },
+                { sel: '#report-public', at: 'left' },
+                '[data-testid=report-save]',
+            ],
+            maxHeight: 1250,
+        });
+        await pressTid(carol, 'report-save');
+        await carol.page.waitForFunction(() => /\/battle-reports\/[0-9a-f-]{36}$/.test(location.pathname), { timeout: 12000 });
+        reportUrl = carol.page.url();
+    });
+    await L.step('help picture: Battle reports, the moderators queue', mod, async () => {
+        await L.visit(mod, '/admin/battle-reports');
+        await mod.page.waitForSelector('[data-testid=report-approve]', { timeout: 9000 });
+        await L.sleep(300);
+        await snap(mod, 'battle-reports/queue.webp', {
+            region: 'callouts',
+            pad: 40,
+            scrollTo: '[data-testid=reports-queue]',
+            callouts: ['[data-testid=reports-tab-pending]', '[data-testid=reports-tab-reported]', '[data-testid=report-approve]', '[data-testid=report-reject]'],
+            maxHeight: 700,
+        });
+        await pressTid(mod, 'report-approve');
+        await L.sleep(800);
+    });
+    await L.step('help picture: Battle reports, reading one', alice, async () => {
+        await alice.page.goto(reportUrl, { waitUntil: 'networkidle2' });
+        await alice.page.waitForSelector('[data-testid=report-show]');
+        await pressTid(alice, 'report-react');
+        await L.sleep(500);
+        await typeInto(alice, '#comment-body', 'Great write-up. The bridge fight was brutal.');
+        await pressTid(alice, 'report-comment-send');
+        await L.sleep(900);
+        await alice.page.evaluate(() => window.scrollTo(0, 0));
+        await snap(alice, 'battle-reports/report.webp', {
+            region: '[data-testid=report-show]',
+            callouts: ['[data-testid=report-react]', '[data-testid=report-comment]', '#comment-body', '[data-testid=report-flag-open]'],
+            maxHeight: 1250,
+        });
+    });
+
     await browser.close();
     const sorted = Object.fromEntries(Object.entries(manifest).sort(([a], [b]) => a.localeCompare(b)));
     fs.writeFileSync(MANIFEST, JSON.stringify(sorted, null, 4) + '\n');

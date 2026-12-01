@@ -18,6 +18,7 @@ file locations, models/enums, conventions, and gotchas (saves re-discovery):
 - [collection.md](docs/features/collection.md) — owned miniatures, per-model stage and notes (`CollectionModels` is the only writer)
 - [crew-builder.md](docs/features/crew-builder.md) — `CrewBuild` + references payload
 - [custom-card-creator.md](docs/features/custom-card-creator.md) — homebrew cards, client-side render
+- [battle-reports.md](docs/features/battle-reports.md) — player write-ups of games, moderation, where they are linked from
 - [campaign-mode.md](docs/features/campaign-mode.md) — feature-flagged multi-week campaign
 - [cooperative-mode.md](docs/features/cooperative-mode.md) — NP classes + encounters reference data (play tracker not built yet)
 - [lore-linking.md](docs/features/lore-linking.md) — Lore ↔ Characters/TOS Units pivots

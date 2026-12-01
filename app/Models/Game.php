@@ -192,6 +192,24 @@ class Game extends Model
         return $query->where('origin', GameOriginEnum::Logged->value);
     }
 
+    /**
+     * What the public API lists: games whose owner opted in. A tracked game is open to anyone with its link once it is finished, but a list
+     * would let anyone walk every game and the names in it, so it only holds the ones the owner made observable; a logged game is private
+     * unless its owner made it public.
+     */
+    public function scopePubliclyListed(Builder $query): Builder
+    {
+        return $query->where(fn (Builder $q) => $q
+            ->where(fn (Builder $t) => $t->where('origin', '!=', GameOriginEnum::Logged->value)->where('is_observable', true))
+            ->orWhere(fn (Builder $l) => $l->where('origin', GameOriginEnum::Logged->value)->where('is_public', true)));
+    }
+
+    /** Whether one game may be read through the public API by its address: any finished tracked game (as on the site), a logged one only if public. */
+    public function isReadableByApi(): bool
+    {
+        return ! $this->isLogged() || $this->is_public;
+    }
+
     public function isLogged(): bool
     {
         return $this->origin === GameOriginEnum::Logged;

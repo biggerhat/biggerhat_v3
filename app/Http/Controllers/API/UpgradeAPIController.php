@@ -13,14 +13,14 @@ class UpgradeAPIController extends Controller
 {
     public function view(Request $request)
     {
-        $name = $request->get('name');
+        $name = $this->searchTerm($request);
 
-        return Upgrade::standard()->whereSearch('name', $name)->get();
+        return Upgrade::standard()->whereSearch('name', $name)->limit(50)->get();
     }
 
     public function crew(Request $request)
     {
-        $name = $request->get('name');
+        $name = $this->searchTerm($request);
 
         $upgrades = Upgrade::standard()->forCrews()
             ->where(function ($query) use ($name) {
@@ -33,6 +33,7 @@ class UpgradeAPIController extends Controller
                 })->orWhereSearch('name', $name);
             })
             ->with('masters.miniatures')
+            ->limit(50)
             ->get();
 
         return CrewUpgradeApiResource::collection($upgrades)->toArray($request);

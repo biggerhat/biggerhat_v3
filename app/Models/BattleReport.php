@@ -61,6 +61,12 @@ class BattleReport extends Model
         return $this->belongsTo(User::class, 'moderated_by');
     }
 
+    /** A stamp of the version a moderator read: it changes whenever the writer saves a change. */
+    public function revision(): string
+    {
+        return (string) $this->updated_at?->format('Y-m-d\TH:i:s.u');
+    }
+
     /** @return BelongsTo<TournamentGame, $this> */
     public function tournamentGame(): BelongsTo
     {

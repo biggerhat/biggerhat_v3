@@ -3,7 +3,9 @@
 namespace App\Http\Controllers\Admin;
 
 use App\Enums\BattleReportStatusEnum;
+use App\Enums\MessageTypeEnum;
 use App\Http\Controllers\Controller;
+use App\Http\Requests\BattleReports\ApproveBattleReportRequest;
 use App\Http\Requests\BattleReports\DismissBattleReportFlagsRequest;
 use App\Http\Requests\BattleReports\RejectBattleReportRequest;
 use App\Models\BattleReport;
@@ -14,7 +16,6 @@ use App\Support\BattleReports\ApprovedSnapshot;
 use App\Support\BattleReports\TrustedAuthors;
 use Illuminate\Http\RedirectResponse;
 use Illuminate\Http\Request;
-use Illuminate\Support\Facades\Gate;
 use Inertia\Response;
 use Inertia\ResponseFactory;
 
@@ -43,6 +44,7 @@ class BattleReportAdminController extends Controller
         $history = BattleReportDecision::whereIn('battle_report_id', $reports->pluck('id'))->with('moderator:id,name')->latest('id')->get()->groupBy('battle_report_id');
         $reports = $reports->map(fn (BattleReport $r) => [
             'uuid' => $r->uuid,
+            'revision' => $r->revision(),
             'title' => $r->title,
             'excerpt' => $r->excerpt(240),
             'author' => ['name' => $r->author->name, 'slug' => $r->author->slug],
@@ -72,13 +74,16 @@ class BattleReportAdminController extends Controller
         ]);
     }
 
-    public function approve(Request $request, BattleReport $report): RedirectResponse
+    public function approve(ApproveBattleReportRequest $request, BattleReport $report): RedirectResponse
     {
-        Gate::authorize('moderate', $report);
         // Two moderators can open the same report; re-read it under the write lock (admin writes run in a transaction).
         $report = BattleReport::lockForUpdate()->findOrFail($report->id);
         if ($report->status !== BattleReportStatusEnum::Pending) {
             return back()->withMessage('That report is not waiting for approval.');
+        }
+        // The writer may change a report that is waiting. Approve only the version the moderator read.
+        if ($report->revision() !== $request->validated()['revision']) {
+            return back()->withMessage('The writer changed this report after you opened the queue. Read it again, then approve.', null, MessageTypeEnum::error);
         }
 
         // The appeal note is still on the report here, so the record can tell this approval answers an appeal.

@@ -11,6 +11,7 @@ option, a renamed label, a removed feature, a changed shortcut, or a flow that w
 |---|---|---|
 | Crew Builder | `resources/js/lib/help/topics/crewBuilder.ts` | `/help/crew-builder` |
 | Game Tracker | `resources/js/lib/help/topics/gameTracker.ts` | `/help/game-tracker` |
+| Battle reports | `resources/js/lib/help/topics/battleReports.ts` | `/help/battle-reports` |
 | Collection (Malifaux) | `resources/js/lib/help/topics/collection.ts` | `/help/collection` |
 | Tabletop (sandbox and a game's board) | `resources/js/lib/help/topics/tabletop.ts` | `/help/tabletop` (behind the tabletop flag) |
 

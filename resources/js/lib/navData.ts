@@ -36,6 +36,7 @@ import {
     Radio,
     Radius,
     Scale,
+    ScrollText,
     Shield,
     ShieldCheck,
     Shuffle,
@@ -164,6 +165,12 @@ export function buildMainNav(ctx: MainNavContext): NavGroup[] {
                     title: 'Across the Aethervox',
                     href: route('channels.index'),
                     icon: Radio,
+                },
+                {
+                    title: 'Battle Reports',
+                    href: route('battle-reports.index'),
+                    icon: ScrollText,
+                    keywords: 'battle reports write up game story recap',
                 },
                 {
                     title: 'Help',

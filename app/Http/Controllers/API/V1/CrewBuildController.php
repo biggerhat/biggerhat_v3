@@ -23,7 +23,7 @@ class CrewBuildController extends Controller
     public function index(Request $request): JsonResponse
     {
         $query = CrewBuild::where('is_public', true)
-            ->with('user:id,name', 'master:id,display_name,faction');
+            ->with('user:id,name', 'master:id,display_name,faction,count,has_totem_id', 'master.totem:id,count');
 
         if ($request->filled('search')) {
             $query->whereSearch('name', $request->get('search'));
@@ -43,7 +43,7 @@ class CrewBuildController extends Controller
             'faction' => $b->getRawOriginal('faction'),
             'master' => $b->master?->display_name,
             'encounter_size' => $b->encounter_size,
-            'model_count' => count($b->crew_data ?? []),
+            'model_count' => $b->modelCount(),
             'user' => $b->user?->name,
             'updated_at' => $b->updated_at?->toISOString(),
             'url' => route('tools.crew_builder.share', $b->share_code),

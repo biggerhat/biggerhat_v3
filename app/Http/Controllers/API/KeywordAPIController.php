@@ -10,10 +10,11 @@ class KeywordAPIController extends Controller
 {
     public function view(Request $request)
     {
-        $name = $request->get('name');
+        $name = $this->searchTerm($request);
 
         return Keyword::standard()->with('characters.standardMiniatures')
             ->whereSearch('name', $name)
+            ->limit(25)
             ->get();
     }
 }

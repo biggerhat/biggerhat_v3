@@ -2,8 +2,8 @@
 
 A player's written account of a game, in the same rich-text editor as articles. A report may be about a game from the Game Tracker, a
 logged game, a round of a finished tournament, or stand alone. **Private until the writer asks for it to be public, and a moderator reads it
-first.** Players' help text is the "Battle reports" section of the Game Tracker help (`resources/js/lib/help/topics/gameTracker.ts`, id
-`reports`); keep it in step with this page.
+first.** Players' help is its own topic, `resources/js/lib/help/topics/battleReports.ts` (`/help/battle-reports`, the Help button on the list and the
+form); the Game Tracker help only points to it. Keep it in step with this page.
 
 ## Where it is reached from
 
@@ -42,7 +42,10 @@ first.** Players' help text is the "Battle reports" section of the Game Tracker 
 - Deleting the game keeps the report. A report links the crew list live (readers see its master and models, not the crew's name or notes).
 - Index lists approved reports only, 12 a page, newest first; `?search=` matches the title or the writer's name and is kept by the pager.
 
+- **Approving is against the version read.** The moderation queue sends each report's `revision` (its `updated_at`) with Approve, and a
+  report the writer changed since is refused ("read it again"): a pending report can be edited, so without this unread text could go public.
+- Reactions, reports and appeals are safe against a double click (unique keys plus `createOrFirst`, and a conditional update for the appeal).
+
 ## Help
 
-Changing this feature means changing the `reports` section of the Game Tracker help and, if a button or label moves, the picture of it
-(`docs/features/help.md`).
+Changing this feature means changing the Battle reports help topic (`docs/features/help.md`). It has no pictures yet.

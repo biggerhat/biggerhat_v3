@@ -192,6 +192,12 @@ class Game extends Model
         return $query->where('origin', GameOriginEnum::Logged->value);
     }
 
+    /** What anyone may read without an account: tracked games, and logged ones only when their owner made them public. */
+    public function scopePubliclyListed(Builder $query): Builder
+    {
+        return $query->where(fn (Builder $q) => $q->where('origin', '!=', GameOriginEnum::Logged->value)->orWhere('is_public', true));
+    }
+
     public function isLogged(): bool
     {
         return $this->origin === GameOriginEnum::Logged;

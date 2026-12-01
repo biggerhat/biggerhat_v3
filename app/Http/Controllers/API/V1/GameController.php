@@ -22,6 +22,7 @@ class GameController extends Controller
     public function index(Request $request): JsonResponse
     {
         $query = Game::where('status', GameStatusEnum::Completed)
+            ->publiclyListed()
             ->with(['players.user:id,name', 'strategy:id,name', 'winner:id,name']);
 
         if ($request->filled('faction')) {
@@ -55,7 +56,7 @@ class GameController extends Controller
      */
     public function show(Game $game): JsonResponse
     {
-        if ($game->status !== GameStatusEnum::Completed) {
+        if ($game->status !== GameStatusEnum::Completed || ($game->isLogged() && ! $game->is_public)) {
             abort(404);
         }
 

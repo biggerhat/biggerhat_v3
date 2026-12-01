@@ -31,7 +31,14 @@ withDefaults(defineProps<Props>(), {
                     <a href="https://ko-fi.com/biggerhat" target="_blank" class="inline-flex items-center gap-1 hover:underline"> Donate on Ko-fi </a>
                     <Link :href="route('supporters.index')" class="inline-flex items-center gap-1 hover:underline">Our Supporters</Link>
                     <Link :href="route('feedback.show')" class="inline-flex items-center gap-1 hover:underline">Feedback</Link>
-                    <Link :href="route('battle-reports.index')" class="inline-flex items-center gap-1 hover:underline">Battle reports</Link>
+                    <a
+                        href="https://github.com/biggerhat/biggerhat_v3"
+                        target="_blank"
+                        rel="noopener"
+                        class="inline-flex items-center gap-1 hover:underline"
+                        >GitHub</a
+                    >
+                    <a href="/docs/api" class="inline-flex items-center gap-1 hover:underline">API</a>
                     <Link :href="route('roadmap')" class="inline-flex items-center gap-1 hover:underline">Roadmap</Link>
                     <Link :href="route('privacy')" class="inline-flex items-center gap-1 hover:underline">Privacy</Link>
                 </div>

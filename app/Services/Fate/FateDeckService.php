@@ -189,7 +189,8 @@ class FateDeckService
             foreach ($rows as $row) {
                 $this->move($row, FateZoneEnum::Discard, $this->bottom($player, FateZoneEnum::Discard));
             }
-            $limit = min($this->handMax($player->game), $max ?? PHP_INT_MAX);
+            $handMax = $this->handMax($player->game);
+            $limit = $max === null ? $handMax : min($handMax + FateCards::HAND_EXTRA, $max);
             if ($shuffle) {
                 $this->reshuffle($player);
             }
@@ -513,13 +514,14 @@ class FateDeckService
      *
      * @return list<int>
      */
-    public function peek(GamePlayer $player, int $n): array
+    public function peek(GamePlayer $player, int $n, ?GamePlayer $of = null): array
     {
         $n = $this->count($n);
+        $owner = $of ?? $player;
 
-        return $this->locked($player, function () use ($player, $n) {
-            $top = $this->zone($player, FateZoneEnum::Deck)->limit($n)->pluck('card')->all();
-            $this->log($player, 'fate.peek', ['count' => count($top)]);
+        return $this->locked($player, function () use ($player, $owner, $n) {
+            $top = $this->zone($owner, FateZoneEnum::Deck)->limit($n)->pluck('card')->all();
+            $this->log($player, 'fate.peek', ['count' => count($top), ...($owner->id !== $player->id ? ['of' => $owner->slot] : [])]);
 
             return $top;
         });
@@ -532,9 +534,11 @@ class FateDeckService
      *
      * @param  list<array{card: int, to: string}>  $decisions
      */
-    public function arrange(GamePlayer $player, array $decisions): void
+    public function arrange(GamePlayer $actor, array $decisions, ?GamePlayer $of = null): void
     {
-        $this->locked($player, function () use ($player, $decisions) {
+        $player = $of ?? $actor;
+        $theirs = $player->id !== $actor->id;
+        $this->locked($actor, function () use ($actor, $player, $theirs, $decisions) {
             $n = count($decisions);
             if ($n < 1 || $n > self::MAX_AT_ONCE) {
                 throw new FateException('Say what happens to between 1 and '.self::MAX_AT_ONCE.' cards.');
@@ -562,6 +566,9 @@ class FateDeckService
                         $discarded++;
                         break;
                     case 'hand':
+                        if ($theirs) {
+                            throw new FateException("Cards from the other player's deck cannot go to a hand: choose the top, the bottom or the discard pile.");
+                        }
                         $this->move($row, FateZoneEnum::Hand, $this->bottom($player, FateZoneEnum::Hand));
                         $toHand++;
                         break;
@@ -572,7 +579,8 @@ class FateDeckService
             $rest = $this->zone($player, FateZoneEnum::Deck)->whereNotIn('id', collect([...$onTop, ...$onBottom])->pluck('id'))->get();
             $this->renumber([...$onTop, ...$rest->all(), ...$onBottom]);
 
-            $this->log($player, 'fate.arrange', [
+            $this->log($actor, 'fate.arrange', [
+                ...($theirs ? ['of' => $player->slot] : []),
                 'looked_at' => $n,
                 // only what reached the face-up discard pile is named; the rest of the order stays hidden
                 'discarded' => collect($decisions)->where('to', 'discard')->pluck('card')->map(fn ($c) => (int) $c)->values()->all(),

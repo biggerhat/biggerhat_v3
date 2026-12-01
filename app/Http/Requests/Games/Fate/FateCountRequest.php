@@ -8,6 +8,7 @@ class FateCountRequest extends FateRequest
     {
         return [
             'n' => ['required', 'integer', 'between:1,20'],
+            'of' => ['sometimes', 'integer', 'in:1,2'],
             ...$this->slotRules(),
         ];
     }

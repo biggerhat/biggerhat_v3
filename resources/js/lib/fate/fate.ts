@@ -15,6 +15,8 @@ export const COUNT = 54;
 export const RED_JOKER = 52;
 export const BLACK_JOKER = 53;
 export const HAND_MAX = 7;
+/** A player's own limit can go one above the game's (the Arcane Reservoir: draw up to 8). */
+export const HAND_EXTRA = 1;
 export const FLIP_MAX = 4;
 export const MAX_AT_ONCE = 20;
 export const SUITS = ['rams', 'masks', 'tomes', 'crows'] as const;
@@ -193,9 +195,9 @@ export function describeFate(action: string, p: Record<string, unknown>, who: st
         case 'fate.remove':
             return `${who} set aside ${labels(p.cards)}, removed from the game.`;
         case 'fate.peek':
-            return `${who} looked at ${n(num(p.count))} on top of their deck.`;
+            return `${who} looked at ${n(num(p.count))} on top of ${p.of !== undefined ? `${names[num(p.of)] ?? 'the other player'}'s` : 'their'} deck.`;
         case 'fate.arrange':
-            return `${who} rearranged the top ${n(num(p.looked_at))} of their deck${Array.isArray(p.discarded) && p.discarded.length ? ` (discarded ${labels(p.discarded)})` : ''}.`;
+            return `${who} rearranged the top ${n(num(p.looked_at))} of ${p.of !== undefined ? `${names[num(p.of)] ?? 'the other player'}'s` : 'their'} deck${Array.isArray(p.discarded) && p.discarded.length ? ` (discarded ${labels(p.discarded)})` : ''}.`;
         case 'fate.put_on_deck':
             return `${who} put ${p.card !== undefined ? labels([p.card]) : 'a card from their hand'} on the ${p.where ?? 'top'} of their deck.`;
         case 'fate.draw_from_discard':
@@ -474,13 +476,21 @@ export function createLocalFate(
         return other;
     };
 
+    /** Whose deck a peek or arrange is about: the other player's when `of` names them (Glimpse, Intuition and the like), else the actor's own. */
+    const deckOwner = (slot: number, b: Record<string, unknown>) => {
+        if (b.of === undefined || b.of === null || Number(b.of) === slot) return slot;
+        if (!slots.includes(Number(b.of))) throw new FateError('There is no such player.');
+        return Number(b.of);
+    };
+
     const actions: Record<string, (slot: number, b: Record<string, unknown>) => Partial<FateResult> | void> = {
         draw: (slot, b) => ({ drawn: drawInto(slot, count(b.n)) }),
         refill: (slot, b) => {
             const discard = (b.discard as number[]) ?? [];
             for (const r of discard.length ? inZone(slot, ['hand'], discard) : []) move(r, 'discard', bottom(slot, 'discard'));
             // the player's own hand limit (a master can lower it), else the game's
-            const limit = b.max === undefined || b.max === null ? handMax : Math.max(1, Math.min(handMax, Math.trunc(Number(b.max)) || handMax));
+            const limit =
+                b.max === undefined || b.max === null ? handMax : Math.max(1, Math.min(handMax + HAND_EXTRA, Math.trunc(Number(b.max)) || handMax));
             if (b.shuffle) reshuffle(slot);
             const room = limit - zone(slot, 'hand').length;
             return { drawn: room > 0 ? drawInto(slot, room) : [] };
@@ -600,11 +610,13 @@ export function createLocalFate(
             for (const r of inZone(slot, ['discard', 'hand'], b.cards as number[])) move(r, 'removed', bottom(slot, 'removed'));
         },
         peek: (slot, b) => ({
-            peeked: zone(slot, 'deck')
+            peeked: zone(deckOwner(slot, b), 'deck')
                 .slice(0, count(b.n))
                 .map((r) => r.card),
         }),
-        arrange: (slot, b) => {
+        arrange: (actor, b) => {
+            const slot = deckOwner(actor, b);
+            const theirs = slot !== actor;
             const decisions = (b.decisions as { card: number; to: string }[]) ?? [];
             const n = decisions.length;
             if (n < 1 || n > MAX_AT_ONCE) throw new FateError(`Say what happens to between 1 and ${MAX_AT_ONCE} cards.`);
@@ -622,12 +634,17 @@ export function createLocalFate(
                 else if (d.to === 'discard') {
                     move(row, 'discard', bottom(slot, 'discard'));
                     discarded.push(row.card);
-                } else if (d.to === 'hand') move(row, 'hand', bottom(slot, 'hand'));
-                else throw new FateError('A card can go to the top, the bottom, the discard pile or the hand.');
+                } else if (d.to === 'hand') {
+                    if (theirs)
+                        throw new FateError(
+                            "Cards from the other player's deck cannot go to a hand: choose the top, the bottom or the discard pile.",
+                        );
+                    move(row, 'hand', bottom(slot, 'hand'));
+                } else throw new FateError('A card can go to the top, the bottom, the discard pile or the hand.');
             }
             const rest = zone(slot, 'deck').filter((r) => !onTop.includes(r) && !onBottom.includes(r));
             [...onTop, ...rest, ...onBottom].forEach((r, i) => (r.position = i));
-            note = { looked_at: n, discarded };
+            note = { ...(theirs ? { of: slot } : {}), looked_at: n, discarded };
         },
         put: (slot, b) => {
             if (b.where !== 'top' && b.where !== 'bottom') throw new FateError('A card goes on the top or the bottom of the deck.');
@@ -720,7 +737,10 @@ export function createLocalFate(
             shuffle: ['fate.shuffle', {}],
             end_phase: ['fate.end_phase', {}],
             remove: ['fate.remove', { cards: body.cards }],
-            peek: ['fate.peek', { count: result.peeked?.length ?? 0 }],
+            peek: [
+                'fate.peek',
+                { count: result.peeked?.length ?? 0, ...(body.of !== undefined && Number(body.of) !== slot ? { of: Number(body.of) } : {}) },
+            ],
             arrange: ['fate.arrange', n],
             put: ['fate.put_on_deck', n],
             draw_from_discard: ['fate.draw_from_discard', { card: body.card }],

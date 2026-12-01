@@ -115,6 +115,13 @@ const props = defineProps<{
             models?: Record<string, { health: number | null; max_health: number | null; killed: boolean; tokens: { id: number; name: string }[] }>;
         }
     >;
+    /** For the Game tab: the strategy, points, the scheme the viewer holds, and the scheme pool. */
+    game_info?: {
+        strategy: string | null;
+        points: Record<number, number>;
+        schemes: { id: number; name: string }[];
+        mine: Record<number, string | null>;
+    };
     models: BoardModel[];
     positions: Record<string, { x: number; y: number; under?: boolean; ignores?: string[] }>;
     terrain: TerrainPiece[];
@@ -218,7 +225,19 @@ let listening: { stopListening: (e: string) => unknown } | null = null;
 const resync = () =>
     document.visibilityState === 'visible' &&
     router.reload({
-        only: ['positions', 'terrain', 'placed_markers', 'shared_auras', 'deployment_variant', 'table_image', 'models', 'turn', 'clock', 'deploy'],
+        only: [
+            'positions',
+            'terrain',
+            'placed_markers',
+            'shared_auras',
+            'deployment_variant',
+            'table_image',
+            'models',
+            'turn',
+            'clock',
+            'deploy',
+            'game_info',
+        ],
     });
 
 let poll: ReturnType<typeof setInterval> | null = null;
@@ -250,7 +269,7 @@ onMounted(async () => {
         .listen('.GameCrewMemberUpdated', () => {
             // the play screen changed a model (health, tokens, a kill, the turn order): look again, once if several arrive together
             if (modelsTimer) clearTimeout(modelsTimer);
-            modelsTimer = setTimeout(() => router.reload({ only: ['models', 'turn'] }), 400);
+            modelsTimer = setTimeout(() => router.reload({ only: ['models', 'turn', 'game_info'] }), 400);
         })
         .listen('.GameBoardSetupChanged', (e: { deployment_variant: number; table_image: string | null }) => {
             variant.value = e.deployment_variant;
@@ -344,6 +363,20 @@ const crew = computed(() =>
 
 // Kill a model, or bring it back, as the tracker does (the same endpoints), including what a kill sets off there: a model that replaces
 // itself on death offers its replacements, and a killed model gives its own crew a soulstone (the game's auto-soulstone setting).
+/** What the Game tab shows: the tracker's turn, points and soulstones, the strategy, and the scheme this viewer holds. */
+const gameTabInfo = computed(() => ({
+    turn: props.turn?.turn ?? null,
+    maxTurns: props.turn?.max_turns ?? null,
+    strategy: props.game_info?.strategy ?? null,
+    sides: props.players.map((p) => ({
+        slot: p.slot,
+        label: p.name,
+        points: props.game_info?.points?.[p.slot] ?? 0,
+        soulstones: soulstones.value[p.slot] ?? p.soulstone_pool ?? 0,
+        scheme: props.game_info?.mine?.[p.slot] ?? null,
+    })),
+    schemes: props.game_info?.schemes ?? [],
+}));
 const soulstones = ref<Record<number, number>>(Object.fromEntries(props.players.map((p) => [p.slot, p.soulstone_pool ?? 0])));
 const deathOpen = ref(false);
 const deathWarnings = ref<string[]>([]);
@@ -857,6 +890,7 @@ function moved(t: Token) {
             :token-options="token_options"
             :crew="crew"
             :fate="fate"
+            :game-info="gameTabInfo"
             @model-change="modelChange"
             @replace-model="openReplace"
             @kill-change="killChange"

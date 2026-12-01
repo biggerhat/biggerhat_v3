@@ -145,12 +145,12 @@ class GameFateController extends Controller
 
     public function peek(FateCountRequest $request, Game $game): JsonResponse
     {
-        return $this->act($request, $game, fn (GamePlayer $p) => ['peeked' => $this->fate->peek($p, $request->integer('n'))]);
+        return $this->act($request, $game, fn (GamePlayer $p) => ['peeked' => $this->fate->peek($p, $request->integer('n'), $this->deckOf($game, $p, $request))]);
     }
 
     public function arrange(FateArrangeRequest $request, Game $game): JsonResponse
     {
-        return $this->act($request, $game, fn (GamePlayer $p) => $this->fate->arrange($p, $request->validated('decisions')));
+        return $this->act($request, $game, fn (GamePlayer $p) => $this->fate->arrange($p, $request->validated('decisions'), $this->deckOf($game, $p, $request)));
     }
 
     public function put(FatePutRequest $request, Game $game): JsonResponse
@@ -206,6 +206,17 @@ class GameFateController extends Controller
     }
 
     /** The player acting: your own slot, or in a solo game either slot you name (the creator plays both). */
+    /** The deck being looked at: the other player's when the request names their slot (Glimpse, Intuition and the like), else the actor's own (null). */
+    private function deckOf(Game $game, GamePlayer $actor, FateRequest $request): ?GamePlayer
+    {
+        $of = $request->integer('of') ?: null;
+        if ($of === null || $of === $actor->slot) {
+            return null;
+        }
+
+        return $game->players()->where('slot', $of)->first() ?? throw new FateException('There is no such player.');
+    }
+
     private function actor(Game $game, ?int $slot): GamePlayer
     {
         $user = Auth::user();

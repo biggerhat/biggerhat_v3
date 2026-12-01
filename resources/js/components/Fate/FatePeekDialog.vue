@@ -4,13 +4,14 @@ import { Button } from '@/components/ui/button';
 import { Dialog, DialogContent, DialogDescription, DialogFooter, DialogHeader, DialogTitle } from '@/components/ui/dialog';
 import { cardLabel } from '@/lib/fate/fate';
 import { ArrowDown, ArrowUp } from 'lucide-vue-next';
-import { ref, watch } from 'vue';
+import { computed, ref, watch } from 'vue';
 
 /**
  * The cards just looked at on top of the deck, and what to do with each: back on top (in the order shown), to the bottom, to the
  * discard pile (face up) or to the hand. Nothing here is told to the other player except what reaches the discard pile.
  */
-const props = defineProps<{ open: boolean; cards: number[]; busy?: boolean }>();
+/** `owner` is the other player's name when the deck looked at is theirs: their cards cannot go to a hand, and it is not private. */
+const props = defineProps<{ open: boolean; cards: number[]; busy?: boolean; owner?: string | null }>();
 const emit = defineEmits<{
     'update:open': [open: boolean];
     arrange: [decisions: { card: number; to: string }[]];
@@ -28,12 +29,13 @@ const swap = (i: number, j: number) => {
     [next[i], next[j]] = [next[j], next[i]];
     rows.value = next;
 };
-const destinations: { to: To; label: string }[] = [
+const allDestinations: { to: To; label: string }[] = [
     { to: 'top', label: 'Top' },
     { to: 'bottom', label: 'Bottom' },
     { to: 'discard', label: 'Discard' },
     { to: 'hand', label: 'Hand' },
 ];
+const destinations = computed(() => (props.owner ? allDestinations.filter((d) => d.to !== 'hand') : allDestinations));
 </script>
 
 <template>
@@ -41,9 +43,10 @@ const destinations: { to: To; label: string }[] = [
         <DialogContent class="max-w-md">
             <div data-testid="fate-peek-dialog" class="contents">
                 <DialogHeader>
-                    <DialogTitle>Top of the deck</DialogTitle>
+                    <DialogTitle>{{ owner ? `Top of ${owner}'s deck` : 'Top of the deck' }}</DialogTitle>
                     <DialogDescription>
-                        Only you see these. The first card listed ends up on top. Cards you discard go face up to the discard pile.
+                        Only you see these. The first card listed ends up on top. Cards you discard go face up to the
+                        {{ owner ? `${owner}'s` : '' }} discard pile.
                     </DialogDescription>
                 </DialogHeader>
                 <ol class="space-y-2">

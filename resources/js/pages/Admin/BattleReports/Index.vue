@@ -15,6 +15,7 @@ type Status = 'pending' | 'reported' | 'approved' | 'rejected';
 interface Row {
     uuid: string;
     title: string;
+    revision: string;
     excerpt: string;
     author: { name: string; slug: string };
     updated_at: string | null;
@@ -43,7 +44,7 @@ const TABS: { key: Status; label: string }[] = [
 ];
 
 const dismiss = (r: Row) => router.post(route('admin.battle_reports.dismiss_flags', r.uuid), {}, { preserveScroll: true });
-const approve = (r: Row) => router.post(route('admin.battle_reports.approve', r.uuid), {}, { preserveScroll: true });
+const approve = (r: Row) => router.post(route('admin.battle_reports.approve', r.uuid), { revision: r.revision }, { preserveScroll: true });
 async function reject(r: Row, takeDown: boolean) {
     if (
         takeDown &&

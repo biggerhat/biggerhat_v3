@@ -65,7 +65,7 @@ class BattleReportController extends Controller
             ->through(fn (BattleReport $r) => $this->row($r));
 
         $mine = $user === null ? [] : BattleReport::where('user_id', $user->id)
-            ->with(['game.players.user:id,name', 'game.strategy:id,name', ...array_map(fn ($w) => 'tournamentGame.'.$w, LinkableRounds::WITH)])
+            ->with(['author:id,name,slug', 'game.players.user:id,name', 'game.strategy:id,name', ...array_map(fn ($w) => 'tournamentGame.'.$w, LinkableRounds::WITH)])
             ->latest('updated_at')
             ->get()
             ->map(fn (BattleReport $r) => $this->row($r) + $this->statusOf($r))
@@ -80,7 +80,13 @@ class BattleReportController extends Controller
         // A private report is not there at all for anyone but its writer.
         abort_unless(Gate::forUser($request->user())->allows('view', $report), 404);
         $report->load(['author:id,name,slug', ...array_map(fn ($w) => 'game.'.$w, BattleReportGameCard::WITH), ...array_map(fn ($w) => 'tournamentGame.'.$w, LinkableRounds::WITH)]);
-        $canEdit = $request->user()?->id === $report->user_id;
+        $viewer = $request->user();
+        $canEdit = $viewer?->id === $report->user_id;
+        // Reactions and reports are looked up once each, not once per field of the page.
+        $reactionCount = $report->isPublic() ? $report->reactions()->count() : 0;
+        $iReacted = $viewer !== null && $report->reactions()->where('user_id', $viewer->id)->exists();
+        $iFlagged = $viewer !== null && $report->flags()->where('user_id', $viewer->id)->exists();
+        $gate = $viewer !== null ? Gate::forUser($viewer) : null;
 
         $response = inertia('BattleReports/Show', [
             'report' => [
@@ -95,11 +101,11 @@ class BattleReportController extends Controller
             'can_edit' => $canEdit,
             'comments' => $report->isPublic() ? $this->commentsFor($report, $request->user()) : [],
             'allow_comments' => $report->allow_comments,
-            'can_comment' => $request->user() !== null && Gate::forUser($request->user())->allows('comment', $report),
-            'reactions' => ['count' => $report->isPublic() ? $report->reactions()->count() : 0, 'mine' => $request->user() !== null && $report->reactions()->where('user_id', $request->user()->id)->exists()],
-            'can_flag' => $request->user() !== null && Gate::forUser($request->user())->allows('flag', $report) && ! $report->flags()->where('user_id', $request->user()->id)->exists(),
-            'flagged' => $request->user() !== null && $report->flags()->where('user_id', $request->user()->id)->exists(),
-            'can_moderate' => $request->user() !== null && Gate::forUser($request->user())->allows('moderate', $report) && $report->status === BattleReportStatusEnum::Pending,
+            'can_comment' => $gate?->allows('comment', $report) ?? false,
+            'reactions' => ['count' => $reactionCount, 'mine' => $iReacted],
+            'can_flag' => ($gate?->allows('flag', $report) ?? false) && ! $iFlagged,
+            'flagged' => $iFlagged,
+            'can_moderate' => ($gate?->allows('moderate', $report) ?? false) && $report->status === BattleReportStatusEnum::Pending,
         ]);
 
         return $report->isPublic()
@@ -199,7 +205,13 @@ class BattleReportController extends Controller
     /** The writer asks the moderators to look again at a report that was turned down, without changing it. Once per turn-down. */
     public function appeal(AppealBattleReportRequest $request, BattleReport $report): RedirectResponse
     {
-        $report->update(['status' => BattleReportStatusEnum::Pending, 'appeal_note' => $request->validated()['note']]);
+        // Conditional, so a double click is one appeal and one alert.
+        $sent = BattleReport::whereKey($report->id)->where('status', BattleReportStatusEnum::Rejected->value)->whereNull('appeal_note')
+            ->update(['status' => BattleReportStatusEnum::Pending->value, 'appeal_note' => $request->validated()['note']]);
+        if ($sent === 0) {
+            return redirect()->route('battle-reports.show', $report);
+        }
+        $report->refresh();
         ModeratorAlerts::send($report, new BattleReportAppealed($report), "A writer asked for a second look at the battle report \"{$report->title}\".");
 
         return redirect()->route('battle-reports.show', $report)->withMessage('Sent. A moderator will look again.', null, MessageTypeEnum::success);
@@ -208,7 +220,7 @@ class BattleReportController extends Controller
     /** A reader reports a public report. One per reader; moderators are told. */
     public function flag(FlagBattleReportRequest $request, BattleReport $report): RedirectResponse
     {
-        $flag = $report->flags()->firstOrCreate(['user_id' => $request->user()->id], ['reason' => $request->validated()['reason']]);
+        $flag = $report->flags()->createOrFirst(['user_id' => $request->user()->id], ['reason' => $request->validated()['reason']]);
         if ($flag->wasRecentlyCreated) {
             ModeratorAlerts::send($report, new BattleReportFlagged($report), "A reader reported the public battle report \"{$report->title}\".");
         }
@@ -240,11 +252,9 @@ class BattleReportController extends Controller
     public function react(Request $request, BattleReport $report): RedirectResponse
     {
         abort_unless($report->isPublic(), 404);
-        $existing = $report->reactions()->where('user_id', $request->user()->id);
-        if ($existing->exists()) {
-            $existing->delete();
-        } else {
-            $report->reactions()->create(['user_id' => $request->user()->id]);
+        // Delete first and add only if there was nothing to delete; a double click cannot hit the unique key.
+        if ($report->reactions()->where('user_id', $request->user()->id)->delete() === 0) {
+            $report->reactions()->createOrFirst(['user_id' => $request->user()->id]);
         }
 
         return back();

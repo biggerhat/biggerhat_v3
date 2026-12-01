@@ -943,3 +943,23 @@ it('tells the Game tab the strategy, points, the viewer\'s own scheme and the sc
     $this->actingAs($b)->get(route('games.board', $game->uuid))
         ->assertInertia(fn (Assert $page) => $page->missing('game_info.mine.1'));
 });
+
+it('sends each model\'s card effects once, with the board, and not with the reloads after a change', function () {
+    [$a, $b] = [User::factory()->create(), User::factory()->create()];
+    [$game, $m1, $m2] = boardGame($a, $b);
+    $character = $m1->character;
+    $character->abilities()->attach([
+        \App\Models\Ability::factory()->create(['name' => 'Unimpeded', 'description' => 'This model is unaffected by severe terrain.'])->id,
+        \App\Models\Ability::factory()->create(['name' => 'Storm of Steel', 'effects' => [['type' => 'creates_terrain', 'radius' => 2, 'traits' => ['hazardous']]]])->id,
+    ]);
+
+    $this->actingAs($a)->get(route('games.board', $game->uuid))
+        ->assertInertia(fn (Assert $page) => $page
+            ->where("model_effects.{$m1->id}.ignores", ['severe'])
+            ->where("model_effects.{$m1->id}.effects.auras.0.source", 'Storm of Steel')
+            // a model with nothing to give is left out
+            ->missing("model_effects.{$m2->id}"));
+
+    // the reloads the board makes after a change ask for named props and do not pay for this one
+    expect(boardDeferred($a, $game, ['models', 'positions']))->not->toHaveKey('model_effects')->toHaveKey('models');
+});

@@ -148,3 +148,34 @@ it('gives a character the terrain its Unimpeded or Incorporeal ability says it i
     // Flight is a move, not a terrain default
     $this->getJson(route('tools.tabletop.characters', ['q' => 'gwynn']))->assertJsonPath('characters.0.ignores', []);
 });
+
+it('offers what a card lets a move ignore for one action, and the terrain areas it creates', function () {
+    Feature::for(null)->activate('experiment-tabletop');
+    $model = Character::factory()->create(['name' => 'Gutter Runner', 'title' => null]);
+    $model->abilities()->attach([
+        Ability::factory()->create(['name' => 'Storm of Steel', 'effects' => [['type' => 'creates_terrain', 'radius' => 2, 'traits' => ['hazardous', 'impassable'], 'friendly_immune' => true]]])->id,
+        Ability::factory()->create(['name' => 'Breakneck Pace', 'effects' => [['type' => 'ignores_terrain', 'traits' => ['severe'], 'scope' => 'activation']]])->id,
+        Ability::factory()->create(['name' => 'Always Light', 'effects' => [['type' => 'ignores_terrain', 'traits' => ['dense'], 'scope' => 'always']]])->id,
+    ]);
+    $action = App\Models\Action::factory()->create(['name' => 'Clamber', 'effects' => [['type' => 'ignores_terrain', 'traits' => ['blocking', 'dense'], 'scope' => 'action']]]);
+    $trigger = App\Models\Trigger::factory()->create(['name' => 'Lightfooted', 'effects' => [['type' => 'ignores_terrain', 'traits' => ['hazardous'], 'scope' => 'action']]]);
+    $action->triggers()->attach($trigger->id);
+    $model->actions()->attach($action->id);
+
+    $found = $this->getJson(route('tools.tabletop.characters', ['q' => 'gutter']))->assertOk()->json('characters.0');
+
+    // always-on terrain is a default, not a choice
+    expect($found['ignores'])->toBe(['dense'])
+        ->and(collect($found['effects']['moves'])->pluck('source')->all())->toBe(['Breakneck Pace', 'Clamber', 'Lightfooted'])
+        ->and(collect($found['effects']['moves'])->pluck('scope')->all())->toBe(['activation', 'action', 'action'])
+        // an aura carries only the traits the board supports: impassable is left to the text
+        ->and($found['effects']['auras'])->toHaveCount(1)
+        ->and($found['effects']['auras'][0])->toMatchArray(['source' => 'Storm of Steel', 'radius' => 2, 'traits' => ['hazardous'], 'friendly_immune' => true]);
+});
+
+it('has an empty effects list for a character whose card gives the board nothing', function () {
+    Feature::for(null)->activate('experiment-tabletop');
+    Character::factory()->create(['name' => 'Plain Jane', 'title' => null]);
+
+    $this->getJson(route('tools.tabletop.characters', ['q' => 'plain']))->assertJsonPath('characters.0.effects', ['moves' => [], 'auras' => []]);
+});

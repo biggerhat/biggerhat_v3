@@ -18,6 +18,7 @@ import {
     baseRadius,
     deploymentZones,
     type Aura,
+    type CardEffects,
     type ModelInfo,
     type DeploymentKind,
     type MarkerOption,
@@ -123,6 +124,8 @@ const props = defineProps<{
         mine: Record<number, string | null>;
     };
     models: BoardModel[];
+    /** What each model's card gives the board (terrain it ignores by default, for one move, and the areas it creates); models with none are absent. */
+    model_effects?: Record<string, { ignores: string[]; effects: CardEffects }>;
     positions: Record<string, { x: number; y: number; under?: boolean; ignores?: string[] }>;
     terrain: TerrainPiece[];
     markers: MarkerOption[];
@@ -310,6 +313,17 @@ onUnmounted(() => {
 
 // The crew as the game tracker keeps it: health, activation, tokens. Changed here, they are saved through the tracker's own endpoint, so
 // the play screen shows the same thing.
+// Card effects are read once when the board opens; ask again only when a model turns up that it had not seen (a summon, a replacement).
+const effectsKnownFor = new Set(props.models.map((m) => String(m.id)));
+watch(
+    () => props.models.map((m) => String(m.id)),
+    (ids) => {
+        const fresh = ids.filter((id) => !effectsKnownFor.has(id));
+        if (!fresh.length) return;
+        fresh.forEach((id) => effectsKnownFor.add(id));
+        router.reload({ only: ['model_effects'] });
+    },
+);
 const liveModels = ref<BoardModel[]>(props.models.map((m) => ({ ...m })));
 watch(
     () => props.models,
@@ -692,7 +706,14 @@ const tokens = computed<Token[]>(() => [
             x: at.x,
             y: at.y,
             under: 'under' in at ? at.under : undefined,
-            ignores: 'ignores' in at ? at.ignores : undefined,
+            // what the player set, else what its card says it always ignores
+            ignores:
+                'ignores' in at
+                    ? at.ignores
+                    : props.model_effects?.[String(m.id)]?.ignores?.length
+                      ? [...props.model_effects[String(m.id)].ignores]
+                      : undefined,
+            cardEffects: props.model_effects?.[String(m.id)]?.effects,
             killed: m.killed,
             peon: m.member.station === 'peon',
             // a summoned model nobody has set on the table yet

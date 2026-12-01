@@ -12,7 +12,7 @@ class CharacterSearch
     /**
      * Every word must appear in the card's name (any order); names that start with the text come first.
      *
-     * @return list<array{id: int, name: string, faction: string, faction_key: string, station: string|null, base_mm: int, sz: int, sp: int, health: int, df: int|null, wp: int|null, front_image: string|null, back_image: string|null, ignores: list<string>}>
+     * @return list<array{id: int, name: string, faction: string, faction_key: string, station: string|null, base_mm: int, sz: int, sp: int, health: int, df: int|null, wp: int|null, front_image: string|null, back_image: string|null, ignores: list<string>, effects: array{moves: list<array<string, mixed>>, auras: list<array<string, mixed>>}}>
      */
     public static function find(string $query): array
     {
@@ -31,7 +31,7 @@ class CharacterSearch
             ->orderByRaw('display_name like ? desc', [addcslashes(trim($query), '%_\\').'%'])
             ->orderBy('display_name')
             ->limit(self::LIMIT)
-            ->with('miniatures:id,character_id,front_image,back_image', 'abilities:abilities.id,abilities.name,abilities.description,abilities.effects')
+            ->with(['miniatures:id,character_id,front_image,back_image', ...CardEffects::with()])
             ->get(['id', 'display_name', 'faction', 'station', 'base', 'size', 'speed', 'health', 'defense', 'willpower'])
             ->map(fn (Character $c) => [
                 'id' => $c->id,
@@ -50,6 +50,8 @@ class CharacterSearch
                 'back_image' => $c->miniatures->first()?->back_image,
                 // terrain its abilities say it ignores (Unimpeded, Incorporeal), switched on when it is added
                 'ignores' => TerrainDefaults::for($c),
+                // what its card lets a move ignore for one action, and the terrain areas it creates (offered in its panel)
+                'effects' => CardEffects::for($c),
             ])
             ->all();
     }

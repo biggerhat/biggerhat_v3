@@ -113,6 +113,30 @@ export interface Token {
     strategy?: boolean;
     /** Terrain traits this model is unaffected by (p.57): blocking, concealing and dense are about the sight lines it draws; hazardous, severe and impassable about how it moves. */
     ignores?: string[];
+    /** What its card lets the board offer: terrain ignored for one action, and areas it creates (resolved on the server when the model is added). */
+    cardEffects?: CardEffects;
+}
+
+/** Terrain a model ignores for one activation or one action, from its card (an `ignores_terrain` effect that is not always on). */
+export interface MoveEffect {
+    id: string;
+    source: string;
+    scope: 'activation' | 'action';
+    traits: string[];
+}
+
+/** An area around a model that is terrain, from its card (a `creates_terrain` effect): offered as an aura to add. */
+export interface AuraEffect {
+    id: string;
+    source: string;
+    radius: number;
+    traits: string[];
+    friendly_immune: boolean;
+}
+
+export interface CardEffects {
+    moves: MoveEffect[];
+    auras: AuraEffect[];
 }
 
 /** The terrain traits a model can be made unaffected by. */
@@ -399,6 +423,8 @@ export interface Aura {
     shared?: boolean;
     /** Terrain traits the area counts as (aura token terrain, p.57): concealing, dense, hazardous or severe. */
     traits?: string[];
+    /** The card effect it was added from (its name), so the panel can tell it is already there. */
+    source?: string;
 }
 
 /** The traits an aura can give the ground it covers. */

@@ -1,5 +1,6 @@
 <script setup lang="ts">
 import { Button } from '@/components/ui/button';
+import type { CardEffects } from '@/lib/tabletop/geometry';
 import { Search, User } from 'lucide-vue-next';
 import { onUnmounted, ref, watch } from 'vue';
 
@@ -19,6 +20,8 @@ export interface CharacterOption {
     back_image?: string | null;
     /** Terrain traits its abilities say it ignores (Unimpeded, Incorporeal). */
     ignores?: string[];
+    /** Terrain it ignores for one action, and the areas it creates, from its card. */
+    effects?: CardEffects;
 }
 
 const props = defineProps<{ url: string }>();

@@ -84,6 +84,10 @@ const tabletop: HelpTopic = {
                     body: 'The note reports the distance against the Sp, heights climbed, severe or hazardous terrain crossed, and whether the model is engaged. A model that ends overlapping another base or impassable terrain gets a red outline, and you can move it to the nearest legal spot.',
                 },
                 {
+                    title: 'What its card lets it ignore',
+                    body: 'A model\'s options have a "From its card" part when its abilities, actions or triggers say so. Terrain a model always ignores (Unimpeded) is ticked under Ignores terrain when it is added, in the sandbox and on a game\'s board. A card that lets one move or one action ignore terrain (Clamber, Breakneck Pace) is listed with a tick box: tick it before you move that model and the note counts the move as ignoring that terrain, and untick it afterwards. These choices are not kept when the page reloads.',
+                },
+                {
                     title: 'Models that are not on the table yet',
                     body: 'A summoned model shows "Place on the table" in its row. Say which of your models summoned it and how far it may go ("Summoned by" and "within" inches): a dashed line shows where it may go, a tap farther away is pulled in to it, and a spot that is not legal is refused with the reason. Leave it on "anywhere" if the effect has no limit. Then tap the table. A replaced model asks to be set down touching where the original stood (see On the board of a game).',
                 },
@@ -108,7 +112,7 @@ const tabletop: HelpTopic = {
                 },
                 {
                     title: 'Auras and markers',
-                    body: 'A model can carry an aura of concealing, dense, hazardous or severe terrain; the area is drawn on the table and counts for sight and movement. Markers are added from the marker list, and a marker lists the models near it.',
+                    body: 'A model can carry an aura of concealing, dense, hazardous or severe terrain; the area is drawn on the table and counts for sight and movement. When a card says it creates such an area (Storm of Steel), its options list it under "From its card" with an Add aura button that fills in the range and the terrain; the card\'s note that friendly models are unaffected is shown but not applied, so take those models out by hand. Markers are added from the marker list, and a marker lists the models near it.',
                 },
                 {
                     title: 'Table lines and zones',

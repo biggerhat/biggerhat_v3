@@ -372,6 +372,11 @@ interface CatalogRow {
     // (pg 32, 54): the fixed generic catalog, or a real keyword-matched Crew
     // Card Upgrade. Submitted back as crew_card_source alongside catalog_id.
     source?: 'campaign_crew_card' | 'crew_upgrade';
+    // crew_upgrade rows only: which single item this row is, and which Crew Card Upgrade it came from. id is the item's own id, so it can
+    // collide with a row of another type or card; item_type + source_id tell them apart and are submitted back with the pick.
+    item_type?: 'action' | 'ability' | 'trigger';
+    source_id?: number;
+    source_name?: string;
     // crew_upgrade rows only — tokens/markers granted directly alongside the
     // card's actions/abilities (no separate constrained-pool choice step).
     tokens?: Array<{ id: number; name: string }>;
@@ -454,9 +459,19 @@ const firstUnresolvedPosition = computed(() => advancementSlots.value.find((slot
 
 const catalogRowsFor = (table: string): CatalogRow[] => advancementCatalogs.value[table] ?? [];
 
+// A key for a row in the picker: a keyword-matched Crew Card row is an item of a card, so its id alone can collide with another's.
+const rowIdentity = (row: CatalogRow): string => (row.source === 'crew_upgrade' ? `cu:${row.item_type}:${row.source_id}:${row.id}` : `${row.id}`);
+
 const selectedDraftRow = (position: number): CatalogRow | null => {
     const d = drafts.value[position];
     if (!d || d.catalog_id == null) return null;
+    if (d.crew_card_item_type) {
+        return (
+            catalogRowsFor(d.source_table).find(
+                (r) => r.item_type === d.crew_card_item_type && r.source_id === d.crew_card_source_id && r.id === d.catalog_id,
+            ) ?? null
+        );
+    }
     return catalogRowsFor(d.source_table).find((r) => r.id === d.catalog_id) ?? null;
 };
 
@@ -594,6 +609,9 @@ interface AdvDraft {
     // Crew Card table only (pg 17-18): the token/marker/upgrade-type pick a
     // borrowed effect requires, if any.
     crew_card_choice_id: number | string | null;
+    // Crew Card table, keyword-matched pool only: which item (action/ability/trigger) and which Crew Card Upgrade it is printed on.
+    crew_card_item_type: 'action' | 'ability' | 'trigger' | null;
+    crew_card_source_id: number | null;
 }
 const drafts = ref<Record<number, AdvDraft>>({});
 watch(
@@ -615,6 +633,8 @@ watch(
                     free_choice_source_character_id: null,
                     free_choice_label: null,
                     crew_card_choice_id: null,
+                    crew_card_item_type: null,
+                    crew_card_source_id: null,
                 };
             }
         }
@@ -854,6 +874,8 @@ const logAdvancement = (position: number) => {
             source_table: d.source_table,
             catalog_id: d.catalog_id,
             crew_card_source: d.source_table === 'crew_card' ? (selectedDraftRow(position)?.source ?? 'campaign_crew_card') : undefined,
+            crew_card_item_type: d.source_table === 'crew_card' ? (selectedDraftRow(position)?.item_type ?? undefined) : undefined,
+            crew_card_upgrade_id: d.source_table === 'crew_card' ? (selectedDraftRow(position)?.source_id ?? undefined) : undefined,
             joker_color: isTrigger ? deriveJokerColor(position) : undefined,
             free_choice:
                 d.free_choice_source_id || d.free_choice_source_character_id
@@ -2062,6 +2084,8 @@ const exportCardImage = async (which: 'leader' | 'totem') => {
                                                 (v) => {
                                                     drafts[slot.position].source_table = v as string;
                                                     drafts[slot.position].catalog_id = null;
+                                                    drafts[slot.position].crew_card_item_type = null;
+                                                    drafts[slot.position].crew_card_source_id = null;
                                                     drafts[slot.position].target_type = 'leader';
                                                     drafts[slot.position].target_equipment_id = null;
                                                     drafts[slot.position].applied_to_action_id = null;
@@ -2082,10 +2106,20 @@ const exportCardImage = async (which: 'leader' | 'totem') => {
                                             </SelectContent>
                                         </Select>
                                         <Select
-                                            :model-value="drafts[slot.position].catalog_id?.toString() ?? '__none__'"
+                                            :model-value="
+                                                selectedDraftRow(slot.position) ? rowIdentity(selectedDraftRow(slot.position)!) : '__none__'
+                                            "
                                             @update:model-value="
                                                 (v) => {
-                                                    drafts[slot.position].catalog_id = v === '__none__' ? null : Number(v);
+                                                    const row =
+                                                        v === '__none__'
+                                                            ? null
+                                                            : eligibleCatalogRows(drafts[slot.position].source_table).find(
+                                                                  (r) => rowIdentity(r) === v,
+                                                              );
+                                                    drafts[slot.position].catalog_id = row?.id ?? null;
+                                                    drafts[slot.position].crew_card_item_type = row?.item_type ?? null;
+                                                    drafts[slot.position].crew_card_source_id = row?.source_id ?? null;
                                                     drafts[slot.position].applied_to_action_index = -1;
                                                     drafts[slot.position].applied_to_action_id = null;
                                                     drafts[slot.position].crew_card_choice_id = null;
@@ -2099,8 +2133,8 @@ const exportCardImage = async (which: 'leader' | 'totem') => {
                                                 <SelectItem value="__none__">— pick —</SelectItem>
                                                 <SelectItem
                                                     v-for="row in eligibleCatalogRows(drafts[slot.position].source_table)"
-                                                    :key="row.id"
-                                                    :value="row.id.toString()"
+                                                    :key="rowIdentity(row)"
+                                                    :value="rowIdentity(row)"
                                                 >
                                                     {{ row.name }}<template v-if="row.source === 'crew_upgrade'"> (keyword-matched)</template>
                                                 </SelectItem>

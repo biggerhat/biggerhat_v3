@@ -386,6 +386,13 @@ const characterById = computed(() => {
 });
 
 // ─── Builds list helpers ───
+// A saved build stores only the hires: the master (some have more than one model) and its totem(s) come on top, and so do any custom models.
+const savedModelCount = (build: SavedBuild): number => {
+    const master = characterById.value.get(build.master_id);
+    const totem = master?.has_totem_id ? characterById.value.get(master.has_totem_id) : undefined;
+    return (master?.count || 1) + (totem ? totem.count || 1 : 0) + (build.crew_data?.length ?? 0) + (build.custom_crew_data?.length ?? 0);
+};
+
 const activeBuilds = computed(() => savedBuilds.value.filter((b) => !b.is_archived));
 const archivedBuilds = computed(() => savedBuilds.value.filter((b) => b.is_archived));
 
@@ -2223,7 +2230,7 @@ onUnmounted(() => {
                                                     {{ build.encounter_size }}
                                                     <GameIcon type="soulstone" class-name="h-3 inline-block" />
                                                 </span>
-                                                <span>{{ (build.crew_data?.length ?? 0) + 1 }} models</span>
+                                                <span>{{ savedModelCount(build) }} models</span>
                                                 <span
                                                     class="inline-flex items-center gap-1"
                                                     :title="
@@ -2384,7 +2391,7 @@ onUnmounted(() => {
                                                     {{ build.encounter_size }}
                                                     <GameIcon type="soulstone" class-name="h-3 inline-block" />
                                                 </span>
-                                                <span>{{ (build.crew_data?.length ?? 0) + 1 }} models</span>
+                                                <span>{{ savedModelCount(build) }} models</span>
                                             </div>
                                             <div v-if="build.copied_from" class="mt-1 text-xs text-muted-foreground">
                                                 Copied from

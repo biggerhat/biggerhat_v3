@@ -214,3 +214,40 @@ Engagement (marker, explanation, halved Walk), Remains markers on a kill, summon
 - **Game tab** (`TabletopGamePanel.vue`): in a game it shows the tracker's turn, each player's points and soulstones, the strategy, the scheme the viewer holds and the scheme pool (`game_info` lazy prop on `GameBoardController`, reloaded with the board); in the sandbox it is turn / VP / Soulstone counters in localStorage (`tabletop-counters-v1`).
 - Not changed: "Blue can cheat for Red" is the one-screen practice deck showing both hands; in a real game each player only sees their own hand.
 
+
+## Plan: structured effects on abilities, actions and triggers (proposed, Dec 2026)
+
+**Why.** The tabletop reads rules from text today: `TerrainDefaults` matches an ability by *name* (Unimpeded, Incorporeal) and regex-parses its description, and the Fate hand limit is a per-game number plus a fixed `HAND_EXTRA`. A rename or re-import silently changes behaviour, nothing can be queried ("which models ignore Dense?"), and effects on upgrades and triggers are invisible. A small typed layer next to the text fixes that. **The text stays the source of truth for people; the flags are what the tabletop acts on.**
+
+**What the current data looks like** (read from the production API, 1,173 abilities, 2,332 actions, 1,369 triggers, Dec 2026):
+
+| Kind | What the text says | Count (approx.) |
+|---|---|---|
+| Hand size | Arcane Reservoir (+1, "crews containing one or more models with this ability": already non-stacking) and Unseen Manipulator (-1 to the *opponent*). Other mentions are about drawing or healing up to the maximum, not changing it | 2 cards |
+| Ignores terrain | Always on ("This model is unaffected by severe and hazardous terrain": Unimpeded, Towering Figure); for one activation (Breakneck Pace); for one action's move ("move up to its sp, ignoring models and terrain": Clamber, All-Terrain Turtle; triggers such as Into Mist, Lightfooted) | ~26 abilities, ~26 actions, ~7 triggers |
+| Creates terrain | "The area within 2" of this model is hazardous terrain. Friendly models are unaffected" (Storm of Steel, Wilds of Malifaux, Toxic Waste, Oil Spill...) | ~26 abilities, ~2 triggers |
+| Terrain interaction | Remove or place terrain, move toward terrain, cover next to terrain | tens each; **leave as text** |
+
+Incorporeal's production text has no terrain wording at all (it reduces damage), so `TerrainDefaults` never matches it; Unimpeded does.
+
+**The shape.** A nullable `effects` JSON column on `abilities`, `actions`, `triggers` (and upgrades), a list of small typed entries edited in the admin and validated strictly in a FormRequest against a fixed list of types:
+
+- `{"type": "hand_size", "delta": 1, "applies_to": "self", "stacks": false}`: `applies_to` is `self` (the player whose crew has the card) or `opponent`; the sign is a plain number, so nothing depends on reading "+ means me". The editor shows it as a labelled dropdown ("Affects: the player who has this / their opponent").
+- `{"type": "ignores_terrain", "traits": ["severe", "hazardous"], "scope": "always"}`: `scope` is `always`, `activation` or `action` (a trigger uses `action`). Without a scope Breakneck Pace and Clamber would behave like Unimpeded.
+- `{"type": "creates_terrain", "radius": 2, "traits": ["hazardous"], "friendly_immune": true}`: lets the board draw the aura around the model. A new feature that only the flags make possible.
+
+**Stacking.** `stacks` defaults to `false`: among non-stacking effects of one type and target only the strongest counts (three +1s are +1; a +1 and a +2 are +2). `stacks: true` effects add in full. The `self` and `opponent` pools are separate, so a +1 for you and a -1 against the opponent never cancel. An optional `source` key (the ability or upgrade) can make "the same ability on two models counts once" explicit if the rules need that reading. **Unconfirmed**: whether "take the strongest" is the right rule for effects of different sizes, and the floor and cap on a hand (today the cap is the game's maximum plus `HAND_EXTRA`, which came from beta feedback, not the rulebook). Check both in the rulebook before the engine clamps.
+
+**Performance rule (keep this on a cold path).** Effects are resolved **when the crew changes**: a model or upgrade is added or removed. The server (or the add-model step) reads the effects of the model and its upgrades, merges and de-duplicates them, and stores the result on the token (it already carries `ignores`). The board and the Fate engine only read that small, ready list. Specifically:
+
+- Send only the resolved entries per token (usually none), not the effects column of every ability row, and do not add a separate prop reloaded on every Inertia visit.
+- The hand-size pool is computed once per crew change and handed to the Fate deck as one number per player; a `computed` for it must depend on the crew and its upgrades only, never the token positions (it would rerun on every drag).
+- Never re-read ability text during render or a drag. Aura checks (is this model inside an aura?) are a circle test against a few aura-bearing models; do them on drag end or when a model is added or moved, and measure before running them on every pointer move.
+
+**Steps.**
+1. The column, the admin editor and the validation, on abilities, actions and triggers.
+2. Backfill the always-on ignores by running the current parser over the existing rows (an editor reviews them); `TerrainDefaults` reads the flags first and keeps the text parser as a fallback until the backfill is reviewed. Add a test that every ability the parser matches by name has a flag.
+3. The two hand-size effects by hand, and the Fate deck reading the pooled value.
+4. The per-action ignores (offered when declaring a move) and then the aura type.
+
+**Not in scope.** Conditional effects ("while within 6" of a friendly model") stay as text a player applies by hand, or get a condition field later. Effects on one named friendly or enemy model need a different shape (a model target, not a player) and are their own effect type when something needs them.

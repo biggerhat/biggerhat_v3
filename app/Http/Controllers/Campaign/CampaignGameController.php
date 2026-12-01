@@ -333,6 +333,22 @@ class CampaignGameController extends Controller
             ['name' => $request->user()->name."'s Crew"],
         );
 
+        // A logged game that is still mid-Aftermath is the one being reported. Going back to this form (the browser's Back button) and saving
+        // again would log a second game, so open the unfinished Aftermath instead: Payday has the VP and the win to correct.
+        $unfinished = CampaignAftermath::query()
+            ->where('campaign_crew_id', $myCrew->id)
+            ->where('status', 'open')
+            ->whereHas('campaignGame', fn ($g) => $g->where('campaign_id', $campaign->id)->whereNull('base_game_id')->whereNull('crew_b_id'))
+            ->latest('id')
+            ->first();
+        if ($unfinished) {
+            return redirect()->route('campaigns.aftermaths.show', $unfinished->id)->withMessage(
+                'That game is still in its Aftermath, so it was not logged again. Finish it here (Payday lets you correct the VP), then log the next one.',
+                null,
+                MessageTypeEnum::error,
+            );
+        }
+
         $crA = $myCrew->campaignRating();
         $arsenalA = $this->arsenalSs($myCrew);
         // Solo games skip the encounter-size negotiation. Use the arsenal size

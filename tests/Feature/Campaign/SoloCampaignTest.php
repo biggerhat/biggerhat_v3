@@ -145,6 +145,37 @@ it('logs a solo game and spawns an Aftermath', function () {
         ->and($aftermath->status)->toBe('open');
 });
 
+it('does not log a second game while the first is still in its Aftermath (Back button, then save again)', function () {
+    $user = soloUser();
+    $campaign = Campaign::factory()->create([
+        'organizer_user_id' => $user->id,
+        'status' => CampaignStatusEnum::Active,
+        'is_solo' => true,
+        'current_week' => 2,
+    ]);
+    CampaignPlayer::factory()->organizer()->create(['campaign_id' => $campaign->id, 'user_id' => $user->id]);
+    CampaignCrew::factory()->create(['campaign_id' => $campaign->id, 'user_id' => $user->id]);
+
+    $this->actingAs($user)->post(route('campaigns.games.log.store', $campaign), [
+        'vp_self' => 4, 'schemes_completed' => 1, 'won' => true,
+    ])->assertRedirect();
+    $aftermath = CampaignAftermath::query()->firstOrFail();
+
+    $this->actingAs($user)->post(route('campaigns.games.log.store', $campaign), [
+        'vp_self' => 5, 'schemes_completed' => 1, 'won' => true,
+    ])->assertRedirect(route('campaigns.aftermaths.show', $aftermath->id));
+
+    expect(CampaignGame::query()->where('campaign_id', $campaign->id)->count())->toBe(1)
+        ->and(CampaignAftermath::query()->count())->toBe(1);
+
+    // once that Aftermath is finished, the next game logs normally
+    $aftermath->update(['status' => 'locked']);
+    $this->actingAs($user)->post(route('campaigns.games.log.store', $campaign), [
+        'vp_self' => 5, 'schemes_completed' => 1, 'won' => true,
+    ])->assertRedirect();
+    expect(CampaignGame::query()->where('campaign_id', $campaign->id)->count())->toBe(2);
+});
+
 it('allows the manual log endpoint on multiplayer campaigns too — one-sided, no opponent crew touched', function () {
     $user = soloUser();
     $opponentUser = soloUser();

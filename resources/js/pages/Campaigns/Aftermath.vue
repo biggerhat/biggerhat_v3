@@ -662,7 +662,7 @@ const catalogRowsFor = (table: string): CatalogRow[] => {
 // picks) into one list — their numeric ids aren't from the same id space, so
 // a plain `row.id` can collide between the two. Every other table's list is
 // single-source and never needs this, so it degenerates to a plain id there.
-const rowIdentity = (row: CatalogRow): string => (row.source === 'crew_upgrade' ? `cu:${row.item_type}:${row.id}` : `${row.id}`);
+const rowIdentity = (row: CatalogRow): string => (row.source === 'crew_upgrade' ? `cu:${row.item_type}:${row.source_id}:${row.id}` : `${row.id}`);
 
 const selectedDraftRow = (position: number): CatalogRow | null => {
     const d = advDrafts.value[position];

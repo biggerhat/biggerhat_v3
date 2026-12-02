@@ -47,6 +47,8 @@ import { Card, CardContent } from '@/components/ui/card';
 import { Checkbox } from '@/components/ui/checkbox';
 import { Dialog, DialogContent, DialogDescription, DialogHeader, DialogTitle } from '@/components/ui/dialog';
 import { Drawer, DrawerClose, DrawerContent, DrawerFooter, DrawerHeader, DrawerTitle } from '@/components/ui/drawer';
+import SchemeSetupFields from '@/components/Game/SchemeSetupFields.vue';
+import { setupNotes } from '@/lib/game/schemeRequirements';
 import { Input } from '@/components/ui/input';
 import { Label } from '@/components/ui/label';
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from '@/components/ui/select';
@@ -2048,34 +2050,6 @@ const nextSchemeReqs = computed(() => {
     if (!nextSchemeId.value) return [];
     return findScheme(nextSchemeId.value)?.requirements ?? [];
 });
-const nextSchemeModelReq = computed(() => nextSchemeReqs.value.find((r: any) => r.type === 'select_model') ?? null);
-const nextSchemeModelLabel = computed(() => {
-    const req = nextSchemeModelReq.value;
-    if (!req) return '';
-    const parts: string[] = [];
-    if (req.unique) parts.push('Unique');
-    parts.push(req.allegiance === 'friendly' ? 'Friendly' : 'Enemy');
-    parts.push('Model');
-    if (req.cost_operator && req.cost_value != null) parts.push(`(Cost ${req.cost_operator} ${req.cost_value})`);
-    return parts.join(' ');
-});
-const nextSchemeModelOptions = computed(() => {
-    const req = nextSchemeModelReq.value;
-    if (!req) return [];
-    const pool = req.allegiance === 'friendly' ? [...(myPlayer.value?.crew_members ?? [])] : [...(opponent.value?.crew_members ?? [])];
-    return pool.filter((m: any) => {
-        if (req.unique && (m.station === 'minion' || m.station === 'peon')) return false;
-        if (req.cost_operator && req.cost_value != null && m.cost != null) {
-            const cost = m.cost as number;
-            const target = req.cost_value as number;
-            if (req.cost_operator === '>' && !(cost > target)) return false;
-            if (req.cost_operator === '<' && !(cost < target)) return false;
-            if (req.cost_operator === '>=' && !(cost >= target)) return false;
-            if (req.cost_operator === '<=' && !(cost <= target)) return false;
-        }
-        return true;
-    });
-});
 // Reset next scheme fields when selection changes
 watch(nextSchemeId, () => {
     nextSchemeModel.value = '';
@@ -2237,15 +2211,9 @@ const submitTurnScore = async () => {
     const schemeAction = schemePoints.value > 0 ? 'scored' : nextSchemeId.value ? 'discarded' : 'held';
 
     // Build next scheme notes (saved AFTER the turn is recorded, not before)
-    const nextNotes =
-        nextSchemeId.value && nextSchemeReqs.value.length
-            ? {
-                  note: null,
-                  selected_model: nextSchemeModel.value || null,
-                  selected_marker: nextSchemeMarker.value || null,
-                  terrain_note: nextSchemeTerrain.value || null,
-              }
-            : null;
+    const nextNotes = nextSchemeId.value
+        ? setupNotes(nextSchemeReqs.value, { model: nextSchemeModel.value, marker: nextSchemeMarker.value, terrain: nextSchemeTerrain.value })
+        : null;
 
     let turnData: { removed_tokens?: RemovedToken[] } = {};
     try {
@@ -4515,70 +4483,18 @@ const observerSetupLabel = computed(() => {
                                                 </div>
                                             </div>
 
-                                            <!-- Requirement fields for the selected next scheme -->
-                                            <div
+                                            <!-- What the selected next scheme asks you to set up (shared with the tabletop's end-of-turn window) -->
+                                            <SchemeSetupFields
                                                 v-if="nextSchemeId && findScheme(nextSchemeId)?.requirements?.length"
-                                                class="mt-2 space-y-1.5 rounded border border-primary/20 bg-primary/5 p-2"
-                                            >
-                                                <div class="text-2xs font-medium uppercase text-muted-foreground">
-                                                    {{ findScheme(nextSchemeId)?.name }} — Setup
-                                                </div>
-                                                <div v-if="findScheme(nextSchemeId)?.prerequisite" class="text-2xs italic text-muted-foreground">
-                                                    {{ findScheme(nextSchemeId)?.prerequisite }}
-                                                </div>
-                                                <!-- Model -->
-                                                <div v-if="nextSchemeModelReq">
-                                                    <Label class="text-2xs uppercase text-muted-foreground">{{ nextSchemeModelLabel }}</Label>
-                                                    <Select
-                                                        v-if="nextSchemeModelOptions.length"
-                                                        :model-value="nextSchemeModel || '__none__'"
-                                                        @update:model-value="(v) => (nextSchemeModel = v === '__none__' ? '' : (v as string))"
-                                                    >
-                                                        <SelectTrigger class="mt-0.5 h-8 text-xs">
-                                                            <SelectValue placeholder="Select..." />
-                                                        </SelectTrigger>
-                                                        <SelectContent>
-                                                            <SelectItem value="__none__">Select...</SelectItem>
-                                                            <SelectItem v-for="m in nextSchemeModelOptions" :key="m.id" :value="m.display_name">
-                                                                {{ m.display_name }}<template v-if="m.cost != null"> ({{ m.cost }}ss)</template>
-                                                            </SelectItem>
-                                                        </SelectContent>
-                                                    </Select>
-                                                    <Input
-                                                        v-else
-                                                        v-model="nextSchemeModel"
-                                                        type="text"
-                                                        placeholder="Type model name..."
-                                                        class="mt-0.5 h-8 text-xs"
-                                                    />
-                                                </div>
-                                                <!-- Marker -->
-                                                <div v-if="findScheme(nextSchemeId)?.requirements?.some((r: any) => r.type === 'select_marker')">
-                                                    <Label class="text-2xs uppercase text-muted-foreground">Target Marker</Label>
-                                                    <Select
-                                                        :model-value="nextSchemeMarker || '__none__'"
-                                                        @update:model-value="(v) => (nextSchemeMarker = v === '__none__' ? '' : (v as string))"
-                                                    >
-                                                        <SelectTrigger class="mt-0.5 h-8 text-xs">
-                                                            <SelectValue placeholder="Select..." />
-                                                        </SelectTrigger>
-                                                        <SelectContent>
-                                                            <SelectItem value="__none__">Select...</SelectItem>
-                                                            <SelectItem v-for="m in all_markers" :key="m.id" :value="m.name">{{ m.name }}</SelectItem>
-                                                        </SelectContent>
-                                                    </Select>
-                                                </div>
-                                                <!-- Terrain -->
-                                                <div v-if="findScheme(nextSchemeId)?.requirements?.some((r: any) => r.type === 'terrain_note')">
-                                                    <Label class="text-2xs uppercase text-muted-foreground">Terrain Note</Label>
-                                                    <Input
-                                                        v-model="nextSchemeTerrain"
-                                                        type="text"
-                                                        placeholder="e.g. the building on the left..."
-                                                        class="mt-0.5 h-8 text-xs"
-                                                    />
-                                                </div>
-                                            </div>
+                                                v-model:model="nextSchemeModel"
+                                                v-model:marker="nextSchemeMarker"
+                                                v-model:terrain="nextSchemeTerrain"
+                                                class="mt-2"
+                                                :scheme="findScheme(nextSchemeId)!"
+                                                :friendly="myPlayer?.crew_members ?? []"
+                                                :enemy="opponent?.crew_members ?? []"
+                                                :markers="all_markers"
+                                            />
                                         </div>
 
                                         <Button

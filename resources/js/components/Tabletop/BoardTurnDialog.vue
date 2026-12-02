@@ -1,6 +1,8 @@
 <script setup lang="ts">
+import SchemeSetupFields from '@/components/Game/SchemeSetupFields.vue';
 import { Button } from '@/components/ui/button';
 import { Dialog, DialogContent, DialogDescription, DialogFooter, DialogHeader, DialogTitle } from '@/components/ui/dialog';
+import { setupNotes, type RequirementModel, type SchemeRequirement } from '@/lib/game/schemeRequirements';
 import { computed, ref, watch } from 'vue';
 
 /**
@@ -11,7 +13,7 @@ import { computed, ref, watch } from 'vue';
  */
 export interface SideScoring {
     scheme: { id: number; name: string } | null;
-    pool: { id: number; name: string }[];
+    pool: { id: number; name: string; prerequisite?: string | null; requirements?: SchemeRequirement[] }[];
     scheme_points: number;
     bonus_used: boolean;
     turn_complete: boolean;
@@ -25,6 +27,7 @@ export interface TurnSubmission {
     scheme_points: number;
     scheme_action: 'scored' | 'held' | 'discarded';
     next_scheme_id: number | null;
+    next_scheme_notes: ReturnType<typeof setupNotes>;
 }
 
 const props = defineProps<{
@@ -33,6 +36,10 @@ const props = defineProps<{
     scoring: Record<number, SideScoring>;
     names: Record<number, string>;
     turn: number | null;
+    /** Every model on the table, with its side: a scheme can ask for one of yours or one of theirs. */
+    models: (RequirementModel & { slot: number })[];
+    /** The markers a scheme can ask you to name. */
+    markers: { id: number; name: string }[];
     /** The side to open on. */
     startSlot: number | null;
     busy?: boolean;
@@ -45,6 +52,11 @@ const strategy = ref(0);
 const outcome = ref<'scored' | 'held' | 'abandoned'>('held');
 const schemePoints = ref(1);
 const nextId = ref<number | null>(null);
+/** One strategy VP that is the once-a-game bonus rather than the base point. */
+const bonusOnly = ref(false);
+const setupModel = ref('');
+const setupMarker = ref('');
+const setupTerrain = ref('');
 
 /** The sides that can be scored here and have not been yet this turn. */
 const sides = computed(() =>
@@ -65,7 +77,15 @@ const mustPick = computed(() => {
 const canPick = computed(() => outcome.value !== 'held' && !!side.value?.pool.length && hasScheme.value);
 const ready = computed(() => !!side.value && (!mustPick.value || nextId.value !== null));
 
+const nextScheme = computed(() => side.value?.pool.find((p) => p.id === nextId.value) ?? null);
+const friendly = computed(() => props.models.filter((m) => m.slot === chosenSlot.value));
+const enemy = computed(() => props.models.filter((m) => m.slot !== chosenSlot.value));
+
 function reset() {
+    bonusOnly.value = false;
+    setupModel.value = '';
+    setupMarker.value = '';
+    setupTerrain.value = '';
     strategy.value = 0;
     outcome.value = 'held';
     schemePoints.value = 1;
@@ -83,6 +103,14 @@ watch(chosenSlot, reset);
 watch(outcome, (o) => {
     if (o === 'held') nextId.value = null;
 });
+watch(nextId, () => {
+    setupModel.value = '';
+    setupMarker.value = '';
+    setupTerrain.value = '';
+});
+watch(strategy, (v) => {
+    if (v !== 1) bonusOnly.value = false;
+});
 
 function submit() {
     if (!side.value || chosenSlot.value === null || !ready.value) return;
@@ -90,10 +118,14 @@ function submit() {
     emit('submit', {
         slot: chosenSlot.value,
         strategy_points: strategy.value,
-        strategy_bonus_used: strategy.value === 2,
+        strategy_bonus_used: strategy.value === 2 || (strategy.value === 1 && bonusOnly.value),
         scheme_points: scored ? schemePoints.value : 0,
         scheme_action: scored ? 'scored' : outcome.value === 'abandoned' ? 'discarded' : 'held',
         next_scheme_id: outcome.value === 'held' ? null : nextId.value,
+        next_scheme_notes:
+            outcome.value !== 'held' && nextId.value
+                ? setupNotes(nextScheme.value?.requirements, { model: setupModel.value, marker: setupMarker.value, terrain: setupTerrain.value })
+                : null,
     });
 }
 </script>
@@ -144,6 +176,10 @@ function submit() {
                             >
                         </div>
                         <p v-if="side?.bonus_used" class="text-xs text-muted-foreground">The strategy bonus has been used this game.</p>
+                        <label v-if="strategy === 1 && !side?.bonus_used" class="flex items-center gap-2 text-xs">
+                            <input v-model="bonusOnly" type="checkbox" data-testid="turn-bonus-only" />
+                            This point is the once-a-game bonus, not the base point
+                        </label>
                     </section>
 
                     <section class="space-y-1">
@@ -217,6 +253,16 @@ function submit() {
                             >
                         </div>
                     </section>
+                    <SchemeSetupFields
+                        v-if="canPick && nextScheme?.requirements?.length"
+                        v-model:model="setupModel"
+                        v-model:marker="setupMarker"
+                        v-model:terrain="setupTerrain"
+                        :scheme="nextScheme"
+                        :friendly="friendly"
+                        :enemy="enemy"
+                        :markers="markers"
+                    />
                 </template>
 
                 <DialogFooter>

@@ -125,6 +125,8 @@ const props = defineProps<{
         schemes: { id: number; name: string }[];
         mine: Record<number, string | null>;
         scoring?: Record<number, SideScoring>;
+        markers?: { id: number; name: string }[];
+        revealed?: Record<number, { scheme: string; action: string; turn: number }>;
     };
     models: BoardModel[];
     /** Each player's crew card (their active crew upgrade), by slot. */
@@ -408,6 +410,7 @@ const gameTabInfo = computed(() => ({
     })),
     schemes: props.game_info?.schemes ?? [],
     scoring: props.game_info?.scoring ?? {},
+    revealed: props.game_info?.revealed ?? {},
 }));
 const soulstones = ref<Record<number, number>>(Object.fromEntries(props.players.map((p) => [p.slot, p.soulstone_pool ?? 0])));
 const deathOpen = ref(false);
@@ -620,16 +623,57 @@ function replaceWith(character: { id: number }) {
 
 // End of turn, scored on the table: strategy VP, what happens to the scheme, the next scheme. The same request the play screen's Submit Turn sends.
 const turnDialog = ref(false);
+/** The models a scheme can ask you to name: everything still on the table, with its side, station and cost. */
+const turnModels = computed(() =>
+    props.models
+        .filter((m) => !m.killed)
+        .map((m) => ({
+            id: m.id,
+            display_name: m.member.display_name ?? m.name,
+            station: m.member.station ?? null,
+            cost: m.member.cost ?? null,
+            slot: m.slot,
+        })),
+);
 const turnDialogSlot = ref<number | null>(null);
 const turnScoring = ref(false);
 const openTurnDialog = (slot: number) => {
     turnDialogSlot.value = slot;
     turnDialog.value = true;
 };
+interface RemovedToken {
+    member_id: number;
+    member_name: string;
+    token_id: number;
+    token_name: string;
+}
+/** The tokens that end with the turn are taken off by the server: say so, and let them be put back (as the play screen does). */
+function removedTokensToast(removed?: RemovedToken[]) {
+    if (!removed?.length) return;
+    const counts = removed.reduce<Record<string, number>>((acc, r) => {
+        acc[r.token_name] = (acc[r.token_name] ?? 0) + 1;
+        return acc;
+    }, {});
+    const summary = Object.entries(counts)
+        .map(([name, n]) => (n > 1 ? `${name} ×${n}` : name))
+        .join(', ');
+    toast.warning('End-of-turn tokens removed', {
+        description: summary,
+        action: {
+            label: 'Undo',
+            onClick: async () => {
+                await gameApi.post(route('games.play.crew.tokens.restore', props.game.uuid), {
+                    tokens: removed.map((r) => ({ member_id: r.member_id, token_id: r.token_id, token_name: r.token_name })),
+                });
+                router.reload({ only: ['models'] });
+            },
+        },
+    });
+}
 async function submitTurn(t: TurnSubmission) {
     if (props.read_only) return;
     turnScoring.value = true;
-    const res = await gameApi.post<{ error?: string; both_done?: boolean; game_complete?: boolean }>(
+    const res = await gameApi.post<{ error?: string; both_done?: boolean; game_complete?: boolean; removed_tokens?: RemovedToken[] }>(
         route('games.play.turns.store', props.game.uuid),
         {
             strategy_points: t.strategy_points,
@@ -637,6 +681,7 @@ async function submitTurn(t: TurnSubmission) {
             scheme_points: t.scheme_points,
             scheme_action: t.scheme_action,
             next_scheme_id: t.next_scheme_id,
+            next_scheme_notes: t.next_scheme_notes,
             ...(props.game.is_solo ? { slot: t.slot } : {}),
         },
     );
@@ -647,6 +692,7 @@ async function submitTurn(t: TurnSubmission) {
     }
     turnDialog.value = false;
     toast.success(res.data.both_done ? 'Turn scored. The next turn begins.' : 'Turn scored. Waiting for the other player.');
+    removedTokensToast(res.data.removed_tokens);
     router.reload({ only: ['game_info', 'turn', 'models', 'game'] });
 }
 
@@ -906,6 +952,18 @@ function moved(t: Token) {
                 class="min-w-[18rem] flex-1"
                 :turn="turn"
                 :names="Object.fromEntries(players.map((p) => [p.slot, p.name]))"
+                :models="
+                    models
+                        .filter((m) => !m.killed)
+                        .map((m) => ({
+                            id: m.id,
+                            display_name: m.member.display_name ?? m.name,
+                            station: m.member.station,
+                            cost: m.member.cost,
+                            slot: m.slot,
+                        }))
+                "
+                :markers="game_info?.markers ?? []"
                 :mine="players.filter((p) => p.mine).map((p) => p.slot)"
                 :busy="turnBusy"
                 @pass="passTurn"
@@ -951,6 +1009,8 @@ function moved(t: Token) {
             v-model:open="turnDialog"
             :scoring="game_info?.scoring ?? {}"
             :names="Object.fromEntries(players.map((p) => [p.slot, p.name]))"
+            :models="turnModels"
+            :markers="game_info?.markers ?? []"
             :turn="turn?.turn ?? null"
             :start-slot="turnDialogSlot"
             :busy="turnScoring"

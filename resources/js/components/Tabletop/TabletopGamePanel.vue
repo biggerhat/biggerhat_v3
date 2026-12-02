@@ -14,6 +14,8 @@ export interface GameTabInfo {
     schemes: { id: number; name: string }[];
     /** What ending the turn needs, for each side the viewer scores for (a game in progress). */
     scoring?: Record<number, SideScoring>;
+    /** The scheme the other player last revealed, by slot: scored or abandoned (a scheme they stood on stays hidden). */
+    revealed?: Record<number, { scheme: string; action: string; turn: number }>;
 }
 
 const props = defineProps<{ info?: GameTabInfo | null; sideNames: { a: string; b: string } }>();
@@ -78,6 +80,10 @@ const stepTurn = (by: number) => (counters.value.turn = Math.max(1, Math.min(9, 
                     </p>
                     <p v-if="s.scheme" class="mt-1" data-testid="game-scheme">
                         <span class="text-muted-foreground">Your scheme</span> {{ s.scheme }}
+                    </p>
+                    <p v-if="info.revealed?.[s.slot]" class="mt-1" data-testid="game-revealed">
+                        <span class="text-muted-foreground">Last revealed</span> {{ info.revealed[s.slot].scheme }}
+                        <span class="text-muted-foreground">({{ info.revealed[s.slot].action }}, turn {{ info.revealed[s.slot].turn }})</span>
                     </p>
                 </div>
             </div>

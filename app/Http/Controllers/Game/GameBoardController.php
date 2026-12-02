@@ -27,6 +27,7 @@ use App\Models\Marker;
 use App\Models\Scheme;
 use App\Models\Upgrade;
 use App\Services\Game\RoundClock;
+use App\Services\Game\SchemeChange;
 use App\Services\Game\TurnSequence;
 use App\Support\Game\CrewUpgradeCatalog;
 use App\Support\Game\GameDeployment;
@@ -263,7 +264,7 @@ class GameBoardController extends Controller
      * while the game is in progress. A solo game's second side is scored on the play screen (its scheme has to be identified first).
      *
      * @param  list<int>  $slots
-     * @return array<int, array{scheme: array{id: int, name: string}|null, pool: list<array{id: int, name: string, prerequisite: string|null, requirements: array<int, mixed>}>, scheme_points: int, bonus_used: bool, turn_complete: bool, last_turn: bool, supported: bool}>|object
+     * @return array<int, array{scheme: array{id: int, name: string}|null, pool: list<array{id: int, name: string, prerequisite: string|null, requirements: array<int, mixed>}>, scheme_points: int, bonus_used: bool, turn_complete: bool, last_turn: bool, supported: bool, change: list<array{id: int, name: string}>}>|object
      */
     private function scoring(Game $game, array $slots): array|object
     {
@@ -272,7 +273,7 @@ class GameBoardController extends Controller
         }
         $players = $game->players->whereIn('slot', $slots);
         $turns = GameTurn::query()->where('game_id', $game->id)->whereIn('game_player_id', $players->pluck('id'))
-            ->get(['game_player_id', 'scheme_points', 'strategy_points', 'strategy_bonus_used'])->groupBy('game_player_id');
+            ->get(['id', 'turn_number', 'game_player_id', 'scheme_points', 'strategy_points', 'strategy_bonus_used'])->groupBy('game_player_id');
         $poolIds = $players->flatMap(fn (GamePlayer $p) => $p->scheme_pool ?? $game->scheme_pool ?? [])->unique()->values();
         $schemes = Scheme::query()->whereIn('id', $poolIds)->orderBy('name')->get(['id', 'name', 'prerequisite', 'requirements'])->keyBy('id');
         $out = [];
@@ -287,6 +288,14 @@ class GameBoardController extends Controller
                 'turn_complete' => (bool) $player->is_turn_complete,
                 'last_turn' => $game->current_turn >= $game->max_turns,
                 'supported' => ! ($game->is_solo && $player->slot === 2),
+                // fixing a mistake: the turn just finished (only that one can be edited) and the schemes a wrong pick can be changed to
+                'previous_turn' => ($last = $mine->firstWhere('turn_number', $game->current_turn - 1)) ? [
+                    'id' => $last->id, 'turn_number' => (int) $last->turn_number, 'strategy_points' => (int) $last->strategy_points, 'scheme_points' => (int) $last->scheme_points,
+                ] : null,
+                'change' => $player->current_scheme_id && ! ($game->is_solo && $player->slot === 2)
+                    ? Scheme::query()->whereIn('id', array_diff(app(SchemeChange::class)->allowedIds($game, $player), [$player->current_scheme_id]))->orderBy('name')->get(['id', 'name'])
+                        ->map(fn (Scheme $x) => ['id' => $x->id, 'name' => $x->name])->values()->all()
+                    : [],
             ];
         }
 

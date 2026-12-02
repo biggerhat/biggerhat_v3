@@ -244,6 +244,7 @@ const emit = defineEmits<{
     openUpgrades: [id: string];
     endTurn: [slot: number];
     chooseScheme: [];
+    fix: [];
     finish: [];
     takeBackFinish: [];
     abandon: [];
@@ -3792,6 +3793,7 @@ const fmt = (n: number) => (Math.round(n * 10) / 10).toString();
                     @end-turn="(slot: number) => emit('endTurn', slot)"
                     @choose-scheme="emit('chooseScheme')"
                     :summary-url="summaryUrl"
+                    @fix="emit('fix')"
                     @finish="emit('finish')"
                     @take-back-finish="emit('takeBackFinish')"
                     @abandon="emit('abandon')"

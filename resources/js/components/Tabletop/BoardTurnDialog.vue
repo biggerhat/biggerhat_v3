@@ -19,6 +19,10 @@ export interface SideScoring {
     turn_complete: boolean;
     last_turn: boolean;
     supported: boolean;
+    /** The turn that has just finished, which is the only one whose score can be corrected. */
+    previous_turn?: { id: number; turn_number: number; strategy_points: number; scheme_points: number } | null;
+    /** The schemes a wrong pick can be changed to. */
+    change?: { id: number; name: string }[];
 }
 export interface TurnSubmission {
     slot: number;

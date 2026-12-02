@@ -1129,3 +1129,27 @@ it('does not offer a solo game\'s finish on the board', function () {
     $this->actingAs($a)->get(route('games.board', $game->uuid))
         ->assertInertia(fn (Assert $page) => $page->where('game_info.ending.can_finish', false));
 });
+
+it('offers the turn that just finished for correction, and the schemes a wrong pick can be changed to', function () {
+    [$game] = boardGame($a = User::factory()->create(), User::factory()->create());
+    $held = \App\Models\Scheme::factory()->create(['name' => 'Search the Ruins']);
+    $other = \App\Models\Scheme::factory()->create(['name' => 'Bury the Evidence']);
+    $game->update(['current_turn' => 2]);
+    $game->players()->where('slot', 1)->update(['current_scheme_id' => $held->id, 'scheme_pool' => [$held->id, $other->id]]);
+    $player = $game->players()->where('slot', 1)->first();
+    $turn = \App\Models\GameTurn::create(['game_id' => $game->id, 'turn_number' => 1, 'game_player_id' => $player->id, 'scheme_action' => 'held', 'strategy_points' => 1, 'scheme_points' => 0, 'points_scored' => 1]);
+
+    $this->actingAs($a)->get(route('games.board', $game->uuid))
+        ->assertInertia(fn (Assert $page) => $page
+            ->where('game_info.scoring.1.previous_turn.id', $turn->id)
+            ->where('game_info.scoring.1.previous_turn.strategy_points', 1)
+            ->where('game_info.scoring.1.change.0.name', 'Bury the Evidence')
+            // the existing flag keeps meaning "this is the game's last turn"
+            ->where('game_info.scoring.1.last_turn', false));
+
+    // the corrections are the play screen's own endpoints
+    $this->actingAs($a)->patchJson(route('games.play.turns.edit', [$game->uuid, $turn->id]), ['strategy_points' => 2, 'scheme_points' => 1])->assertOk();
+    $this->actingAs($a)->patchJson(route('games.play.scheme.change', $game->uuid), ['scheme_id' => $other->id])->assertOk();
+    $this->actingAs($a)->get(route('games.board', $game->uuid))
+        ->assertInertia(fn (Assert $page) => $page->where('game_info.scoring.1.previous_turn.scheme_points', 1)->where('game_info.scoring.1.scheme.name', 'Bury the Evidence'));
+});

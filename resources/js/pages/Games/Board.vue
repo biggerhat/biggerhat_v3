@@ -2,6 +2,7 @@
 import FateDock from '@/components/Fate/FateDock.vue';
 import FateTurnPrompt from '@/components/Fate/FateTurnPrompt.vue';
 import type { Ending } from '@/components/Tabletop/TabletopGamePanel.vue';
+import BoardFixDialog, { type ChangedScheme, type EditedTurn } from '@/components/Tabletop/BoardFixDialog.vue';
 import BoardSchemeDialog, { type Opening, type SchemeChoice } from '@/components/Tabletop/BoardSchemeDialog.vue';
 import BoardTurnDialog, { type SideScoring, type TurnSubmission } from '@/components/Tabletop/BoardTurnDialog.vue';
 import GameCrewUpgrades from '@/components/Game/GameCrewUpgrades.vue';
@@ -705,6 +706,35 @@ async function submitTurn(t: TurnSubmission) {
     router.reload({ only: ['game_info', 'turn', 'models', 'game'] });
 }
 
+// Fixing a mistake: the turn that has just finished, or a wrongly picked scheme (the play screen's two corrections, same endpoints)
+const fixDialog = ref(false);
+const fixBusy = ref(false);
+async function editTurn(t: EditedTurn) {
+    if (props.read_only) return;
+    fixBusy.value = true;
+    const res = await gameApi.patch<{ error?: string }>(route('games.play.turns.edit', { game: props.game.uuid, turn: t.turn_id }), {
+        strategy_points: t.strategy_points,
+        scheme_points: t.scheme_points,
+        ...(props.game.is_solo ? { slot: t.slot } : {}),
+    });
+    fixBusy.value = false;
+    if (!res.ok) return void toast.error(res.data.error ?? 'The score could not be changed.');
+    toast.success('Score corrected.');
+    router.reload({ only: ['game_info', 'game'] });
+}
+async function changeScheme(c: ChangedScheme) {
+    if (props.read_only) return;
+    fixBusy.value = true;
+    const res = await gameApi.patch<{ error?: string }>(route('games.play.scheme.change', props.game.uuid), {
+        scheme_id: c.scheme_id,
+        ...(props.game.is_solo ? { slot: c.slot } : {}),
+    });
+    fixBusy.value = false;
+    if (!res.ok) return void toast.error(res.data.error ?? 'The scheme could not be changed.');
+    toast.success('Scheme changed.');
+    router.reload({ only: ['game_info', 'game'] });
+}
+
 // Finishing: both players ask to finish early, or someone abandons. Ending the game from the table, with the same endpoints as the play screen.
 const confirm = useConfirm();
 const summaryUrl = computed(() => route('games.show', props.game.uuid) + '?tracker=1');
@@ -1076,6 +1106,14 @@ function moved(t: Token) {
             :busy="schemeBusy"
             @submit="submitScheme"
         />
+        <BoardFixDialog
+            v-model:open="fixDialog"
+            :scoring="game_info?.scoring ?? {}"
+            :names="Object.fromEntries(players.map((p) => [p.slot, p.name]))"
+            :busy="fixBusy"
+            @edit-turn="editTurn"
+            @change-scheme="changeScheme"
+        />
         <BoardTurnDialog
             v-model:open="turnDialog"
             :scoring="game_info?.scoring ?? {}"
@@ -1090,6 +1128,7 @@ function moved(t: Token) {
         <TabletopBoard
             @end-turn="openTurnDialog"
             @choose-scheme="openSchemeDialog"
+            @fix="fixDialog = true"
             :summary-url="summaryUrl"
             @finish="finishGame"
             @take-back-finish="takeBackFinish"

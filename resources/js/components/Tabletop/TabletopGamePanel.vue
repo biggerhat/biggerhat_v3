@@ -28,7 +28,7 @@ export interface GameTabInfo {
 }
 
 const props = defineProps<{ info?: GameTabInfo | null; sideNames: { a: string; b: string }; summaryUrl?: string }>();
-const emit = defineEmits<{ endTurn: [slot: number]; chooseScheme: []; finish: []; takeBackFinish: []; abandon: [] }>();
+const emit = defineEmits<{ endTurn: [slot: number]; chooseScheme: []; fix: []; finish: []; takeBackFinish: []; abandon: [] }>();
 const ending = computed(() => props.info?.ending ?? null);
 const finished = computed(() => (ending.value?.finished ? ending.value : null));
 const running = computed(() => (ending.value && !ending.value.finished ? ending.value : null));
@@ -48,6 +48,8 @@ const toScore = computed(() =>
         .filter(([, s]) => s.supported && !s.turn_complete)
         .map(([slot]) => Number(slot)),
 );
+/** A side has a turn score or a scheme that can still be corrected. */
+const fixable = computed(() => Object.values(props.info?.scoring ?? {}).some((s) => s.supported && (s.previous_turn || s.change?.length)));
 const scored = computed(() => Object.values(props.info?.scoring ?? {}).some((s) => s.supported && s.turn_complete));
 
 const KEY = 'tabletop-counters-v1';
@@ -144,6 +146,9 @@ const stepTurn = (by: number) => (counters.value.turn = Math.max(1, Math.min(9, 
             </div>
             <div v-if="choosing" class="space-y-1" data-testid="choose-scheme">
                 <Button size="sm" data-testid="choose-scheme-open" @click="emit('chooseScheme')">Choose your scheme</Button>
+            </div>
+            <div v-if="fixable" data-testid="fix-open-wrap">
+                <Button size="sm" variant="ghost" data-testid="fix-open" @click="emit('fix')">Fix a mistake</Button>
             </div>
             <div v-if="toScore.length || scored" class="space-y-1" data-testid="end-turn">
                 <Button v-if="toScore.length" size="sm" data-testid="end-turn-open" @click="emit('endTurn', toScore[0])"

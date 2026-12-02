@@ -952,18 +952,6 @@ function moved(t: Token) {
                 class="min-w-[18rem] flex-1"
                 :turn="turn"
                 :names="Object.fromEntries(players.map((p) => [p.slot, p.name]))"
-                :models="
-                    models
-                        .filter((m) => !m.killed)
-                        .map((m) => ({
-                            id: m.id,
-                            display_name: m.member.display_name ?? m.name,
-                            station: m.member.station,
-                            cost: m.member.cost,
-                            slot: m.slot,
-                        }))
-                "
-                :markers="game_info?.markers ?? []"
                 :mine="players.filter((p) => p.mine).map((p) => p.slot)"
                 :busy="turnBusy"
                 @pass="passTurn"

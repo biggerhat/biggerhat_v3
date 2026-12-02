@@ -418,6 +418,17 @@ const chooseInitiative = (chooser: number, initiative: number) => turnCall('init
 const fateNames = computed<Record<number, string>>(() =>
     Object.fromEntries(props.game.players.map((p: any) => [p.slot, p.user?.name ?? p.opponent_name ?? `Player ${p.slot}`])),
 );
+// A tabletop-mode game moves to the board as it reaches the table (the server does the same when the page is opened afterwards); the play
+// screen is still there with ?tracker=1.
+watch(
+    () => props.game.status,
+    (status, before) => {
+        if (before === status || props.is_observer || !props.tabletop_enabled || props.game.play_mode !== 'tabletop') return;
+        if (!['deployment', 'scheme_select', 'in_progress'].includes(status)) return;
+        if (new URLSearchParams(window.location.search).has('tracker')) return;
+        router.visit(route('games.board', props.game.uuid));
+    },
+);
 const { onlineMembers, connected: channelConnected } = useGameChannel(props.game.uuid, isObserver.value);
 const isUserOnline = (userId: number) => onlineMembers.value.some((m) => m.id === userId);
 

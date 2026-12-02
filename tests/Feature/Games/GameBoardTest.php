@@ -1160,3 +1160,33 @@ it('offers the turn that just finished for correction, and the schemes a wrong p
     $this->actingAs($a)->get(route('games.board', $game->uuid))
         ->assertInertia(fn (Assert $page) => $page->where('game_info.scoring.1.previous_turn.scheme_points', 1)->where('game_info.scoring.1.scheme.name', 'Bury the Evidence'));
 });
+
+it('opens a tabletop-mode game on the board once it is at the table, and keeps the play screen one click away', function () {
+    [$a, $b] = [User::factory()->create(), User::factory()->create()];
+    [$game] = boardGame($a, $b);
+    $game->update(['play_mode' => \App\Enums\GamePlayModeEnum::Tabletop]);
+
+    $this->actingAs($a)->get(route('games.show', $game->uuid))->assertRedirect(route('games.board', $game->uuid));
+    $this->actingAs($b)->get(route('games.show', $game->uuid))->assertRedirect(route('games.board', $game->uuid));
+    // ?tracker=1 is the way to the play screen
+    $this->actingAs($a)->get(route('games.show', ['game' => $game->uuid, 'tracker' => 1]))->assertOk();
+    // someone who is not playing is not sent anywhere
+    $game->update(['is_observable' => true]);
+    $this->actingAs(User::factory()->create())->get(route('games.show', $game->uuid))->assertStatus(403);
+
+    // before the table (setup steps) and after it (the summary) it is the play screen's
+    $game->update(['status' => \App\Enums\GameStatusEnum::CrewSelect]);
+    $this->actingAs($a)->get(route('games.show', $game->uuid))->assertOk();
+    $game->update(['status' => \App\Enums\GameStatusEnum::Completed]);
+    $this->actingAs($a)->get(route('games.show', $game->uuid))->assertOk();
+});
+
+it('does not move a game that was not made for the tabletop, or when the tabletop is off', function () {
+    [$game] = boardGame($a = User::factory()->create(), User::factory()->create());
+    $game->update(['play_mode' => \App\Enums\GamePlayModeEnum::InPerson]);
+    $this->actingAs($a)->get(route('games.show', $game->uuid))->assertOk();
+
+    $game->update(['play_mode' => \App\Enums\GamePlayModeEnum::Tabletop]);
+    Feature::for(null)->deactivate('experiment-tabletop');
+    $this->actingAs($a)->get(route('games.show', $game->uuid))->assertOk();
+});

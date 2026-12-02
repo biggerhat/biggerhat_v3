@@ -176,7 +176,9 @@ it('validates what the player sends', function () {
 it('puts a tabletop game on a Deployment step between crew and scheme, and the board and play screen say where it stands', function () {
     [$game, $attacker] = deploymentGame();
 
-    $this->actingAs($attacker)->get(route('games.show', $game->uuid))->assertInertia(fn (Assert $page) => $page
+    // a tabletop game opens on the board at this step, so the play screen is asked for by name
+    $this->actingAs($attacker)->get(route('games.show', $game->uuid))->assertRedirect(route('games.board', $game->uuid));
+    $this->actingAs($attacker)->get(route('games.show', ['game' => $game->uuid, 'tracker' => 1]))->assertInertia(fn (Assert $page) => $page
         ->where('setup_steps.3.key', 'deploy')
         ->where('deploy.phase', 'split'));
     $this->actingAs($attacker)->get(route('games.board', $game->uuid))->assertInertia(fn (Assert $page) => $page

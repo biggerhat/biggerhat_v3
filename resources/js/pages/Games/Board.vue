@@ -1085,8 +1085,8 @@ function moved(t: Token) {
         <template #subtitle>
             <div class="flex flex-wrap items-center gap-x-3 gap-y-1 px-2 text-sm text-muted-foreground">
                 <Button as-child variant="outline" size="sm" class="max-sm:min-h-11">
-                    <Link :href="read_only ? route('games.observe', game.uuid) : route('games.show', game.uuid)"
-                        ><ArrowLeft class="mr-1 size-4" />Back to the game</Link
+                    <Link :href="read_only ? route('games.observe', game.uuid) : route('games.show', { game: game.uuid, tracker: 1 })"
+                        ><ArrowLeft class="mr-1 size-4" />The play screen</Link
                     >
                 </Button>
                 <span v-if="read_only" class="line-clamp-1 sm:line-clamp-none" data-testid="watch-note">

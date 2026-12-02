@@ -1,6 +1,7 @@
 <script setup lang="ts">
 import FateDock from '@/components/Fate/FateDock.vue';
 import FateTurnPrompt from '@/components/Fate/FateTurnPrompt.vue';
+import TurnStepper from '@/components/Tabletop/TurnStepper.vue';
 import type { Ending } from '@/components/Tabletop/TabletopGamePanel.vue';
 import BoardFixDialog, { type ChangedScheme, type EditedTurn } from '@/components/Tabletop/BoardFixDialog.vue';
 import BoardSchemeDialog, { type Opening, type SchemeChoice } from '@/components/Tabletop/BoardSchemeDialog.vue';
@@ -632,6 +633,7 @@ function replaceWith(character: { id: number }) {
 }
 
 // End of turn, scored on the table: strategy VP, what happens to the scheme, the next scheme. The same request the play screen's Submit Turn sends.
+const fatePrompt = ref<InstanceType<typeof FateTurnPrompt> | null>(null);
 const turnDialog = ref(false);
 /** The models a scheme can ask you to name: everything still on the table, with its side, station and cost. */
 const turnModels = computed(() =>
@@ -794,6 +796,25 @@ async function abandonGame() {
     await gameApi.post(route('games.abandon', props.game.uuid));
     router.reload({ only: ['game', 'game_info', 'turn', 'models'] });
 }
+
+// When every model has activated, the end of the turn is asked for once (the stepper's End my turn button is there if it is closed)
+let promptedEnd: number | null = null;
+watch(
+    () => {
+        const t = props.turn;
+        if (!t || t.initiative === null) return null;
+        const slots = Object.keys(t.unactivated).map(Number);
+        return slots.length && slots.every((s) => t.unactivated[s] === 0) ? t.turn : null;
+    },
+    (turnNumber) => {
+        if (props.read_only || turnNumber === null || promptedEnd === turnNumber) return;
+        const mine = props.players.filter((p) => p.mine).map((p) => p.slot);
+        const todo = mine.filter((s) => props.game_info?.scoring?.[s] && !props.game_info.scoring[s].turn_complete);
+        if (!todo.length) return;
+        promptedEnd = turnNumber;
+        openTurnDialog(todo[0]);
+    },
+);
 
 // The opening scheme: chosen on the table, sent as the play screen's scheme step sends it. Opens by itself once, then from the Game tab.
 const schemeDialog = ref(false);
@@ -1078,6 +1099,16 @@ function moved(t: Token) {
     <div class="container mx-auto mt-2 px-2 max-lg:pb-24 sm:mt-4 sm:px-4 lg:px-6">
         <div v-if="clock || turn || historyTurns.length" class="mb-3 flex flex-wrap items-start gap-2">
             <GameRoundClock v-if="clock" class="basis-full" :clock="clock" />
+            <TurnStepper
+                v-if="turn && !viewing && !read_only"
+                class="basis-full"
+                :turn="turn"
+                :mine="players.filter((p) => p.mine).map((p) => p.slot)"
+                :names="Object.fromEntries(players.map((p) => [p.slot, p.name]))"
+                :scoring="game_info?.scoring"
+                @start-phase="fatePrompt?.open()"
+                @end-turn="openTurnDialog"
+            />
             <GameTurnBar
                 v-if="turn && !viewing"
                 class="min-w-[18rem] flex-1"
@@ -1123,7 +1154,7 @@ function moved(t: Token) {
             @type="chooseType"
         />
         <!-- a new turn: the start phase asks what to discard, then draws -->
-        <FateTurnPrompt :feed="fate" :turn="turn?.turn ?? null" :names="fateNames" :read-only="read_only" />
+        <FateTurnPrompt ref="fatePrompt" :feed="fate" :turn="turn?.turn ?? null" :names="fateNames" :read-only="read_only" />
         <BoardSchemeDialog
             v-model:open="schemeDialog"
             :opening="openingInfo ?? { pool: [], sides: {} }"

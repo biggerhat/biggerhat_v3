@@ -692,6 +692,8 @@ async function submitTurn(t: TurnSubmission) {
             scheme_action: t.scheme_action,
             next_scheme_id: t.next_scheme_id,
             next_scheme_notes: t.next_scheme_notes,
+            ...(t.identified_scheme_id ? { identified_scheme_id: t.identified_scheme_id } : {}),
+            ...(t.identified_scheme_id ? { identified_scheme_id: t.identified_scheme_id } : {}),
             ...(props.game.is_solo ? { slot: t.slot } : {}),
         },
     );
@@ -738,17 +740,42 @@ async function changeScheme(c: ChangedScheme) {
 // Finishing: both players ask to finish early, or someone abandons. Ending the game from the table, with the same endpoints as the play screen.
 const confirm = useConfirm();
 const summaryUrl = computed(() => route('games.show', props.game.uuid) + '?tracker=1');
+/** A solo game ends at once, after saying which scheme the opponent was playing (or leaving it hidden). */
+const finishSoloDialog = ref(false);
+const finishSoloPool = computed<Opening>(() => ({ pool: game_info_scoring_pool.value, sides: { 2: { chosen: false } } }));
+const game_info_scoring_pool = computed(() => props.game_info?.scoring?.[2]?.pool ?? []);
+async function completeGame() {
+    const res = await gameApi.post<{ error?: string }>(route('games.play.complete', props.game.uuid));
+    if (!res.ok) toast.error(res.data.error ?? 'That did not work.');
+    router.reload({ only: ['game', 'game_info', 'turn', 'models'] });
+}
+async function finishSolo(c?: SchemeChoice) {
+    if (props.read_only) return;
+    schemeBusy.value = true;
+    if (c) {
+        const named = await gameApi.post<{ error?: string }>(route('games.setup.scheme', props.game.uuid), { scheme_id: c.scheme_id, slot: 2 });
+        if (!named.ok) {
+            schemeBusy.value = false;
+            return void toast.error(named.data.error ?? 'The scheme could not be saved.');
+        }
+    }
+    await completeGame();
+    schemeBusy.value = false;
+    finishSoloDialog.value = false;
+}
 async function finishGame() {
     if (props.read_only) return;
+    if (props.game.is_solo) {
+        finishSoloDialog.value = true;
+        return;
+    }
     const ok = await confirm({
         title: 'Finish the game?',
         message: 'Both players have to ask to finish before the game is scored as it stands. You can take it back until the other player does too.',
         confirmLabel: 'Finish the game',
     });
     if (!ok) return;
-    const res = await gameApi.post<{ error?: string; game_complete?: boolean }>(route('games.play.complete', props.game.uuid));
-    if (!res.ok) toast.error(res.data.error ?? 'That did not work.');
-    router.reload({ only: ['game', 'game_info'] });
+    await completeGame();
 }
 async function takeBackFinish() {
     if (props.read_only) return;
@@ -1105,6 +1132,20 @@ function moved(t: Token) {
             :markers="game_info?.markers ?? []"
             :busy="schemeBusy"
             @submit="submitScheme"
+        />
+        <BoardSchemeDialog
+            v-model:open="finishSoloDialog"
+            :opening="finishSoloPool"
+            :names="{ 2: 'Opponent' }"
+            :models="[]"
+            :markers="[]"
+            :busy="schemeBusy"
+            title="Finish the game"
+            description="Which scheme was the opponent playing at the end? It is counted in the record of the game. You can leave it hidden."
+            submit-label="Name it and finish"
+            skip-label="Keep it hidden and finish"
+            @submit="finishSolo"
+            @skip="finishSolo()"
         />
         <BoardFixDialog
             v-model:open="fixDialog"

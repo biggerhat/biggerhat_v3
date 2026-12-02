@@ -26,8 +26,14 @@ const props = defineProps<{
     models: (RequirementModel & { slot: number })[];
     markers: { id: number; name: string }[];
     busy?: boolean;
+    /** Other uses of the same window: naming the scheme a solo opponent was playing, at the end of the game. */
+    title?: string;
+    description?: string;
+    submitLabel?: string;
+    /** A button that leaves it unsaid (the opponent's scheme can stay hidden). */
+    skipLabel?: string;
 }>();
-const emit = defineEmits<{ 'update:open': [open: boolean]; submit: [choice: SchemeChoice] }>();
+const emit = defineEmits<{ 'update:open': [open: boolean]; submit: [choice: SchemeChoice]; skip: [] }>();
 
 const chosenSlot = ref<number | null>(null);
 const schemeId = ref<number | null>(null);
@@ -81,7 +87,7 @@ function submit() {
         <DialogContent class="max-w-md">
             <div data-testid="scheme-dialog" class="contents">
                 <DialogHeader>
-                    <DialogTitle>Choose your scheme</DialogTitle>
+                    <DialogTitle>{{ title ?? 'Choose your scheme' }}</DialogTitle>
                     <DialogDescription>
                         Pick the scheme you start with from the pool. It stays hidden from the other player. The game begins when both players have
                         chosen.

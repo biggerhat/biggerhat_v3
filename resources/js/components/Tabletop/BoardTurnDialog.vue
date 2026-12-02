@@ -19,6 +19,8 @@ export interface SideScoring {
     turn_complete: boolean;
     last_turn: boolean;
     supported: boolean;
+    /** A solo game's second side: its scheme is hidden, so scoring it means saying which scheme it was playing. */
+    opponent?: boolean;
     /** The turn that has just finished, which is the only one whose score can be corrected. */
     previous_turn?: { id: number; turn_number: number; strategy_points: number; scheme_points: number } | null;
     /** The schemes a wrong pick can be changed to. */
@@ -31,6 +33,8 @@ export interface TurnSubmission {
     scheme_points: number;
     scheme_action: 'scored' | 'held' | 'discarded';
     next_scheme_id: number | null;
+    /** Opponent only: the scheme it was playing, when it scored or discarded it. */
+    identified_scheme_id?: number | null;
     next_scheme_notes: ReturnType<typeof setupNotes>;
 }
 
@@ -70,15 +74,20 @@ const sides = computed(() =>
 );
 const side = computed(() => (chosenSlot.value === null ? null : (props.scoring[chosenSlot.value] ?? null)));
 const left = computed(() => (side.value ? Math.max(0, SCHEME_CAP - side.value.scheme_points) : 0));
-const hasScheme = computed(() => !!side.value?.scheme);
+const isOpp = computed(() => !!side.value?.opponent);
+const hasScheme = computed(() => isOpp.value || !!side.value?.scheme);
 /** The next scheme is taken from the pool; it is the successor of the one that was held. */
 const mustPick = computed(() => {
     const s = side.value;
+    // the opponent's next scheme is not chosen: it is identified when it is revealed
+    if (isOpp.value) return outcome.value !== 'held';
     if (!s || !s.scheme || !s.pool.length) return false;
     if (outcome.value === 'abandoned') return true;
     return outcome.value === 'scored' && !s.last_turn && s.scheme_points + schemePoints.value < SCHEME_CAP;
 });
 const canPick = computed(() => outcome.value !== 'held' && !!side.value?.pool.length && hasScheme.value);
+/** What the pick means: the scheme to take next, or (for a solo opponent) the one it was playing. */
+const pickLabel = computed(() => (isOpp.value ? 'Which scheme was it playing' : 'Your next scheme'));
 const ready = computed(() => !!side.value && (!mustPick.value || nextId.value !== null));
 
 const nextScheme = computed(() => side.value?.pool.find((p) => p.id === nextId.value) ?? null);
@@ -125,9 +134,10 @@ function submit() {
         strategy_bonus_used: strategy.value === 2 || (strategy.value === 1 && bonusOnly.value),
         scheme_points: scored ? schemePoints.value : 0,
         scheme_action: scored ? 'scored' : outcome.value === 'abandoned' ? 'discarded' : 'held',
-        next_scheme_id: outcome.value === 'held' ? null : nextId.value,
+        next_scheme_id: outcome.value === 'held' || isOpp.value ? null : nextId.value,
+        identified_scheme_id: isOpp.value && outcome.value !== 'held' ? nextId.value : null,
         next_scheme_notes:
-            outcome.value !== 'held' && nextId.value
+            !isOpp.value && outcome.value !== 'held' && nextId.value
                 ? setupNotes(nextScheme.value?.requirements, { model: setupModel.value, marker: setupMarker.value, terrain: setupTerrain.value })
                 : null,
     });
@@ -188,7 +198,8 @@ function submit() {
 
                     <section class="space-y-1">
                         <p class="text-sm font-medium">
-                            Scheme<span v-if="side?.scheme" class="font-normal text-muted-foreground">: {{ side.scheme.name }}</span>
+                            Scheme<span v-if="side?.scheme" class="font-normal text-muted-foreground">: {{ side.scheme.name }}</span
+                            ><span v-else-if="isOpp" class="font-normal text-muted-foreground">: hidden</span>
                         </p>
                         <p v-if="!hasScheme" class="text-xs text-muted-foreground">No scheme is held.</p>
                         <template v-else>
@@ -210,7 +221,7 @@ function submit() {
                                     :aria-checked="outcome === 'held'"
                                     data-testid="turn-scheme-held"
                                     @click="outcome = 'held'"
-                                    >Stand on it</Button
+                                    >{{ isOpp ? 'Keep it hidden' : 'Stand on it' }}</Button
                                 >
                                 <Button
                                     size="sm"
@@ -220,7 +231,7 @@ function submit() {
                                     :aria-checked="outcome === 'abandoned'"
                                     data-testid="turn-scheme-abandoned"
                                     @click="outcome = 'abandoned'"
-                                    >Abandon it</Button
+                                    >{{ isOpp ? 'Discarded it' : 'Abandon it' }}</Button
                                 >
                             </div>
                             <div v-if="outcome === 'scored'" class="flex items-center gap-1 text-sm">
@@ -241,7 +252,7 @@ function submit() {
 
                     <section v-if="canPick" class="space-y-1">
                         <p class="text-sm font-medium">
-                            Your next scheme<span v-if="mustPick" class="font-normal text-muted-foreground"> (choose one)</span>
+                            {{ pickLabel }}<span v-if="mustPick" class="font-normal text-muted-foreground"> (choose one)</span>
                         </p>
                         <div class="flex flex-wrap gap-1" role="radiogroup" aria-label="Next scheme">
                             <Button
@@ -258,7 +269,7 @@ function submit() {
                         </div>
                     </section>
                     <SchemeSetupFields
-                        v-if="canPick && nextScheme?.requirements?.length"
+                        v-if="!isOpp && canPick && nextScheme?.requirements?.length"
                         v-model:model="setupModel"
                         v-model:marker="setupMarker"
                         v-model:terrain="setupTerrain"

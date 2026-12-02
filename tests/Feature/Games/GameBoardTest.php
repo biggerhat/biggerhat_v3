@@ -1036,11 +1036,17 @@ it('gives the end-of-turn window what it needs for the sides the viewer scores f
             ->missing('game_info.scoring.2'));
 });
 
-it('scores a solo game\'s second side on the play screen, not in the end-of-turn window', function () {
+it('scores a solo game\'s second side too, without showing which scheme it holds', function () {
     [$game] = boardGame($a = User::factory()->create(), User::factory()->create(), solo: true);
+    $secret = \App\Models\Scheme::factory()->create(['name' => 'Hidden Plan']);
+    $game->players()->where('slot', 2)->update(['current_scheme_id' => $secret->id, 'scheme_pool' => [$secret->id]]);
 
     $this->actingAs($a)->get(route('games.board', $game->uuid))
-        ->assertInertia(fn (Assert $page) => $page->where('game_info.scoring.1.supported', true)->where('game_info.scoring.2.supported', false));
+        ->assertInertia(fn (Assert $page) => $page
+            ->where('game_info.scoring.1.opponent', false)
+            ->where('game_info.scoring.2.opponent', true)
+            ->where('game_info.scoring.2.scheme', null)
+            ->where('game_info.scoring.2.pool.0.name', 'Hidden Plan'));
 });
 
 it('gives the end-of-turn window the setup a scheme asks for, the markers, and what the other player last revealed', function () {
@@ -1123,11 +1129,12 @@ it('tells the Game tab how the game ended, and who has asked to finish it early'
         ->assertInertia(fn (Assert $page) => $page->where('game.status', 'completed')->where('game_info.ending.finished', true)->where('game_info.ending.status', 'completed'));
 });
 
-it('does not offer a solo game\'s finish on the board', function () {
+it('offers a solo game\'s finish on the board, which ends it at once', function () {
     [$game] = boardGame($a = User::factory()->create(), User::factory()->create(), solo: true);
 
     $this->actingAs($a)->get(route('games.board', $game->uuid))
-        ->assertInertia(fn (Assert $page) => $page->where('game_info.ending.can_finish', false));
+        ->assertInertia(fn (Assert $page) => $page->where('game_info.ending.can_finish', true)->where('game_info.ending.solo', true));
+    $this->actingAs($a)->postJson(route('games.play.complete', $game->uuid))->assertOk()->assertJsonPath('game_complete', true);
 });
 
 it('offers the turn that just finished for correction, and the schemes a wrong pick can be changed to', function () {

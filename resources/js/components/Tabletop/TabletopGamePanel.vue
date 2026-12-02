@@ -7,7 +7,7 @@ import type { SideScoring } from '@/components/Tabletop/BoardTurnDialog.vue';
 
 export type Ending =
     | { finished: true; status: string; tie: boolean; winner_slot: number | null }
-    | { finished: false; can_finish: boolean; mine_done: boolean; theirs_done: boolean };
+    | { finished: false; can_finish: boolean; solo?: boolean; mine_done: boolean; theirs_done: boolean };
 
 /** What a game tells the Game tab. Without it (the sandbox) the panel is a set of counters for this device. */
 export interface GameTabInfo {
@@ -137,9 +137,6 @@ const stepTurn = (by: number) => (counters.value.turn = Math.max(1, Math.min(9, 
                         >The other player has asked to finish.</span
                     >
                 </template>
-                <p v-else-if="info.sides.length && summaryUrl" class="text-xs text-muted-foreground">
-                    A solo game is finished on the play screen, which asks for your opponent's last scheme first.
-                </p>
                 <Button size="sm" variant="ghost" class="text-destructive" data-testid="game-abandon-open" @click="emit('abandon')"
                     >Abandon game</Button
                 >

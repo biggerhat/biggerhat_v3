@@ -2440,6 +2440,7 @@ function tokenFromCard(c: CharacterOption, at: { x: number; y: number }) {
         peon: c.station === 'peon',
         ...(c.ignores?.length ? { ignores: [...c.ignores] } : {}),
         ...(c.effects && (c.effects.moves.length || c.effects.auras.length) ? { cardEffects: c.effects } : {}),
+        ...(c.hand?.length ? { hand: c.hand } : {}),
         info: { health: c.health, maxHealth: c.health, tokens: [] },
         card: {
             faction: c.faction_key,

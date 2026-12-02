@@ -107,6 +107,8 @@ class CharacterSearch
             'ignores' => TerrainDefaults::for($c, $upgrades),
             // what its card lets a move ignore for one action, and the terrain areas it creates (offered in its panel)
             'effects' => CardEffects::for($c, $upgrades),
+            // the hand-size effects it carries (Arcane Reservoir), which the practice Fate deck adds up for each side
+            'hand' => CardEffects::handSize($c, $upgrades),
         ];
     }
 }

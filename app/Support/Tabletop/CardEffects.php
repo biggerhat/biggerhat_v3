@@ -108,6 +108,28 @@ class CardEffects
         return ['moves' => $moves, 'auras' => $auras];
     }
 
+    /**
+     * The hand-size effects on a model's abilities and its upgrades' (Arcane Reservoir: +1 to the owner), for the sandbox's practice deck,
+     * which has no game to read them from. A game reads them itself ({@see HandSize::deltas()}).
+     *
+     * @param  iterable<Upgrade>  $upgrades
+     * @return list<array{delta: int, applies_to: string, stacks: bool}>
+     */
+    public static function handSize(Character $character, iterable $upgrades = []): array
+    {
+        $sources = collect($character->abilities);
+        foreach ($upgrades as $upgrade) {
+            $sources = $sources->concat($upgrade->abilities);
+        }
+
+        return $sources
+            ->flatMap(fn ($ability) => collect($ability->effects ?? []))
+            ->filter(fn ($effect) => ($effect['type'] ?? null) === Effects::HAND_SIZE)
+            ->map(fn ($effect) => ['delta' => (int) $effect['delta'], 'applies_to' => $effect['applies_to'] ?? 'self', 'stacks' => (bool) ($effect['stacks'] ?? false)])
+            ->values()
+            ->all();
+    }
+
     /** Whether there is anything to offer: the board skips the section (and the payload) when there is not. */
     public static function isEmpty(array $effects): bool
     {

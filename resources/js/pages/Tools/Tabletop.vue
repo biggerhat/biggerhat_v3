@@ -8,13 +8,14 @@ import { useLocalFate } from '@/composables/useLocalFate';
 import { useConfirm } from '@/composables/useConfirm';
 import { useToast } from '@/composables/useToast';
 import type { RequestPayload } from '@inertiajs/core';
+import { handBonuses } from '@/lib/fate/fate';
 import type { MarkerOption, ModelInfo, TerrainPiece, Token } from '@/lib/tabletop/geometry';
 import type { SharedData } from '@/types';
 import type { SavedLayout } from '@/lib/tabletop/layouts';
 import { sampleTerrain } from '@/lib/tabletop/sampleTable';
 import { Head, Link, router, usePage } from '@inertiajs/vue3';
 import { useDebounceFn, useEventListener } from '@vueuse/core';
-import { computed, onBeforeUnmount, onMounted, ref, watch } from 'vue';
+import { computed, onBeforeUnmount, onMounted, ref, watch, watchEffect } from 'vue';
 
 const props = defineProps<{
     markers: MarkerOption[];
@@ -188,6 +189,7 @@ const replaceCharacter = (id: string, c: CharacterOption) =>
                   peon: c.station === 'peon',
                   ignores: c.ignores?.length ? [...c.ignores] : undefined,
                   cardEffects: c.effects && (c.effects.moves.length || c.effects.auras.length) ? c.effects : undefined,
+                  hand: c.hand?.length ? c.hand : undefined,
                   info: { tokens: [], ...t.info, maxHealth: c.health, health: Math.min(t.info?.health ?? c.health, c.health) },
                   card: {
                       faction: c.faction_key,
@@ -207,6 +209,17 @@ const killChange = (id: string, killed: boolean) =>
 const remove = (id: string) => (tokens.value = tokens.value.filter((t) => t.id !== id));
 /** A practice Fate deck for the table (not a game's: nobody to hide a hand from). */
 const fate = useLocalFate();
+// Arcane Reservoir and the like: the hand limit of each side follows the living models on the table (Blue is slot 1, Red slot 2)
+watchEffect(() =>
+    fate.setHandBonuses(
+        handBonuses(
+            [1, 2],
+            tokens.value
+                .filter((t) => t.hand?.length && !t.killed && (t.side === 'a' || t.side === 'b'))
+                .map((t) => ({ slot: t.side === 'a' ? 1 : 2, effects: t.hand! })),
+        ),
+    ),
+);
 const reset = () => {
     fate.reset();
     tokens.value = [];

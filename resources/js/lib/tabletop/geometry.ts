@@ -115,6 +115,8 @@ export interface Token {
     ignores?: string[];
     /** What its card lets the board offer: terrain ignored for one action, and areas it creates (resolved on the server when the model is added). */
     cardEffects?: CardEffects;
+    /** Hand-size effects on its card (Arcane Reservoir), which the sandbox's practice Fate deck adds up for its side. */
+    hand?: { delta: number; applies_to: string; stacks: boolean }[];
 }
 
 /**

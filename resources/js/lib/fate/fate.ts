@@ -17,6 +17,37 @@ export const BLACK_JOKER = 53;
 export const HAND_MAX = 7;
 /** A player's own limit can go one above the game's (the Arcane Reservoir: draw up to 8). */
 export const HAND_EXTRA = 1;
+
+/** A hand-size effect on a card (Arcane Reservoir: +1 to its owner; Unseen Manipulator: -1 to the opponent). */
+export interface HandEffect {
+    delta: number;
+    applies_to: 'self' | 'opponent' | string;
+    stacks: boolean;
+}
+
+/**
+ * The change to each side's hand limit from the hand-size effects of the models on the table, by slot: `owners[i]` is the slot of the
+ * player whose model carries `effects[i]`. Pooled as the server does (App\Support\Tabletop\HandSize): of the effects that do not stack only the
+ * strongest increase and the strongest decrease count; those that stack add.
+ */
+export function handBonuses(slots: number[], models: { slot: number; effects: HandEffect[] }[]): Record<number, number> {
+    const out: Record<number, number> = {};
+    for (const target of slots) {
+        let best = 0;
+        let worst = 0;
+        let added = 0;
+        for (const m of models) {
+            for (const e of m.effects) {
+                if (!(e.applies_to === 'opponent' ? m.slot !== target : m.slot === target)) continue;
+                if (e.stacks) added += e.delta;
+                else if (e.delta > 0) best = Math.max(best, e.delta);
+                else worst = Math.min(worst, e.delta);
+            }
+        }
+        out[target] = best + worst + added;
+    }
+    return out;
+}
 export const FLIP_MAX = 4;
 export const MAX_AT_ONCE = 20;
 export const SUITS = ['rams', 'masks', 'tomes', 'crows'] as const;
@@ -293,6 +324,9 @@ export function createLocalFate(
     names: Record<number, string> = { 1: 'Blue', 2: 'Red' },
     handMax: number = HAND_MAX,
 ) {
+    // what the models on the table add to or take from each side's limit (set by the sandbox; not part of the saved deck)
+    let bonuses: Record<number, number> = {};
+    const maxOf = (slot: number) => Math.max(1, handMax + (bonuses[slot] ?? 0));
     let rows: Row[] = [];
     let flips: Flip[] = [];
     let nextFlip = 1;
@@ -403,7 +437,9 @@ export function createLocalFate(
                 slot,
                 deck_count: zone(slot, 'deck').length,
                 hand_count: zone(slot, 'hand').length,
-                over_max: Math.max(0, zone(slot, 'hand').length - handMax),
+                hand_max: maxOf(slot),
+                ...(bonuses[slot] ? { hand_bonus: bonuses[slot] } : {}),
+                over_max: Math.max(0, zone(slot, 'hand').length - maxOf(slot)),
                 discard: zone(slot, 'discard').map((r) => r.card),
                 removed: zone(slot, 'removed').map((r) => r.card),
                 // the sandbox is one person at one table: every hand is theirs
@@ -493,8 +529,8 @@ export function createLocalFate(
             const discard = (b.discard as number[]) ?? [];
             for (const r of discard.length ? inZone(slot, ['hand'], discard) : []) move(r, 'discard', bottom(slot, 'discard'));
             // the player's own hand limit (a master can lower it), else the game's
-            const limit =
-                b.max === undefined || b.max === null ? handMax : Math.max(1, Math.min(handMax + HAND_EXTRA, Math.trunc(Number(b.max)) || handMax));
+            const own = maxOf(slot);
+            const limit = b.max === undefined || b.max === null ? own : Math.max(1, Math.min(own + HAND_EXTRA, Math.trunc(Number(b.max)) || own));
             if (b.shuffle) reshuffle(slot);
             const room = limit - zone(slot, 'hand').length;
             return { drawn: room > 0 ? drawInto(slot, room) : [] };
@@ -767,6 +803,12 @@ export function createLocalFate(
     return {
         state: (): FateState => {
             return state();
+        },
+        /** What the models on the table add to each side's hand limit (see handBonuses). Answers whether anything changed. */
+        setHandBonuses(next: Record<number, number>): boolean {
+            const same = slots.every((slot) => (next[slot] ?? 0) === (bonuses[slot] ?? 0));
+            bonuses = { ...next };
+            return !same;
         },
         reset() {
             rows = [];

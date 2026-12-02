@@ -11,6 +11,7 @@ import {
     cardValue,
     createLocalFate,
     describeFate,
+    handBonuses,
     legalChoices,
 } from './fate.ts';
 
@@ -392,4 +393,44 @@ test("peek and arrange can be about the other player's deck, which can never sen
     assert.deepEqual(theirs.discard, [b]);
     assert.equal(fate.act('peek', { slot: 2, n: 1 }).peeked[0] === a, false);
     assert.ok(fate.log().some((l) => /rearranged the top 2 cards of Red's deck/.test(l.text)));
+});
+
+test('hand-size effects of the models on the table: pooled per side, and the practice deck refills to the new limit', () => {
+    const reservoir = { delta: 1, applies_to: 'self', stacks: false };
+    const unseen = { delta: -1, applies_to: 'opponent', stacks: false };
+    // two copies of +1 are +1; the opponent's -1 reaches the other side
+    const bonuses = handBonuses(
+        [1, 2],
+        [
+            { slot: 1, effects: [reservoir] },
+            { slot: 1, effects: [reservoir] },
+            { slot: 2, effects: [unseen] },
+        ],
+    );
+    // Blue: +1 from the reservoirs, -1 from Red's Unseen Manipulator; Red: nothing aimed at it
+    assert.deepEqual(bonuses, { 1: 0, 2: 0 });
+    assert.deepEqual(
+        handBonuses(
+            [1, 2],
+            [
+                {
+                    slot: 1,
+                    effects: [
+                        { ...reservoir, stacks: true },
+                        { ...reservoir, stacks: true },
+                    ],
+                },
+            ],
+        ),
+        { 1: 2, 2: 0 },
+    );
+
+    const fate = local();
+    assert.equal(fate.setHandBonuses({ 1: 1, 2: 0 }), true);
+    assert.equal(fate.setHandBonuses({ 1: 1, 2: 0 }), false);
+    const state = fate.act('refill', { slot: 1, discard: [] }).state;
+    assert.equal(state.players[0].hand_max, HAND_MAX + 1);
+    assert.equal(state.players[0].hand_bonus, 1);
+    assert.equal(state.players[0].hand_count, HAND_MAX + 1);
+    assert.equal(state.players[1].hand_max, HAND_MAX);
 });

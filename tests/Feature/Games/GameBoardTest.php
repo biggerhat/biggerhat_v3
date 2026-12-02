@@ -1015,3 +1015,30 @@ it('gives the board each player\'s crew card, to show above their crew', functio
             ->where('crew_cards.1.front_image', 'upgrades/march-front.png')
             ->missing('crew_cards.2'));
 });
+
+it('gives the end-of-turn window what it needs for the sides the viewer scores for', function () {
+    [$a, $b] = [User::factory()->create(), User::factory()->create()];
+    [$game] = boardGame($a, $b);
+    $first = \App\Models\Scheme::factory()->create(['name' => 'Search the Ruins']);
+    $next = \App\Models\Scheme::factory()->create(['name' => 'Bury the Evidence']);
+    $game->players()->where('slot', 1)->update(['current_scheme_id' => $first->id, 'scheme_pool' => [$next->id]]);
+    $player = $game->players()->where('slot', 1)->first();
+    \App\Models\GameTurn::create(['game_id' => $game->id, 'turn_number' => 1, 'game_player_id' => $player->id, 'scheme_action' => 'scored', 'strategy_points' => 2, 'strategy_bonus_used' => true, 'scheme_points' => 2, 'points_scored' => 4]);
+
+    $this->actingAs($a)->get(route('games.board', $game->uuid))
+        ->assertInertia(fn (Assert $page) => $page
+            ->where('game_info.scoring.1.scheme.name', 'Search the Ruins')
+            ->where('game_info.scoring.1.pool.0.name', 'Bury the Evidence')
+            ->where('game_info.scoring.1.scheme_points', 2)
+            ->where('game_info.scoring.1.bonus_used', true)
+            ->where('game_info.scoring.1.supported', true)
+            // the other player's side is not the viewer's to score
+            ->missing('game_info.scoring.2'));
+});
+
+it('scores a solo game\'s second side on the play screen, not in the end-of-turn window', function () {
+    [$game] = boardGame($a = User::factory()->create(), User::factory()->create(), solo: true);
+
+    $this->actingAs($a)->get(route('games.board', $game->uuid))
+        ->assertInertia(fn (Assert $page) => $page->where('game_info.scoring.1.supported', true)->where('game_info.scoring.2.supported', false));
+});

@@ -1,0 +1,229 @@
+<script setup lang="ts">
+import { Button } from '@/components/ui/button';
+import { Dialog, DialogContent, DialogDescription, DialogFooter, DialogHeader, DialogTitle } from '@/components/ui/dialog';
+import { computed, ref, watch } from 'vue';
+
+/**
+ * End of turn, on the table: what each player scores for the turn and what happens to the scheme they hold (stand on it, abandon it, or
+ * score it and take the next one), so nobody has to leave the board for the play screen. It sends the same thing the play screen's Submit
+ * Turn does; the rules (a 6 VP scheme limit, the strategy bonus once a game, a scored scheme needing its successor) are kept by the server and
+ * mirrored here so the buttons only offer what will be accepted.
+ */
+export interface SideScoring {
+    scheme: { id: number; name: string } | null;
+    pool: { id: number; name: string }[];
+    scheme_points: number;
+    bonus_used: boolean;
+    turn_complete: boolean;
+    last_turn: boolean;
+    supported: boolean;
+}
+export interface TurnSubmission {
+    slot: number;
+    strategy_points: number;
+    strategy_bonus_used: boolean;
+    scheme_points: number;
+    scheme_action: 'scored' | 'held' | 'discarded';
+    next_scheme_id: number | null;
+}
+
+const props = defineProps<{
+    open: boolean;
+    /** The sides the viewer scores for, by slot. */
+    scoring: Record<number, SideScoring>;
+    names: Record<number, string>;
+    turn: number | null;
+    /** The side to open on. */
+    startSlot: number | null;
+    busy?: boolean;
+}>();
+const emit = defineEmits<{ 'update:open': [open: boolean]; submit: [turn: TurnSubmission] }>();
+
+const SCHEME_CAP = 6;
+const chosenSlot = ref<number | null>(null);
+const strategy = ref(0);
+const outcome = ref<'scored' | 'held' | 'abandoned'>('held');
+const schemePoints = ref(1);
+const nextId = ref<number | null>(null);
+
+/** The sides that can be scored here and have not been yet this turn. */
+const sides = computed(() =>
+    Object.keys(props.scoring)
+        .map(Number)
+        .filter((s) => props.scoring[s].supported && !props.scoring[s].turn_complete),
+);
+const side = computed(() => (chosenSlot.value === null ? null : (props.scoring[chosenSlot.value] ?? null)));
+const left = computed(() => (side.value ? Math.max(0, SCHEME_CAP - side.value.scheme_points) : 0));
+const hasScheme = computed(() => !!side.value?.scheme);
+/** The next scheme is taken from the pool; it is the successor of the one that was held. */
+const mustPick = computed(() => {
+    const s = side.value;
+    if (!s || !s.scheme || !s.pool.length) return false;
+    if (outcome.value === 'abandoned') return true;
+    return outcome.value === 'scored' && !s.last_turn && s.scheme_points + schemePoints.value < SCHEME_CAP;
+});
+const canPick = computed(() => outcome.value !== 'held' && !!side.value?.pool.length && hasScheme.value);
+const ready = computed(() => !!side.value && (!mustPick.value || nextId.value !== null));
+
+function reset() {
+    strategy.value = 0;
+    outcome.value = 'held';
+    schemePoints.value = 1;
+    nextId.value = null;
+}
+watch(
+    () => props.open,
+    (open) => {
+        if (!open) return;
+        chosenSlot.value = props.startSlot !== null && sides.value.includes(props.startSlot) ? props.startSlot : (sides.value[0] ?? null);
+        reset();
+    },
+);
+watch(chosenSlot, reset);
+watch(outcome, (o) => {
+    if (o === 'held') nextId.value = null;
+});
+
+function submit() {
+    if (!side.value || chosenSlot.value === null || !ready.value) return;
+    const scored = outcome.value === 'scored';
+    emit('submit', {
+        slot: chosenSlot.value,
+        strategy_points: strategy.value,
+        strategy_bonus_used: strategy.value === 2,
+        scheme_points: scored ? schemePoints.value : 0,
+        scheme_action: scored ? 'scored' : outcome.value === 'abandoned' ? 'discarded' : 'held',
+        next_scheme_id: outcome.value === 'held' ? null : nextId.value,
+    });
+}
+</script>
+
+<template>
+    <Dialog :open="open" @update:open="emit('update:open', $event)">
+        <DialogContent class="max-w-md">
+            <div data-testid="turn-dialog" class="contents">
+                <DialogHeader>
+                    <DialogTitle>End of turn{{ turn ? ` ${turn}` : '' }}</DialogTitle>
+                    <DialogDescription>
+                        Say what you scored and what happens to your scheme. When both players have done this, the next turn begins.
+                    </DialogDescription>
+                </DialogHeader>
+
+                <p v-if="!sides.length" class="text-sm text-muted-foreground" data-testid="turn-dialog-none">
+                    Nothing left to score here this turn. A solo opponent is scored on the play screen.
+                </p>
+                <template v-else>
+                    <div v-if="sides.length > 1" class="flex flex-wrap items-center gap-1" role="group" aria-label="Scoring for">
+                        <span class="text-xs text-muted-foreground">Scoring for</span>
+                        <Button
+                            v-for="s in sides"
+                            :key="s"
+                            size="sm"
+                            :variant="s === chosenSlot ? 'default' : 'outline'"
+                            :aria-pressed="s === chosenSlot"
+                            @click="chosenSlot = s"
+                            >{{ names[s] ?? `Player ${s}` }}</Button
+                        >
+                    </div>
+                    <p v-else-if="chosenSlot !== null" class="text-sm font-medium">{{ names[chosenSlot] ?? `Player ${chosenSlot}` }}</p>
+
+                    <section class="space-y-1">
+                        <p class="text-sm font-medium">Strategy</p>
+                        <div class="flex flex-wrap gap-1" role="radiogroup" aria-label="Strategy VP this turn">
+                            <Button
+                                v-for="n in [0, 1, 2]"
+                                :key="n"
+                                size="sm"
+                                :variant="strategy === n ? 'default' : 'outline'"
+                                :disabled="n === 2 && side?.bonus_used"
+                                role="radio"
+                                :aria-checked="strategy === n"
+                                :data-testid="`turn-strategy-${n}`"
+                                @click="strategy = n"
+                                >{{ n }} VP{{ n === 2 ? ' (bonus)' : '' }}</Button
+                            >
+                        </div>
+                        <p v-if="side?.bonus_used" class="text-xs text-muted-foreground">The strategy bonus has been used this game.</p>
+                    </section>
+
+                    <section class="space-y-1">
+                        <p class="text-sm font-medium">
+                            Scheme<span v-if="side?.scheme" class="font-normal text-muted-foreground">: {{ side.scheme.name }}</span>
+                        </p>
+                        <p v-if="!hasScheme" class="text-xs text-muted-foreground">No scheme is held.</p>
+                        <template v-else>
+                            <div class="flex flex-wrap gap-1" role="radiogroup" aria-label="What happens to the scheme">
+                                <Button
+                                    size="sm"
+                                    :variant="outcome === 'scored' ? 'default' : 'outline'"
+                                    :disabled="left === 0"
+                                    role="radio"
+                                    :aria-checked="outcome === 'scored'"
+                                    data-testid="turn-scheme-scored"
+                                    @click="outcome = 'scored'"
+                                    >Scored</Button
+                                >
+                                <Button
+                                    size="sm"
+                                    :variant="outcome === 'held' ? 'default' : 'outline'"
+                                    role="radio"
+                                    :aria-checked="outcome === 'held'"
+                                    data-testid="turn-scheme-held"
+                                    @click="outcome = 'held'"
+                                    >Stand on it</Button
+                                >
+                                <Button
+                                    size="sm"
+                                    :variant="outcome === 'abandoned' ? 'default' : 'outline'"
+                                    :disabled="!side?.pool.length"
+                                    role="radio"
+                                    :aria-checked="outcome === 'abandoned'"
+                                    data-testid="turn-scheme-abandoned"
+                                    @click="outcome = 'abandoned'"
+                                    >Abandon it</Button
+                                >
+                            </div>
+                            <div v-if="outcome === 'scored'" class="flex items-center gap-1 text-sm">
+                                <span class="text-muted-foreground">Scheme VP</span>
+                                <Button
+                                    v-for="n in [1, 2].filter((x) => x <= left)"
+                                    :key="n"
+                                    size="sm"
+                                    :variant="schemePoints === n ? 'default' : 'outline'"
+                                    :data-testid="`turn-scheme-vp-${n}`"
+                                    @click="schemePoints = n"
+                                    >{{ n }}</Button
+                                >
+                                <span class="text-xs text-muted-foreground">({{ left }} of {{ SCHEME_CAP }} left)</span>
+                            </div>
+                        </template>
+                    </section>
+
+                    <section v-if="canPick" class="space-y-1">
+                        <p class="text-sm font-medium">
+                            Your next scheme<span v-if="mustPick" class="font-normal text-muted-foreground"> (choose one)</span>
+                        </p>
+                        <div class="flex flex-wrap gap-1" role="radiogroup" aria-label="Next scheme">
+                            <Button
+                                v-for="p in side?.pool"
+                                :key="p.id"
+                                size="sm"
+                                :variant="nextId === p.id ? 'default' : 'outline'"
+                                role="radio"
+                                :aria-checked="nextId === p.id"
+                                data-testid="turn-next-scheme"
+                                @click="nextId = nextId === p.id ? null : p.id"
+                                >{{ p.name }}</Button
+                            >
+                        </div>
+                    </section>
+                </template>
+
+                <DialogFooter>
+                    <Button variant="outline" @click="emit('update:open', false)">Not yet</Button>
+                    <Button :disabled="busy || !ready" data-testid="turn-dialog-submit" @click="submit">Score the turn</Button>
+                </DialogFooter>
+            </div>
+        </DialogContent>
+    </Dialog>
+</template>

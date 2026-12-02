@@ -1,7 +1,8 @@
 <script setup lang="ts">
 import { Button } from '@/components/ui/button';
 import { Minus, Plus, RotateCcw } from 'lucide-vue-next';
-import { ref, watch } from 'vue';
+import { computed, ref, watch } from 'vue';
+import type { SideScoring } from '@/components/Tabletop/BoardTurnDialog.vue';
 
 /** What a game tells the Game tab. Without it (the sandbox) the panel is a set of counters for this device. */
 export interface GameTabInfo {
@@ -11,9 +12,19 @@ export interface GameTabInfo {
     sides: { slot: number; label: string; points: number; soulstones: number; scheme: string | null }[];
     /** The pool the schemes are chosen from. */
     schemes: { id: number; name: string }[];
+    /** What ending the turn needs, for each side the viewer scores for (a game in progress). */
+    scoring?: Record<number, SideScoring>;
 }
 
-defineProps<{ info?: GameTabInfo | null; sideNames: { a: string; b: string } }>();
+const props = defineProps<{ info?: GameTabInfo | null; sideNames: { a: string; b: string } }>();
+const emit = defineEmits<{ endTurn: [slot: number] }>();
+/** The sides that can score this turn here (not yet scored; a solo opponent is scored on the play screen). */
+const toScore = computed(() =>
+    Object.entries(props.info?.scoring ?? {})
+        .filter(([, s]) => s.supported && !s.turn_complete)
+        .map(([slot]) => Number(slot)),
+);
+const scored = computed(() => Object.values(props.info?.scoring ?? {}).some((s) => s.supported && s.turn_complete));
 
 const KEY = 'tabletop-counters-v1';
 interface Counters {
@@ -75,6 +86,12 @@ const stepTurn = (by: number) => (counters.value.turn = Math.max(1, Math.min(9, 
                 <ul class="flex flex-wrap gap-1">
                     <li v-for="s in info.schemes" :key="s.id" class="rounded-full border px-2 py-0.5 text-xs">{{ s.name }}</li>
                 </ul>
+            </div>
+            <div v-if="toScore.length || scored" class="space-y-1" data-testid="end-turn">
+                <Button v-if="toScore.length" size="sm" data-testid="end-turn-open" @click="emit('endTurn', toScore[0])"
+                    >End my turn: score and choose a scheme</Button
+                >
+                <p v-else class="text-xs text-muted-foreground">You have scored this turn. The next turn begins when the other player has too.</p>
             </div>
             <p class="text-xs text-muted-foreground">
                 Points, soulstones and schemes are changed on the play screen; this tab shows them beside the table.

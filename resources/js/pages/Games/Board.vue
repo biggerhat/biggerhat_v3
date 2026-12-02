@@ -1,5 +1,7 @@
 <script setup lang="ts">
 import FateDock from '@/components/Fate/FateDock.vue';
+import FateTurnPrompt from '@/components/Fate/FateTurnPrompt.vue';
+import BoardTurnDialog, { type SideScoring, type TurnSubmission } from '@/components/Tabletop/BoardTurnDialog.vue';
 import GameCrewUpgrades from '@/components/Game/GameCrewUpgrades.vue';
 import GameReplaceDialog from '@/components/Game/GameReplaceDialog.vue';
 import GameReplaceOnDeathDialog from '@/components/Game/GameReplaceOnDeathDialog.vue';
@@ -122,6 +124,7 @@ const props = defineProps<{
         points: Record<number, number>;
         schemes: { id: number; name: string }[];
         mine: Record<number, string | null>;
+        scoring?: Record<number, SideScoring>;
     };
     models: BoardModel[];
     /** Each player's crew card (their active crew upgrade), by slot. */
@@ -404,6 +407,7 @@ const gameTabInfo = computed(() => ({
         scheme: props.game_info?.mine?.[p.slot] ?? null,
     })),
     schemes: props.game_info?.schemes ?? [],
+    scoring: props.game_info?.scoring ?? {},
 }));
 const soulstones = ref<Record<number, number>>(Object.fromEntries(props.players.map((p) => [p.slot, p.soulstone_pool ?? 0])));
 const deathOpen = ref(false);
@@ -612,6 +616,38 @@ function replaceWith(character: { id: number }) {
             },
         },
     );
+}
+
+// End of turn, scored on the table: strategy VP, what happens to the scheme, the next scheme. The same request the play screen's Submit Turn sends.
+const turnDialog = ref(false);
+const turnDialogSlot = ref<number | null>(null);
+const turnScoring = ref(false);
+const openTurnDialog = (slot: number) => {
+    turnDialogSlot.value = slot;
+    turnDialog.value = true;
+};
+async function submitTurn(t: TurnSubmission) {
+    if (props.read_only) return;
+    turnScoring.value = true;
+    const res = await gameApi.post<{ error?: string; both_done?: boolean; game_complete?: boolean }>(
+        route('games.play.turns.store', props.game.uuid),
+        {
+            strategy_points: t.strategy_points,
+            strategy_bonus_used: t.strategy_bonus_used,
+            scheme_points: t.scheme_points,
+            scheme_action: t.scheme_action,
+            next_scheme_id: t.next_scheme_id,
+            ...(props.game.is_solo ? { slot: t.slot } : {}),
+        },
+    );
+    turnScoring.value = false;
+    if (!res.ok) {
+        toast.error(res.data.error ?? 'The turn could not be scored.');
+        return;
+    }
+    turnDialog.value = false;
+    toast.success(res.data.both_done ? 'Turn scored. The next turn begins.' : 'Turn scored. Waiting for the other player.');
+    router.reload({ only: ['game_info', 'turn', 'models', 'game'] });
 }
 
 // The turn bar: pass, and choose initiative (the server keeps the rules)
@@ -909,7 +945,19 @@ function moved(t: Token) {
             @rotate="variantChanged((variant + 1) % 4)"
             @type="chooseType"
         />
+        <!-- a new turn: the start phase asks what to discard, then draws -->
+        <FateTurnPrompt :feed="fate" :turn="turn?.turn ?? null" :names="fateNames" :read-only="read_only" />
+        <BoardTurnDialog
+            v-model:open="turnDialog"
+            :scoring="game_info?.scoring ?? {}"
+            :names="Object.fromEntries(players.map((p) => [p.slot, p.name]))"
+            :turn="turn?.turn ?? null"
+            :start-slot="turnDialogSlot"
+            :busy="turnScoring"
+            @submit="submitTurn"
+        />
         <TabletopBoard
+            @end-turn="openTurnDialog"
             :crew-cards="crew_cards"
             :can-attach="canAttach"
             :is-campaign="!!game.is_campaign"

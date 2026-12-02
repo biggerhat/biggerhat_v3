@@ -22,6 +22,7 @@ use App\Models\Character;
 use App\Models\Game;
 use App\Models\GameCrewMember;
 use App\Models\GamePlayer;
+use App\Models\GameTurn;
 use App\Models\Marker;
 use App\Models\Scheme;
 use App\Models\Upgrade;
@@ -157,12 +158,49 @@ class GameBoardController extends Controller
         }
 
         return [
+            'scoring' => $readOnly ? (object) [] : $this->scoring($game, array_keys($mine)),
             'strategy' => $game->strategy?->name,
             'points' => $game->players->mapWithKeys(fn (GamePlayer $p) => [$p->slot => (int) $p->total_points])->all(),
             'schemes' => Scheme::query()->whereIn('id', $game->scheme_pool ?? [])->orderBy('name')->get(['id', 'name'])
                 ->map(fn (Scheme $s) => ['id' => $s->id, 'name' => $s->name])->all(),
             'mine' => $mine,
         ];
+    }
+
+    /**
+     * What the end-of-turn window needs for each side the viewer controls: the scheme held, the pool the next one comes from, how much of the
+     * 6 VP scheme limit is used, whether the once-a-game strategy bonus is spent, and whether the side has already scored this turn. Only
+     * while the game is in progress. A solo game's second side is scored on the play screen (its scheme has to be identified first).
+     *
+     * @param  list<int>  $slots
+     * @return array<int, array{scheme: array{id: int, name: string}|null, pool: list<array{id: int, name: string}>, scheme_points: int, bonus_used: bool, turn_complete: bool, last_turn: bool, supported: bool}>|object
+     */
+    private function scoring(Game $game, array $slots): array|object
+    {
+        if ($game->status !== GameStatusEnum::InProgress || $slots === []) {
+            return (object) [];
+        }
+        $players = $game->players->whereIn('slot', $slots);
+        $turns = GameTurn::query()->where('game_id', $game->id)->whereIn('game_player_id', $players->pluck('id'))
+            ->get(['game_player_id', 'scheme_points', 'strategy_points', 'strategy_bonus_used'])->groupBy('game_player_id');
+        $poolIds = $players->flatMap(fn (GamePlayer $p) => $p->scheme_pool ?? $game->scheme_pool ?? [])->unique()->values();
+        $schemes = Scheme::query()->whereIn('id', $poolIds)->orderBy('name')->get(['id', 'name'])->keyBy('id');
+        $out = [];
+        foreach ($players as $player) {
+            $mine = $turns->get($player->id, collect());
+            $out[$player->slot] = [
+                'scheme' => $player->currentScheme ? ['id' => $player->currentScheme->id, 'name' => $player->currentScheme->name] : null,
+                'pool' => collect($player->scheme_pool ?? $game->scheme_pool ?? [])->map(fn ($id) => $schemes->get($id))->filter()
+                    ->map(fn (Scheme $s) => ['id' => $s->id, 'name' => $s->name])->values()->all(),
+                'scheme_points' => (int) $mine->sum('scheme_points'),
+                'bonus_used' => $mine->contains(fn (GameTurn $t) => $t->strategy_bonus_used || $t->strategy_points > 1),
+                'turn_complete' => (bool) $player->is_turn_complete,
+                'last_turn' => $game->current_turn >= $game->max_turns,
+                'supported' => ! ($game->is_solo && $player->slot === 2),
+            ];
+        }
+
+        return $out;
     }
 
     /** Every crew member on the table, with the slot of the player who owns it. */

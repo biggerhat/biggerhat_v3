@@ -132,6 +132,17 @@ const setTotal = (f: FateFlip) => run('total', { flip: f.id, total: Number(total
 const modText = (m: number) => (m > 0 ? `+${m}` : m < 0 ? `${m}` : '0');
 const modWords = (m: number) => (m > 0 ? `+${m}` : m < 0 ? `${m}` : 'plain flip');
 
+/**
+ * One conflict, both players' flips in it: mine on the left and the other side's on the right, so the mat takes the room of one flip.
+ * A single column when only one side has flipped (or for someone watching, who has no side).
+ */
+const flipColumns = computed<FateFlip[][]>(() => {
+    const flips = state.value?.flips ?? [];
+    const mineFlips = flips.filter((f) => f.owner_slot === actingSlot.value);
+    const theirs = flips.filter((f) => f.owner_slot !== actingSlot.value);
+    return mineFlips.length && theirs.length ? [mineFlips, theirs] : [flips];
+});
+const twoSided = computed(() => flipColumns.value.length > 1);
 const revealed = (f: FateFlip) => (state.value?.conflict ?? []).filter((c) => c.flip_id === f.id);
 const isResult = (f: FateFlip, c: { owner_slot: number | null; card: number }) =>
     !!f.chosen && f.chosen.owner_slot === c.owner_slot && f.chosen.card === c.card;
@@ -330,7 +341,9 @@ const pileOpen = computed({
                     <span v-if="!p.hand_count" class="pl-0 text-xs text-muted-foreground">no cards</span>
                 </span>
                 <span class="text-xs text-muted-foreground">
-                    Hand <span data-testid="fate-hand-count">{{ p.hand_count }}/{{ p.hand_max ?? state.hand_max }}</span> · Deck {{ deckSize(p) }}
+                    Hand <span data-testid="fate-hand-count">{{ p.hand_count }}/{{ p.hand_max ?? state.hand_max }}</span> ·
+                    {{ controlled.length > 1 ? 'Deck' : 'Opp deck' }}
+                    {{ deckSize(p) }}
                 </span>
                 <button
                     v-if="p.discard.length"
@@ -372,7 +385,7 @@ const pileOpen = computed({
                             >{{ deckSize(mine) }}</span
                         >
                     </button>
-                    <span class="text-[0.7rem] uppercase tracking-wide text-muted-foreground">Deck</span>
+                    <span class="text-[0.7rem] uppercase tracking-wide text-muted-foreground">{{ controlled.length > 1 ? 'Deck' : 'My deck' }}</span>
                     <span class="-mt-1 text-center text-[0.65rem] leading-tight text-muted-foreground" data-testid="fate-draw-hint">tap to draw</span>
                 </div>
 
@@ -385,136 +398,149 @@ const pileOpen = computed({
                     <p v-if="!state.flips.length" class="rounded-md border border-dashed px-2 py-3 text-center text-xs text-muted-foreground">
                         Nothing flipped. Use +/- then Flip.
                     </p>
-                    <section
-                        v-for="f in state.flips"
-                        :key="f.id"
-                        class="space-y-1 rounded-md border bg-background/60 p-1.5"
-                        :data-testid="`fate-flip-${f.id}`"
-                    >
-                        <div class="flex flex-wrap items-baseline justify-between gap-x-2 text-xs">
-                            <span class="font-medium">{{ nameOf(f.owner_slot) }}</span>
-                            <span class="text-muted-foreground">{{ f.label ? `${f.label} · ` : '' }}{{ modWords(f.modifier) }}</span>
-                        </div>
-                        <div class="flex flex-wrap gap-1" data-testid="fate-conflict">
-                            <template v-for="c in revealed(f)" :key="`${c.owner_slot}-${c.card}`">
-                                <button
-                                    v-if="canChoose(f, c.card)"
-                                    type="button"
-                                    class="rounded-md focus-visible:outline focus-visible:outline-2 focus-visible:outline-primary"
-                                    data-testid="fate-choose"
-                                    :data-card="c.card"
-                                    :disabled="busy"
-                                    @click="chooseCard(f, c.card)"
-                                >
-                                    <FateCardFace
-                                        :card="c.card"
-                                        :joker-suit="c.joker_suit"
-                                        :highlight="isResult(f, c)"
-                                        :dim="!!f.chosen && !isResult(f, c)"
-                                        :note="isResult(f, c) ? undefined : 'take as the result'"
-                                    />
-                                </button>
-                                <FateCardFace
-                                    v-else
-                                    :card="c.card"
-                                    :joker-suit="c.joker_suit"
-                                    :highlight="isResult(f, c)"
-                                    :dim="f.chosen ? !isResult(f, c) : !f.legal.includes(c.card)"
-                                    data-testid="fate-conflict-card"
-                                    :data-card="c.card"
-                                />
-                            </template>
-                        </div>
-                        <label v-if="needsSuit(f)" class="flex items-center gap-2 text-xs">
-                            A Red Joker takes the suit
-                            <select v-model="jokerSuit" class="rounded-md border bg-background px-1.5 py-1" data-testid="fate-joker-suit">
-                                <option v-for="s in SUITS" :key="s" :value="s">{{ s }}</option>
-                            </select>
-                        </label>
-                        <p v-if="!f.chosen && f.owner_slot === actingSlot" class="text-xs text-muted-foreground" data-testid="fate-choose-hint">
-                            {{
-                                f.modifier > 0
-                                    ? 'Tap the card to take.'
-                                    : f.modifier < 0
-                                      ? 'The lowest counts (you pick between ties).'
-                                      : 'Tap the card.'
-                            }}
-                        </p>
-                        <p
-                            v-if="f.chosen && f.legal.length && f.owner_slot === actingSlot"
-                            class="text-xs text-muted-foreground"
-                            data-testid="fate-change-hint"
-                        >
-                            Tap another card to change your pick, until someone cheats or passes.
-                        </p>
-                        <p v-if="f.chosen" class="text-xs" data-testid="fate-result">
-                            Result <span class="font-semibold">{{ cardLabel(f.chosen.card) }}</span><span v-if="f.chosen.joker_suit">
-                                as {{ f.chosen.joker_suit }}</span
+                    <div class="grid gap-1.5" :class="twoSided ? 'grid-cols-2' : ''" data-testid="fate-flips">
+                        <div v-for="(column, ci) in flipColumns" :key="ci" class="min-w-0 space-y-1.5">
+                            <section
+                                v-for="f in column"
+                                :key="f.id"
+                                class="space-y-1 rounded-md border bg-background/60 p-1.5"
+                                :data-testid="`fate-flip-${f.id}`"
                             >
-                            <span v-if="f.cheaters.length" class="text-muted-foreground">
-                                · passed or cheated: {{ f.cheaters.map(nameOf).join(', ') }}</span
-                            >
-                            <span v-if="revealed(f).length > 1" class="text-muted-foreground" data-testid="fate-result-all">
-                                · Done discards all {{ revealed(f).length }} cards</span
-                            >
-                        </p>
-                        <div v-if="f.duel" class="space-y-1 text-xs" data-testid="fate-duel">
-                            <p class="font-medium">
-                                Opposed duel, {{ f.duel.role
-                                }}<span v-if="!f.duel.linked" class="font-normal text-muted-foreground"> (not yet resisted)</span>
-                            </p>
-                            <div v-if="f.chosen && f.owner_slot === actingSlot" class="flex flex-wrap items-center gap-1">
-                                <label class="flex items-center gap-1">
-                                    Your total
-                                    <input
-                                        v-model.number="totalInput[f.id]"
-                                        type="number"
-                                        min="-10"
-                                        max="60"
-                                        class="w-16 rounded-md border bg-background px-2 py-1"
-                                        :aria-label="`Duel total for ${nameOf(f.owner_slot)}`"
-                                        data-testid="fate-duel-total"
-                                    />
+                                <div class="flex flex-wrap items-baseline justify-between gap-x-2 text-xs">
+                                    <span class="font-medium">{{ nameOf(f.owner_slot) }}</span>
+                                    <span class="text-muted-foreground">{{ f.label ? `${f.label} · ` : '' }}{{ modWords(f.modifier) }}</span>
+                                </div>
+                                <div class="flex flex-wrap gap-1" data-testid="fate-conflict">
+                                    <template v-for="c in revealed(f)" :key="`${c.owner_slot}-${c.card}`">
+                                        <button
+                                            v-if="canChoose(f, c.card)"
+                                            type="button"
+                                            class="rounded-md focus-visible:outline focus-visible:outline-2 focus-visible:outline-primary"
+                                            data-testid="fate-choose"
+                                            :data-card="c.card"
+                                            :disabled="busy"
+                                            @click="chooseCard(f, c.card)"
+                                        >
+                                            <FateCardFace
+                                                :card="c.card"
+                                                :joker-suit="c.joker_suit"
+                                                :small="twoSided"
+                                                :highlight="isResult(f, c)"
+                                                :dim="!!f.chosen && !isResult(f, c)"
+                                                :note="isResult(f, c) ? undefined : 'take as the result'"
+                                            />
+                                        </button>
+                                        <FateCardFace
+                                            v-else
+                                            :card="c.card"
+                                            :joker-suit="c.joker_suit"
+                                            :small="twoSided"
+                                            :highlight="isResult(f, c)"
+                                            :dim="f.chosen ? !isResult(f, c) : !f.legal.includes(c.card)"
+                                            data-testid="fate-conflict-card"
+                                            :data-card="c.card"
+                                        />
+                                    </template>
+                                </div>
+                                <label v-if="needsSuit(f)" class="flex items-center gap-2 text-xs">
+                                    A Red Joker takes the suit
+                                    <select v-model="jokerSuit" class="rounded-md border bg-background px-1.5 py-1" data-testid="fate-joker-suit">
+                                        <option v-for="s in SUITS" :key="s" :value="s">{{ s }}</option>
+                                    </select>
                                 </label>
-                                <Button size="sm" variant="outline" :disabled="busy" data-testid="fate-duel-total-save" @click="setTotal(f)"
-                                    >Set total</Button
+                                <p
+                                    v-if="!f.chosen && f.owner_slot === actingSlot"
+                                    class="text-xs text-muted-foreground"
+                                    data-testid="fate-choose-hint"
                                 >
-                            </div>
-                            <p v-if="f.duel.total !== null" data-testid="fate-duel-totals">
-                                Total {{ f.duel.total }}<span v-if="f.duel.opponent_total !== null"> against {{ f.duel.opponent_total }}</span>
-                            </p>
-                            <p v-if="f.duel.cheat_turn !== null" class="font-medium text-primary" data-testid="fate-duel-turn">
-                                {{ f.duel.cheat_turn === actingSlot ? 'Your' : `${nameOf(f.duel.cheat_turn)}'s` }} chance to cheat Fate (the lowest
-                                total goes first)
-                            </p>
-                            <p v-else-if="f.duel.linked && f.chosen" class="text-muted-foreground">Both players enter their total before cheating.</p>
+                                    {{
+                                        f.modifier > 0
+                                            ? 'Tap the card to take.'
+                                            : f.modifier < 0
+                                              ? 'The lowest counts (you pick between ties).'
+                                              : 'Tap the card.'
+                                    }}
+                                </p>
+                                <p
+                                    v-if="f.chosen && f.legal.length && f.owner_slot === actingSlot"
+                                    class="text-xs text-muted-foreground"
+                                    data-testid="fate-change-hint"
+                                >
+                                    Tap another card to change your pick, until someone cheats or passes.
+                                </p>
+                                <p v-if="f.chosen" class="text-xs" data-testid="fate-result">
+                                    Result <span class="font-semibold">{{ cardLabel(f.chosen.card) }}</span><span v-if="f.chosen.joker_suit">
+                                        as {{ f.chosen.joker_suit }}</span
+                                    >
+                                    <span v-if="f.cheaters.length" class="text-muted-foreground">
+                                        · passed or cheated: {{ f.cheaters.map(nameOf).join(', ') }}</span
+                                    >
+                                    <span v-if="revealed(f).length > 1" class="text-muted-foreground" data-testid="fate-result-all">
+                                        · Done discards all {{ revealed(f).length }} cards</span
+                                    >
+                                </p>
+                                <div v-if="f.duel" class="space-y-1 text-xs" data-testid="fate-duel">
+                                    <p class="font-medium">
+                                        Opposed duel, {{ f.duel.role
+                                        }}<span v-if="!f.duel.linked" class="font-normal text-muted-foreground"> (not yet resisted)</span>
+                                    </p>
+                                    <div v-if="f.chosen && f.owner_slot === actingSlot" class="flex flex-wrap items-center gap-1">
+                                        <label class="flex items-center gap-1">
+                                            Your total
+                                            <input
+                                                v-model.number="totalInput[f.id]"
+                                                type="number"
+                                                min="-10"
+                                                max="60"
+                                                class="w-16 rounded-md border bg-background px-2 py-1"
+                                                :aria-label="`Duel total for ${nameOf(f.owner_slot)}`"
+                                                data-testid="fate-duel-total"
+                                            />
+                                        </label>
+                                        <Button size="sm" variant="outline" :disabled="busy" data-testid="fate-duel-total-save" @click="setTotal(f)"
+                                            >Set total</Button
+                                        >
+                                    </div>
+                                    <p v-if="f.duel.total !== null" data-testid="fate-duel-totals">
+                                        Total {{ f.duel.total
+                                        }}<span v-if="f.duel.opponent_total !== null"> against {{ f.duel.opponent_total }}</span>
+                                    </p>
+                                    <p v-if="f.duel.cheat_turn !== null" class="font-medium text-primary" data-testid="fate-duel-turn">
+                                        {{ f.duel.cheat_turn === actingSlot ? 'Your' : `${nameOf(f.duel.cheat_turn)}'s` }} chance to cheat Fate (the
+                                        lowest total goes first)
+                                    </p>
+                                    <p v-else-if="f.duel.linked && f.chosen" class="text-muted-foreground">
+                                        Both players enter their total before cheating.
+                                    </p>
+                                </div>
+                                <p v-if="cheatable(f) && picked === null" class="text-xs text-muted-foreground" data-testid="fate-cheat-hint">
+                                    You may cheat Fate: tap a card in your hand, then choose Cheat.
+                                </p>
+                                <div class="flex flex-wrap gap-1">
+                                    <Button v-if="canCheat(f)" size="sm" variant="outline" :disabled="busy" data-testid="fate-cheat" @click="cheat(f)"
+                                        >Cheat with {{ picked !== null ? cardLabel(picked) : 'the picked card' }}</Button
+                                    >
+                                    <Button
+                                        v-if="canPass(f)"
+                                        size="sm"
+                                        variant="ghost"
+                                        :disabled="busy"
+                                        data-testid="fate-pass"
+                                        @click="run('cheat.decline', { flip: f.id })"
+                                        >Pass</Button
+                                    >
+                                    <Button
+                                        v-if="f.owner_slot === actingSlot"
+                                        size="sm"
+                                        :disabled="busy || !f.chosen"
+                                        data-testid="fate-resolve"
+                                        @click="run('resolve', { flip: f.id })"
+                                        >Done: discard</Button
+                                    >
+                                </div>
+                            </section>
                         </div>
-                        <p v-if="cheatable(f) && picked === null" class="text-xs text-muted-foreground" data-testid="fate-cheat-hint">
-                            You may cheat Fate: tap a card in your hand, then choose Cheat.
-                        </p>
-                        <div class="flex flex-wrap gap-1">
-                            <Button v-if="canCheat(f)" size="sm" variant="outline" :disabled="busy" data-testid="fate-cheat" @click="cheat(f)"
-                                >Cheat with {{ picked !== null ? cardLabel(picked) : 'the picked card' }}</Button
-                            >
-                            <Button
-                                v-if="canPass(f)"
-                                size="sm"
-                                variant="ghost"
-                                :disabled="busy"
-                                data-testid="fate-pass"
-                                @click="run('cheat.decline', { flip: f.id })"
-                                >Pass</Button
-                            >
-                            <Button
-                                v-if="f.owner_slot === actingSlot"
-                                size="sm"
-                                :disabled="busy || !f.chosen"
-                                data-testid="fate-resolve"
-                                @click="run('resolve', { flip: f.id })"
-                                >Done: discard</Button
-                            >
-                        </div>
-                    </section>
+                    </div>
 
                     <!-- flip control: one small bar -->
                     <div class="flex flex-wrap items-center gap-1" data-testid="fate-flip-row">
@@ -615,7 +641,9 @@ const pileOpen = computed({
                             >{{ mine.discard.length }}</span
                         >
                     </button>
-                    <span class="text-[0.7rem] uppercase tracking-wide text-muted-foreground">Discard</span>
+                    <span class="text-[0.7rem] uppercase tracking-wide text-muted-foreground">{{
+                        controlled.length > 1 ? 'Discard' : 'My discard'
+                    }}</span>
                 </div>
             </div>
 
@@ -655,15 +683,6 @@ const pileOpen = computed({
                         ><Plus class="size-3.5"
                     /></Button>
                 </div>
-                <Button
-                    size="sm"
-                    variant="outline"
-                    :disabled="busy"
-                    title="Start phase: discard any cards, then draw up to the hand maximum"
-                    data-testid="fate-start-phase"
-                    @click="startOpen = true"
-                    >Start phase: discard, then draw</Button
-                >
                 <Button
                     size="sm"
                     variant="outline"
@@ -789,6 +808,16 @@ const pileOpen = computed({
                     /></Button>
                 </div>
                 <div v-if="more" class="flex flex-wrap items-center gap-1.5 rounded-md border p-2" data-testid="fate-effects">
+                    <!-- the start phase comes up by itself when a new turn begins; this is for when it was closed by mistake -->
+                    <Button
+                        size="sm"
+                        variant="outline"
+                        :disabled="busy"
+                        title="Start phase: discard any cards, then draw up to the hand maximum"
+                        data-testid="fate-start-phase"
+                        @click="startOpen = true"
+                        >Start phase: discard, then draw</Button
+                    >
                     <label class="flex items-center gap-1">
                         Look at top
                         <input

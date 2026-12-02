@@ -240,6 +240,7 @@ const emit = defineEmits<{
     placed: [id: string];
     /** The row's Upgrades or Attach Injury was pressed. */
     openUpgrades: [id: string];
+    endTurn: [slot: number];
     openInjury: [id: string];
 }>();
 
@@ -3779,7 +3780,11 @@ const fmt = (n: number) => (Math.round(n * 10) / 10).toString();
                 </div>
             </div>
             <div v-show="activeTab === 'game'" role="tabpanel" aria-label="Game" class="rounded-md border p-3" data-testid="game-tab-panel">
-                <TabletopGamePanel :info="gameInfo ?? null" :side-names="sideNames ?? { a: 'Blue', b: 'Red' }" />
+                <TabletopGamePanel
+                    :info="gameInfo ?? null"
+                    :side-names="sideNames ?? { a: 'Blue', b: 'Red' }"
+                    @end-turn="(slot: number) => emit('endTurn', slot)"
+                />
             </div>
 
             <div v-show="activeTab !== 'table'" data-testid="fate-wrap">

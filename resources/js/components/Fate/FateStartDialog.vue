@@ -8,7 +8,13 @@ import { computed, ref, watch } from 'vue';
  * The start phase (CRG, Turn sequence): discard any number of cards from the hand, then draw until the hand is at its maximum. The cards
  * picked here are shown to everyone as they go to the discard pile; what is drawn is only the owner's to see.
  */
-const props = defineProps<{ open: boolean; hand: number[]; handMax: number; busy?: boolean }>();
+const props = defineProps<{
+    open: boolean;
+    hand: number[];
+    handMax: number;
+    busy?: boolean;
+    /** Whose hand, when the viewer has several sides. */ who?: string;
+}>();
 const emit = defineEmits<{ 'update:open': [open: boolean]; apply: [discard: number[], shuffle: boolean] }>();
 
 const picked = ref<number[]>([]);
@@ -33,7 +39,9 @@ const draws = computed(() => Math.max(0, props.handMax - (props.hand.length - pi
         <DialogContent class="max-w-md">
             <div data-testid="fate-start-dialog" class="contents">
                 <DialogHeader>
-                    <DialogTitle>Start phase</DialogTitle>
+                    <DialogTitle
+                        >Start phase<span v-if="who">: {{ who }}</span></DialogTitle
+                    >
                     <DialogDescription>
                         Tap the cards you want to discard, then draw up to {{ handMax }}. Discarded cards go face up to the discard pile.
                     </DialogDescription>

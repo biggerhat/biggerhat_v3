@@ -21,7 +21,7 @@ class GamePlayEditTurnScoreRequest extends FormRequest
     {
         return [
             'strategy_points' => ['required', 'integer', 'min:0', 'max:2'],
-            'scheme_points' => ['required', 'integer', 'min:0', 'max:3'],
+            'scheme_points' => ['required', 'integer', 'min:0', 'max:2'],
 
         ];
     }

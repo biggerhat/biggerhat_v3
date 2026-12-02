@@ -2,7 +2,12 @@
 import { Button } from '@/components/ui/button';
 import { Minus, Plus, RotateCcw } from 'lucide-vue-next';
 import { computed, ref, watch } from 'vue';
+import type { Opening } from '@/components/Tabletop/BoardSchemeDialog.vue';
 import type { SideScoring } from '@/components/Tabletop/BoardTurnDialog.vue';
+
+export type Ending =
+    | { finished: true; status: string; tie: boolean; winner_slot: number | null }
+    | { finished: false; can_finish: boolean; solo?: boolean; mine_done: boolean; theirs_done: boolean };
 
 /** What a game tells the Game tab. Without it (the sandbox) the panel is a set of counters for this device. */
 export interface GameTabInfo {
@@ -14,18 +19,37 @@ export interface GameTabInfo {
     schemes: { id: number; name: string }[];
     /** What ending the turn needs, for each side the viewer scores for (a game in progress). */
     scoring?: Record<number, SideScoring>;
+    /** The opening scheme step, while the game is at it. */
+    opening?: Opening;
+    /** How the game stands at its end: over (and who won), or whether anyone has asked to finish early. */
+    ending?: Ending;
     /** The scheme the other player last revealed, by slot: scored or abandoned (a scheme they stood on stays hidden). */
     revealed?: Record<number, { scheme: string; action: string; turn: number }>;
 }
 
-const props = defineProps<{ info?: GameTabInfo | null; sideNames: { a: string; b: string } }>();
-const emit = defineEmits<{ endTurn: [slot: number] }>();
+const props = defineProps<{ info?: GameTabInfo | null; sideNames: { a: string; b: string }; summaryUrl?: string }>();
+const emit = defineEmits<{ endTurn: [slot: number]; chooseScheme: []; fix: []; finish: []; takeBackFinish: []; abandon: [] }>();
+const ending = computed(() => props.info?.ending ?? null);
+const finished = computed(() => (ending.value?.finished ? ending.value : null));
+const running = computed(() => (ending.value && !ending.value.finished ? ending.value : null));
+const winnerLabel = computed(() => {
+    const e = finished.value;
+    if (!e) return '';
+    if (e.status === 'abandoned') return 'The game was abandoned.';
+    if (e.tie) return 'The game ended in a tie.';
+    const side = props.info?.sides.find((x) => x.slot === e.winner_slot);
+    return side ? `${side.label} won.` : 'The game is over.';
+});
+/** The opening scheme is still to be chosen by a side the viewer controls. */
+const choosing = computed(() => !!props.info?.opening && Object.values(props.info.opening.sides).some((s) => !s.chosen));
 /** The sides that can score this turn here (not yet scored; a solo opponent is scored on the play screen). */
 const toScore = computed(() =>
     Object.entries(props.info?.scoring ?? {})
         .filter(([, s]) => s.supported && !s.turn_complete)
         .map(([slot]) => Number(slot)),
 );
+/** A side has a turn score or a scheme that can still be corrected. */
+const fixable = computed(() => Object.values(props.info?.scoring ?? {}).some((s) => s.supported && (s.previous_turn || s.change?.length)));
 const scored = computed(() => Object.values(props.info?.scoring ?? {}).some((s) => s.supported && s.turn_complete));
 
 const KEY = 'tabletop-counters-v1';
@@ -92,6 +116,36 @@ const stepTurn = (by: number) => (counters.value.turn = Math.max(1, Math.min(9, 
                 <ul class="flex flex-wrap gap-1">
                     <li v-for="s in info.schemes" :key="s.id" class="rounded-full border px-2 py-0.5 text-xs">{{ s.name }}</li>
                 </ul>
+            </div>
+            <div v-if="finished" class="space-y-1 rounded-md border border-primary/40 bg-primary/5 p-2" data-testid="game-over">
+                <p class="font-semibold">Game over. {{ winnerLabel }}</p>
+                <p v-if="finished.status !== 'abandoned'" class="text-muted-foreground">
+                    <template v-for="(s, i) in info.sides" :key="s.slot">{{ i ? ' – ' : '' }}{{ s.label }} {{ s.points }} VP</template>
+                </p>
+                <Button v-if="summaryUrl" size="sm" as-child><a :href="summaryUrl" data-testid="game-summary-link">Open the game summary</a></Button>
+            </div>
+            <div v-if="running" class="flex flex-wrap items-center gap-2" data-testid="game-finish">
+                <template v-if="running.can_finish">
+                    <Button v-if="!running.mine_done" size="sm" variant="outline" data-testid="game-finish-open" @click="emit('finish')"
+                        >Finish the game</Button
+                    >
+                    <template v-else>
+                        <span class="text-xs text-muted-foreground">You have asked to finish; waiting for the other player.</span>
+                        <Button size="sm" variant="ghost" data-testid="game-finish-back" @click="emit('takeBackFinish')">Take it back</Button>
+                    </template>
+                    <span v-if="running.theirs_done && !running.mine_done" class="text-xs text-muted-foreground"
+                        >The other player has asked to finish.</span
+                    >
+                </template>
+                <Button size="sm" variant="ghost" class="text-destructive" data-testid="game-abandon-open" @click="emit('abandon')"
+                    >Abandon game</Button
+                >
+            </div>
+            <div v-if="choosing" class="space-y-1" data-testid="choose-scheme">
+                <Button size="sm" data-testid="choose-scheme-open" @click="emit('chooseScheme')">Choose your scheme</Button>
+            </div>
+            <div v-if="fixable" data-testid="fix-open-wrap">
+                <Button size="sm" variant="ghost" data-testid="fix-open" @click="emit('fix')">Fix a mistake</Button>
             </div>
             <div v-if="toScore.length || scored" class="space-y-1" data-testid="end-turn">
                 <Button v-if="toScore.length" size="sm" data-testid="end-turn-open" @click="emit('endTurn', toScore[0])"

@@ -1,6 +1,10 @@
 <script setup lang="ts">
 import FateDock from '@/components/Fate/FateDock.vue';
 import FateTurnPrompt from '@/components/Fate/FateTurnPrompt.vue';
+import TurnStepper from '@/components/Tabletop/TurnStepper.vue';
+import type { Ending } from '@/components/Tabletop/TabletopGamePanel.vue';
+import BoardFixDialog, { type ChangedScheme, type EditedTurn } from '@/components/Tabletop/BoardFixDialog.vue';
+import BoardSchemeDialog, { type Opening, type SchemeChoice } from '@/components/Tabletop/BoardSchemeDialog.vue';
 import BoardTurnDialog, { type SideScoring, type TurnSubmission } from '@/components/Tabletop/BoardTurnDialog.vue';
 import GameCrewUpgrades from '@/components/Game/GameCrewUpgrades.vue';
 import GameReplaceDialog from '@/components/Game/GameReplaceDialog.vue';
@@ -12,6 +16,7 @@ import DeploymentPanel from '@/components/Tabletop/DeploymentPanel.vue';
 import TabletopBoard from '@/components/Tabletop/TabletopBoard.vue';
 import { Button } from '@/components/ui/button';
 import { useFateGame } from '@/composables/useFateGame';
+import { useConfirm } from '@/composables/useConfirm';
 import { useGameApi } from '@/composables/useGameApi';
 import { useToast } from '@/composables/useToast';
 import {
@@ -125,6 +130,8 @@ const props = defineProps<{
         schemes: { id: number; name: string }[];
         mine: Record<number, string | null>;
         scoring?: Record<number, SideScoring>;
+        opening?: Opening | Record<string, never>;
+        ending?: Ending;
         markers?: { id: number; name: string }[];
         revealed?: Record<number, { scheme: string; action: string; turn: number }>;
     };
@@ -254,7 +261,7 @@ const resync = () =>
 let poll: ReturnType<typeof setInterval> | null = null;
 function reloadModels() {
     if (modelsTimer) clearTimeout(modelsTimer);
-    modelsTimer = setTimeout(() => router.reload({ only: ['models', 'turn', 'game_info', 'crew_cards'] }), 400);
+    modelsTimer = setTimeout(() => router.reload({ only: ['game', 'models', 'turn', 'game_info', 'crew_cards'] }), 400);
 }
 onMounted(async () => {
     document.addEventListener('visibilitychange', resync);
@@ -397,6 +404,8 @@ const crew = computed(() =>
 // Kill a model, or bring it back, as the tracker does (the same endpoints), including what a kill sets off there: a model that replaces
 // itself on death offers its replacements, and a killed model gives its own crew a soulstone (the game's auto-soulstone setting).
 /** What the Game tab shows: the tracker's turn, points and soulstones, the strategy, and the scheme this viewer holds. */
+/** The opening scheme step, once it is the game's turn to be at it (empty otherwise). */
+const openingInfo = computed(() => ('pool' in (props.game_info?.opening ?? {}) ? (props.game_info!.opening as Opening) : undefined));
 const gameTabInfo = computed(() => ({
     turn: props.turn?.turn ?? null,
     maxTurns: props.turn?.max_turns ?? null,
@@ -411,6 +420,8 @@ const gameTabInfo = computed(() => ({
     schemes: props.game_info?.schemes ?? [],
     scoring: props.game_info?.scoring ?? {},
     revealed: props.game_info?.revealed ?? {},
+    opening: openingInfo.value,
+    ending: props.game_info?.ending,
 }));
 const soulstones = ref<Record<number, number>>(Object.fromEntries(props.players.map((p) => [p.slot, p.soulstone_pool ?? 0])));
 const deathOpen = ref(false);
@@ -622,6 +633,7 @@ function replaceWith(character: { id: number }) {
 }
 
 // End of turn, scored on the table: strategy VP, what happens to the scheme, the next scheme. The same request the play screen's Submit Turn sends.
+const fatePrompt = ref<InstanceType<typeof FateTurnPrompt> | null>(null);
 const turnDialog = ref(false);
 /** The models a scheme can ask you to name: everything still on the table, with its side, station and cost. */
 const turnModels = computed(() =>
@@ -682,6 +694,8 @@ async function submitTurn(t: TurnSubmission) {
             scheme_action: t.scheme_action,
             next_scheme_id: t.next_scheme_id,
             next_scheme_notes: t.next_scheme_notes,
+            ...(t.identified_scheme_id ? { identified_scheme_id: t.identified_scheme_id } : {}),
+            ...(t.identified_scheme_id ? { identified_scheme_id: t.identified_scheme_id } : {}),
             ...(props.game.is_solo ? { slot: t.slot } : {}),
         },
     );
@@ -694,6 +708,144 @@ async function submitTurn(t: TurnSubmission) {
     toast.success(res.data.both_done ? 'Turn scored. The next turn begins.' : 'Turn scored. Waiting for the other player.');
     removedTokensToast(res.data.removed_tokens);
     router.reload({ only: ['game_info', 'turn', 'models', 'game'] });
+}
+
+// Fixing a mistake: the turn that has just finished, or a wrongly picked scheme (the play screen's two corrections, same endpoints)
+const fixDialog = ref(false);
+const fixBusy = ref(false);
+async function editTurn(t: EditedTurn) {
+    if (props.read_only) return;
+    fixBusy.value = true;
+    const res = await gameApi.patch<{ error?: string }>(route('games.play.turns.edit', { game: props.game.uuid, turn: t.turn_id }), {
+        strategy_points: t.strategy_points,
+        scheme_points: t.scheme_points,
+        ...(props.game.is_solo ? { slot: t.slot } : {}),
+    });
+    fixBusy.value = false;
+    if (!res.ok) return void toast.error(res.data.error ?? 'The score could not be changed.');
+    toast.success('Score corrected.');
+    router.reload({ only: ['game_info', 'game'] });
+}
+async function changeScheme(c: ChangedScheme) {
+    if (props.read_only) return;
+    fixBusy.value = true;
+    const res = await gameApi.patch<{ error?: string }>(route('games.play.scheme.change', props.game.uuid), {
+        scheme_id: c.scheme_id,
+        ...(props.game.is_solo ? { slot: c.slot } : {}),
+    });
+    fixBusy.value = false;
+    if (!res.ok) return void toast.error(res.data.error ?? 'The scheme could not be changed.');
+    toast.success('Scheme changed.');
+    router.reload({ only: ['game_info', 'game'] });
+}
+
+// Finishing: both players ask to finish early, or someone abandons. Ending the game from the table, with the same endpoints as the play screen.
+const confirm = useConfirm();
+const summaryUrl = computed(() => route('games.show', props.game.uuid) + '?tracker=1');
+/** A solo game ends at once, after saying which scheme the opponent was playing (or leaving it hidden). */
+const finishSoloDialog = ref(false);
+const finishSoloPool = computed<Opening>(() => ({ pool: game_info_scoring_pool.value, sides: { 2: { chosen: false } } }));
+const game_info_scoring_pool = computed(() => props.game_info?.scoring?.[2]?.pool ?? []);
+async function completeGame() {
+    const res = await gameApi.post<{ error?: string }>(route('games.play.complete', props.game.uuid));
+    if (!res.ok) toast.error(res.data.error ?? 'That did not work.');
+    router.reload({ only: ['game', 'game_info', 'turn', 'models'] });
+}
+async function finishSolo(c?: SchemeChoice) {
+    if (props.read_only) return;
+    schemeBusy.value = true;
+    if (c) {
+        const named = await gameApi.post<{ error?: string }>(route('games.setup.scheme', props.game.uuid), { scheme_id: c.scheme_id, slot: 2 });
+        if (!named.ok) {
+            schemeBusy.value = false;
+            return void toast.error(named.data.error ?? 'The scheme could not be saved.');
+        }
+    }
+    await completeGame();
+    schemeBusy.value = false;
+    finishSoloDialog.value = false;
+}
+async function finishGame() {
+    if (props.read_only) return;
+    if (props.game.is_solo) {
+        finishSoloDialog.value = true;
+        return;
+    }
+    const ok = await confirm({
+        title: 'Finish the game?',
+        message: 'Both players have to ask to finish before the game is scored as it stands. You can take it back until the other player does too.',
+        confirmLabel: 'Finish the game',
+    });
+    if (!ok) return;
+    await completeGame();
+}
+async function takeBackFinish() {
+    if (props.read_only) return;
+    await gameApi.post(route('games.play.cancel_complete', props.game.uuid));
+    router.reload({ only: ['game', 'game_info'] });
+}
+async function abandonGame() {
+    if (props.read_only) return;
+    const ok = await confirm({
+        title: 'Abandon this game?',
+        message: 'The game is ended for both players without a winner. This cannot be undone.',
+        confirmLabel: 'Abandon game',
+        destructive: true,
+    });
+    if (!ok) return;
+    await gameApi.post(route('games.abandon', props.game.uuid));
+    router.reload({ only: ['game', 'game_info', 'turn', 'models'] });
+}
+
+// When every model has activated, the end of the turn is asked for once (the stepper's End my turn button is there if it is closed)
+let promptedEnd: number | null = null;
+watch(
+    () => {
+        const t = props.turn;
+        if (!t || t.initiative === null) return null;
+        const slots = Object.keys(t.unactivated).map(Number);
+        return slots.length && slots.every((s) => t.unactivated[s] === 0) ? t.turn : null;
+    },
+    (turnNumber) => {
+        if (props.read_only || turnNumber === null || promptedEnd === turnNumber) return;
+        const mine = props.players.filter((p) => p.mine).map((p) => p.slot);
+        const todo = mine.filter((s) => props.game_info?.scoring?.[s] && !props.game_info.scoring[s].turn_complete);
+        if (!todo.length) return;
+        promptedEnd = turnNumber;
+        openTurnDialog(todo[0]);
+    },
+);
+
+// The opening scheme: chosen on the table, sent as the play screen's scheme step sends it. Opens by itself once, then from the Game tab.
+const schemeDialog = ref(false);
+const schemeBusy = ref(false);
+const openSchemeDialog = () => (schemeDialog.value = true);
+let openedOpening = false;
+watch(
+    openingInfo,
+    (o) => {
+        if (props.read_only || openedOpening || !o || !Object.values(o.sides).some((side) => !side.chosen)) return;
+        openedOpening = true;
+        schemeDialog.value = true;
+    },
+    { immediate: true },
+);
+async function submitScheme(c: SchemeChoice) {
+    if (props.read_only) return;
+    schemeBusy.value = true;
+    const res = await gameApi.post<{ error?: string }>(route('games.setup.scheme', props.game.uuid), {
+        scheme_id: c.scheme_id,
+        ...(props.game.is_solo ? { slot: c.slot } : {}),
+        ...(c.scheme_notes ? { scheme_notes: c.scheme_notes } : {}),
+    });
+    schemeBusy.value = false;
+    if (!res.ok) {
+        toast.error(res.data.error ?? 'The scheme could not be chosen.');
+        return;
+    }
+    schemeDialog.value = false;
+    toast.success('Scheme chosen.');
+    router.reload({ only: ['game', 'game_info', 'turn', 'models'] });
 }
 
 // The turn bar: pass, and choose initiative (the server keeps the rules)
@@ -933,8 +1085,8 @@ function moved(t: Token) {
         <template #subtitle>
             <div class="flex flex-wrap items-center gap-x-3 gap-y-1 px-2 text-sm text-muted-foreground">
                 <Button as-child variant="outline" size="sm" class="max-sm:min-h-11">
-                    <Link :href="read_only ? route('games.observe', game.uuid) : route('games.show', game.uuid)"
-                        ><ArrowLeft class="mr-1 size-4" />Back to the game</Link
+                    <Link :href="read_only ? route('games.observe', game.uuid) : route('games.show', { game: game.uuid, tracker: 1 })"
+                        ><ArrowLeft class="mr-1 size-4" />The play screen</Link
                     >
                 </Button>
                 <span v-if="read_only" class="line-clamp-1 sm:line-clamp-none" data-testid="watch-note">
@@ -947,6 +1099,16 @@ function moved(t: Token) {
     <div class="container mx-auto mt-2 px-2 max-lg:pb-24 sm:mt-4 sm:px-4 lg:px-6">
         <div v-if="clock || turn || historyTurns.length" class="mb-3 flex flex-wrap items-start gap-2">
             <GameRoundClock v-if="clock" class="basis-full" :clock="clock" />
+            <TurnStepper
+                v-if="turn && !viewing && !read_only"
+                class="basis-full"
+                :turn="turn"
+                :mine="players.filter((p) => p.mine).map((p) => p.slot)"
+                :names="Object.fromEntries(players.map((p) => [p.slot, p.name]))"
+                :scoring="game_info?.scoring"
+                @start-phase="fatePrompt?.open()"
+                @end-turn="openTurnDialog"
+            />
             <GameTurnBar
                 v-if="turn && !viewing"
                 class="min-w-[18rem] flex-1"
@@ -992,7 +1154,38 @@ function moved(t: Token) {
             @type="chooseType"
         />
         <!-- a new turn: the start phase asks what to discard, then draws -->
-        <FateTurnPrompt :feed="fate" :turn="turn?.turn ?? null" :names="fateNames" :read-only="read_only" />
+        <FateTurnPrompt ref="fatePrompt" :feed="fate" :turn="turn?.turn ?? null" :names="fateNames" :read-only="read_only" />
+        <BoardSchemeDialog
+            v-model:open="schemeDialog"
+            :opening="openingInfo ?? { pool: [], sides: {} }"
+            :names="Object.fromEntries(players.map((p) => [p.slot, p.name]))"
+            :models="turnModels"
+            :markers="game_info?.markers ?? []"
+            :busy="schemeBusy"
+            @submit="submitScheme"
+        />
+        <BoardSchemeDialog
+            v-model:open="finishSoloDialog"
+            :opening="finishSoloPool"
+            :names="{ 2: 'Opponent' }"
+            :models="[]"
+            :markers="[]"
+            :busy="schemeBusy"
+            title="Finish the game"
+            description="Which scheme was the opponent playing at the end? It is counted in the record of the game. You can leave it hidden."
+            submit-label="Name it and finish"
+            skip-label="Keep it hidden and finish"
+            @submit="finishSolo"
+            @skip="finishSolo()"
+        />
+        <BoardFixDialog
+            v-model:open="fixDialog"
+            :scoring="game_info?.scoring ?? {}"
+            :names="Object.fromEntries(players.map((p) => [p.slot, p.name]))"
+            :busy="fixBusy"
+            @edit-turn="editTurn"
+            @change-scheme="changeScheme"
+        />
         <BoardTurnDialog
             v-model:open="turnDialog"
             :scoring="game_info?.scoring ?? {}"
@@ -1006,6 +1199,12 @@ function moved(t: Token) {
         />
         <TabletopBoard
             @end-turn="openTurnDialog"
+            @choose-scheme="openSchemeDialog"
+            @fix="fixDialog = true"
+            :summary-url="summaryUrl"
+            @finish="finishGame"
+            @take-back-finish="takeBackFinish"
+            @abandon="abandonGame"
             :crew-cards="crew_cards"
             :can-attach="canAttach"
             :is-campaign="!!game.is_campaign"

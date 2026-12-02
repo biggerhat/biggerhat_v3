@@ -248,10 +248,28 @@ class GameController extends Controller
 
         $this->authorize('view', $game);
 
+        // A game made to be played on the tabletop app opens on the board once it is at the table (deployment, schemes, play); the play
+        // screen stays one click away (`?tracker=1`) for anything that is only there. The setup steps before the table are the play screen's.
+        if ($this->opensOnTheBoard($game)) {
+            return redirect()->route('games.board', $game->uuid);
+        }
+
         $game->load($this->eagerLoadsFor($game, GameShowContext::SelfView));
         $this->ensureCrewReferences($game);
 
         return inertia('Games/Show', $this->buildShowProps($game, GameShowContext::SelfView));
+    }
+
+    /** A player of a tabletop-mode game, at the table, who has not asked for the play screen. */
+    private function opensOnTheBoard(Game $game): bool
+    {
+        $user = Auth::user();
+
+        return $game->play_mode === GamePlayModeEnum::Tabletop
+            && ! request()->boolean('tracker')
+            && in_array($game->status, [GameStatusEnum::Deployment, GameStatusEnum::SchemeSelect, GameStatusEnum::InProgress], true)
+            && TabletopAccess::allows($user)
+            && ($game->creator_id === $user?->id || $game->players()->where('user_id', $user?->id)->exists());
     }
 
     /**

@@ -27,6 +27,7 @@ use App\Models\Marker;
 use App\Models\Scheme;
 use App\Models\Upgrade;
 use App\Services\Game\RoundClock;
+use App\Services\Game\SchemeChange;
 use App\Services\Game\TurnSequence;
 use App\Support\Game\CrewUpgradeCatalog;
 use App\Support\Game\GameDeployment;
@@ -159,8 +160,12 @@ class GameBoardController extends Controller
 
         return [
             'scoring' => $readOnly ? (object) [] : $this->scoring($game, array_keys($mine)),
-            // the markers a scheme can ask you to name, for the end-of-turn window (only while it can be used)
-            'markers' => ! $readOnly && $mine !== [] && $game->status === GameStatusEnum::InProgress ? Marker::query()->orderBy('name')->get(['id', 'name'])->all() : [],
+            // how the game ended, or whether the viewer's side has asked to finish it early
+            'ending' => $this->ending($game, array_keys($mine)),
+            // the opening scheme (after deployment, before turn 1): the pool to choose from and who has chosen
+            'opening' => $readOnly ? (object) [] : $this->opening($game, array_keys($mine)),
+            // the markers a scheme can ask you to name, for the end-of-turn window and the opening scheme (only while they can be used)
+            'markers' => ! $readOnly && $mine !== [] && in_array($game->status, [GameStatusEnum::InProgress, GameStatusEnum::SchemeSelect], true) ? Marker::query()->orderBy('name')->get(['id', 'name'])->all() : [],
             // the last scheme each other player revealed by scoring it or abandoning it (one that is stood on stays hidden)
             'revealed' => $readOnly ? (object) [] : $this->revealed($game, array_keys($mine)),
             'strategy' => $game->strategy?->name,
@@ -168,6 +173,63 @@ class GameBoardController extends Controller
             'schemes' => Scheme::query()->whereIn('id', $game->scheme_pool ?? [])->orderBy('name')->get(['id', 'name'])
                 ->map(fn (Scheme $s) => ['id' => $s->id, 'name' => $s->name])->all(),
             'mine' => $mine,
+        ];
+    }
+
+    /**
+     * How the game stands at its end. Finished: the status, who won (null for a tie or an abandoned game) and the points. In progress: whether each
+     * side the viewer controls has asked to finish early and whether the other player has (a two-player game finishes when both have).
+     *
+     * @param  list<int>  $mySlots
+     * @return array<string, mixed>
+     */
+    private function ending(Game $game, array $mySlots): array
+    {
+        if ($game->status->isFinished()) {
+            return [
+                'finished' => true,
+                'status' => $game->status->value,
+                'tie' => (bool) $game->is_tie,
+                'winner_slot' => $game->winner_slot ?? ($game->winner_id ? $game->players->firstWhere('user_id', $game->winner_id)?->slot : null),
+            ];
+        }
+        $mine = $game->players->whereIn('slot', $mySlots);
+        $theirs = $game->players->reject(fn (GamePlayer $p) => in_array($p->slot, $mySlots, true));
+
+        return [
+            'finished' => false,
+            // a solo game finishes at once, after saying which scheme the opponent was playing (if you want to)
+            'can_finish' => $game->status === GameStatusEnum::InProgress && $mine->isNotEmpty(),
+            'solo' => (bool) $game->is_solo,
+            'mine_done' => $mine->isNotEmpty() && $mine->every(fn (GamePlayer $p) => (bool) $p->is_game_complete),
+            'theirs_done' => $theirs->isNotEmpty() && $theirs->every(fn (GamePlayer $p) => (bool) $p->is_game_complete),
+        ];
+    }
+
+    /**
+     * The opening scheme choice, while the game is at that step: the pool (with what each scheme asks you to set up) and, for each side the
+     * viewer controls, whether it has chosen. The pool is the game's own (what `games.setup.scheme` accepts before turn 1); a side's own pool
+     * only exists once it has chosen, and is what the end-of-turn window offers. A solo game's second side is set during play, so it is not asked here.
+     *
+     * @param  list<int>  $slots
+     * @return array{pool: list<array{id: int, name: string, prerequisite: string|null, requirements: array<int, mixed>}>, sides: array<int, array{chosen: bool}>}|object
+     */
+    private function opening(Game $game, array $slots): array|object
+    {
+        if ($game->status !== GameStatusEnum::SchemeSelect || $slots === []) {
+            return (object) [];
+        }
+        $sides = [];
+        foreach ($game->players->whereIn('slot', $slots) as $player) {
+            if (! ($game->is_solo && $player->slot === 2)) {
+                $sides[$player->slot] = ['chosen' => $player->current_scheme_id !== null];
+            }
+        }
+
+        return [
+            'pool' => Scheme::query()->whereIn('id', $game->scheme_pool ?? [])->orderBy('name')->get(['id', 'name', 'prerequisite', 'requirements'])
+                ->map(fn (Scheme $s) => ['id' => $s->id, 'name' => $s->name, 'prerequisite' => $s->prerequisite, 'requirements' => $s->requirements ?? []])->all(),
+            'sides' => $sides,
         ];
     }
 
@@ -201,10 +263,10 @@ class GameBoardController extends Controller
     /**
      * What the end-of-turn window needs for each side the viewer controls: the scheme held, the pool the next one comes from, how much of the
      * 6 VP scheme limit is used, whether the once-a-game strategy bonus is spent, and whether the side has already scored this turn. Only
-     * while the game is in progress. A solo game's second side is scored on the play screen (its scheme has to be identified first).
+     * while the game is in progress. A solo game's second side is scored too, by saying which scheme it was playing.
      *
      * @param  list<int>  $slots
-     * @return array<int, array{scheme: array{id: int, name: string}|null, pool: list<array{id: int, name: string, prerequisite: string|null, requirements: array<int, mixed>}>, scheme_points: int, bonus_used: bool, turn_complete: bool, last_turn: bool, supported: bool}>|object
+     * @return array<int, array{scheme: array{id: int, name: string}|null, pool: list<array{id: int, name: string, prerequisite: string|null, requirements: array<int, mixed>}>, scheme_points: int, bonus_used: bool, turn_complete: bool, last_turn: bool, supported: bool, opponent: bool, change: list<array{id: int, name: string}>}>|object
      */
     private function scoring(Game $game, array $slots): array|object
     {
@@ -213,21 +275,31 @@ class GameBoardController extends Controller
         }
         $players = $game->players->whereIn('slot', $slots);
         $turns = GameTurn::query()->where('game_id', $game->id)->whereIn('game_player_id', $players->pluck('id'))
-            ->get(['game_player_id', 'scheme_points', 'strategy_points', 'strategy_bonus_used'])->groupBy('game_player_id');
+            ->get(['id', 'turn_number', 'game_player_id', 'scheme_points', 'strategy_points', 'strategy_bonus_used'])->groupBy('game_player_id');
         $poolIds = $players->flatMap(fn (GamePlayer $p) => $p->scheme_pool ?? $game->scheme_pool ?? [])->unique()->values();
         $schemes = Scheme::query()->whereIn('id', $poolIds)->orderBy('name')->get(['id', 'name', 'prerequisite', 'requirements'])->keyBy('id');
         $out = [];
         foreach ($players as $player) {
             $mine = $turns->get($player->id, collect());
             $out[$player->slot] = [
-                'scheme' => $player->currentScheme ? ['id' => $player->currentScheme->id, 'name' => $player->currentScheme->name] : null,
+                'scheme' => $player->currentScheme && ! ($game->is_solo && $player->slot === 2) ? ['id' => $player->currentScheme->id, 'name' => $player->currentScheme->name] : null,
                 'pool' => collect($player->scheme_pool ?? $game->scheme_pool ?? [])->map(fn ($id) => $schemes->get($id))->filter()
                     ->map(fn (Scheme $s) => ['id' => $s->id, 'name' => $s->name, 'prerequisite' => $s->prerequisite, 'requirements' => $s->requirements ?? []])->values()->all(),
                 'scheme_points' => (int) $mine->sum('scheme_points'),
                 'bonus_used' => $mine->contains(fn (GameTurn $t) => $t->strategy_bonus_used || $t->strategy_points > 1),
                 'turn_complete' => (bool) $player->is_turn_complete,
                 'last_turn' => $game->current_turn >= $game->max_turns,
-                'supported' => ! ($game->is_solo && $player->slot === 2),
+                'supported' => true,
+                // a solo game's second side: its scheme is hidden, so scoring it means saying which scheme it was playing
+                'opponent' => $game->is_solo && $player->slot === 2,
+                // fixing a mistake: the turn just finished (only that one can be edited) and the schemes a wrong pick can be changed to
+                'previous_turn' => ($last = $mine->firstWhere('turn_number', $game->current_turn - 1)) ? [
+                    'id' => $last->id, 'turn_number' => (int) $last->turn_number, 'strategy_points' => (int) $last->strategy_points, 'scheme_points' => (int) $last->scheme_points,
+                ] : null,
+                'change' => $player->current_scheme_id && ! ($game->is_solo && $player->slot === 2)
+                    ? Scheme::query()->whereIn('id', array_diff(app(SchemeChange::class)->allowedIds($game, $player), [$player->current_scheme_id]))->orderBy('name')->get(['id', 'name'])
+                        ->map(fn (Scheme $x) => ['id' => $x->id, 'name' => $x->name])->values()->all()
+                    : [],
             ];
         }
 

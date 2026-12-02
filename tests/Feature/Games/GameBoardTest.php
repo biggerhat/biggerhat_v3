@@ -1036,11 +1036,17 @@ it('gives the end-of-turn window what it needs for the sides the viewer scores f
             ->missing('game_info.scoring.2'));
 });
 
-it('scores a solo game\'s second side on the play screen, not in the end-of-turn window', function () {
+it('scores a solo game\'s second side too, without showing which scheme it holds', function () {
     [$game] = boardGame($a = User::factory()->create(), User::factory()->create(), solo: true);
+    $secret = \App\Models\Scheme::factory()->create(['name' => 'Hidden Plan']);
+    $game->players()->where('slot', 2)->update(['current_scheme_id' => $secret->id, 'scheme_pool' => [$secret->id]]);
 
     $this->actingAs($a)->get(route('games.board', $game->uuid))
-        ->assertInertia(fn (Assert $page) => $page->where('game_info.scoring.1.supported', true)->where('game_info.scoring.2.supported', false));
+        ->assertInertia(fn (Assert $page) => $page
+            ->where('game_info.scoring.1.opponent', false)
+            ->where('game_info.scoring.2.opponent', true)
+            ->where('game_info.scoring.2.scheme', null)
+            ->where('game_info.scoring.2.pool.0.name', 'Hidden Plan'));
 });
 
 it('gives the end-of-turn window the setup a scheme asks for, the markers, and what the other player last revealed', function () {
@@ -1073,4 +1079,114 @@ it('does not reveal a scheme the other player only stood on', function () {
 
     $this->actingAs($a)->get(route('games.board', $game->uuid))
         ->assertInertia(fn (Assert $page) => $page->missing('game_info.revealed.2'));
+});
+
+it('offers the opening scheme choice on the board while the game is at that step', function () {
+    [$a, $b] = [User::factory()->create(), User::factory()->create()];
+    [$game] = boardGame($a, $b);
+    $one = \App\Models\Scheme::factory()->create(['name' => 'Search the Ruins', 'requirements' => [['type' => 'select_marker']]]);
+    $two = \App\Models\Scheme::factory()->create(['name' => 'Bury the Evidence']);
+    $game->update(['status' => \App\Enums\GameStatusEnum::SchemeSelect, 'scheme_pool' => [$one->id, $two->id]]);
+    $game->players()->where('slot', 2)->update(['current_scheme_id' => $two->id]);
+    $game->players()->where('slot', 1)->update(['current_scheme_id' => null]);
+
+    $this->actingAs($a)->get(route('games.board', $game->uuid))
+        ->assertInertia(fn (Assert $page) => $page
+            ->where('game_info.opening.pool.1.name', 'Search the Ruins')
+            ->where('game_info.opening.pool.1.requirements.0.type', 'select_marker')
+            ->where('game_info.opening.sides.1.chosen', false)
+            ->missing('game_info.opening.sides.2'));
+
+    // choosing it from the board is the setup step's own endpoint
+    $this->actingAs($a)->postJson(route('games.setup.scheme', $game->uuid), ['scheme_id' => $one->id, 'scheme_notes' => ['selected_marker' => 'Ruin']])->assertOk();
+    $this->actingAs($a)->get(route('games.board', $game->uuid))
+        ->assertInertia(fn (Assert $page) => $page->where('game.status', 'in_progress')->where('game_info.opening', []));
+});
+
+it('has no opening scheme step once the game is under way', function () {
+    [$game] = boardGame($a = User::factory()->create(), User::factory()->create());
+
+    $this->actingAs($a)->get(route('games.board', $game->uuid))
+        ->assertInertia(fn (Assert $page) => $page->where('game_info.opening', []));
+});
+
+it('tells the Game tab how the game ended, and who has asked to finish it early', function () {
+    [$game] = boardGame($a = User::factory()->create(), $b = User::factory()->create());
+    $this->actingAs($a)->get(route('games.board', $game->uuid))
+        ->assertInertia(fn (Assert $page) => $page
+            ->where('game_info.ending.finished', false)->where('game_info.ending.can_finish', true)
+            ->where('game_info.ending.mine_done', false)->where('game_info.ending.theirs_done', false));
+
+    // finishing early is the play screen's own endpoint; the game ends when both have asked
+    $this->actingAs($a)->postJson(route('games.play.complete', $game->uuid))->assertOk()->assertJsonPath('game_complete', false);
+    $this->actingAs($a)->get(route('games.board', $game->uuid))
+        ->assertInertia(fn (Assert $page) => $page->where('game_info.ending.mine_done', true)->where('game_info.ending.theirs_done', false));
+    $this->actingAs($b)->get(route('games.board', $game->uuid))
+        ->assertInertia(fn (Assert $page) => $page->where('game_info.ending.mine_done', false)->where('game_info.ending.theirs_done', true));
+
+    $this->actingAs($b)->postJson(route('games.play.complete', $game->uuid))->assertOk()->assertJsonPath('game_complete', true);
+    $this->actingAs($a)->get(route('games.board', $game->uuid))
+        ->assertInertia(fn (Assert $page) => $page->where('game.status', 'completed')->where('game_info.ending.finished', true)->where('game_info.ending.status', 'completed'));
+});
+
+it('offers a solo game\'s finish on the board, which ends it at once', function () {
+    [$game] = boardGame($a = User::factory()->create(), User::factory()->create(), solo: true);
+
+    $this->actingAs($a)->get(route('games.board', $game->uuid))
+        ->assertInertia(fn (Assert $page) => $page->where('game_info.ending.can_finish', true)->where('game_info.ending.solo', true));
+    $this->actingAs($a)->postJson(route('games.play.complete', $game->uuid))->assertOk()->assertJsonPath('game_complete', true);
+});
+
+it('offers the turn that just finished for correction, and the schemes a wrong pick can be changed to', function () {
+    [$game] = boardGame($a = User::factory()->create(), User::factory()->create());
+    $held = \App\Models\Scheme::factory()->create(['name' => 'Search the Ruins']);
+    $other = \App\Models\Scheme::factory()->create(['name' => 'Bury the Evidence']);
+    $game->update(['current_turn' => 2]);
+    $game->players()->where('slot', 1)->update(['current_scheme_id' => $held->id, 'scheme_pool' => [$held->id, $other->id]]);
+    $player = $game->players()->where('slot', 1)->first();
+    $turn = \App\Models\GameTurn::create(['game_id' => $game->id, 'turn_number' => 1, 'game_player_id' => $player->id, 'scheme_action' => 'held', 'strategy_points' => 1, 'scheme_points' => 0, 'points_scored' => 1]);
+
+    $this->actingAs($a)->get(route('games.board', $game->uuid))
+        ->assertInertia(fn (Assert $page) => $page
+            ->where('game_info.scoring.1.previous_turn.id', $turn->id)
+            ->where('game_info.scoring.1.previous_turn.strategy_points', 1)
+            ->where('game_info.scoring.1.change.0.name', 'Bury the Evidence')
+            // the existing flag keeps meaning "this is the game's last turn"
+            ->where('game_info.scoring.1.last_turn', false));
+
+    // the corrections are the play screen's own endpoints
+    $this->actingAs($a)->patchJson(route('games.play.turns.edit', [$game->uuid, $turn->id]), ['strategy_points' => 2, 'scheme_points' => 1])->assertOk();
+    $this->actingAs($a)->patchJson(route('games.play.scheme.change', $game->uuid), ['scheme_id' => $other->id])->assertOk();
+    $this->actingAs($a)->get(route('games.board', $game->uuid))
+        ->assertInertia(fn (Assert $page) => $page->where('game_info.scoring.1.previous_turn.scheme_points', 1)->where('game_info.scoring.1.scheme.name', 'Bury the Evidence'));
+});
+
+it('opens a tabletop-mode game on the board once it is at the table, and keeps the play screen one click away', function () {
+    [$a, $b] = [User::factory()->create(), User::factory()->create()];
+    [$game] = boardGame($a, $b);
+    $game->update(['play_mode' => \App\Enums\GamePlayModeEnum::Tabletop]);
+
+    $this->actingAs($a)->get(route('games.show', $game->uuid))->assertRedirect(route('games.board', $game->uuid));
+    $this->actingAs($b)->get(route('games.show', $game->uuid))->assertRedirect(route('games.board', $game->uuid));
+    // ?tracker=1 is the way to the play screen
+    $this->actingAs($a)->get(route('games.show', ['game' => $game->uuid, 'tracker' => 1]))->assertOk();
+    // someone who is not playing is not sent anywhere
+    $game->update(['is_observable' => true]);
+    $this->actingAs(User::factory()->create())->get(route('games.show', $game->uuid))->assertStatus(403);
+
+    // before the table (setup steps) and after it (the summary) it is the play screen's
+    $game->update(['status' => \App\Enums\GameStatusEnum::CrewSelect]);
+    $this->actingAs($a)->get(route('games.show', $game->uuid))->assertOk();
+    $game->update(['status' => \App\Enums\GameStatusEnum::Completed]);
+    $this->actingAs($a)->get(route('games.show', $game->uuid))->assertOk();
+});
+
+it('does not move a game that was not made for the tabletop, or when the tabletop is off', function () {
+    [$game] = boardGame($a = User::factory()->create(), User::factory()->create());
+    $game->update(['play_mode' => \App\Enums\GamePlayModeEnum::InPerson]);
+    $this->actingAs($a)->get(route('games.show', $game->uuid))->assertOk();
+
+    $game->update(['play_mode' => \App\Enums\GamePlayModeEnum::Tabletop]);
+    Feature::for(null)->deactivate('experiment-tabletop');
+    $this->actingAs($a)->get(route('games.show', $game->uuid))->assertOk();
 });

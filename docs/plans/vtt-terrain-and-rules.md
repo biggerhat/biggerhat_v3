@@ -280,3 +280,15 @@ Incorporeal's production text has no terrain wording at all (it reduces damage),
 - **Opponent reveal** (`game_info.revealed[slot]`): the scheme each other player last scored or abandoned (name, action, turn), shown on their card in the Game tab; a scheme only stood on is never sent.
 - **Next, in a separate PR:** the opening scheme choice and the end of the game on the board, then Edit last turn / Change scheme, the solo opponent, the turn stepper, and tabletop-mode games opening on the board by default.
 - **Still open:** the game tracker and the board now share events (see docs/features/game-tracker.md), but the end-of-turn window is not on the tracker's own page (it has its own Submit Turn).
+
+## Playing a whole game from the board (Dec 2 2026, second PR)
+
+The aim: a full game without the play screen. What the board now does for itself, each with the play screen's own endpoint so the rules stay on the server:
+
+- **Opening scheme** (`BoardSchemeDialog.vue`, `game_info.opening`): after deployment the window opens by itself once (and "Choose your scheme" is in the Game tab); `games.setup.scheme`, with the scheme's setup notes. The game starts when both have chosen (the server's `GameSetupFlow`).
+- **Game over / finish / abandon** (`game_info.ending`, `TabletopGamePanel.vue`): finished games show the winner and the points with a link to the summary (`games.show?tracker=1`). "Finish the game" is `games.play.complete` (both players must; "Take it back" is `cancel_complete`); a solo game ends at once after naming the opponent's last scheme (`games.setup.scheme` slot 2) or leaving it hidden. "Abandon game" is `games.abandon`, behind a confirm.
+- **Fix a mistake** (`BoardFixDialog.vue`, `scoring[slot].previous_turn` and `.change`): `games.play.turns.edit` for the turn that just finished (the server only allows that one) and `games.play.scheme.change` with `SchemeChange::allowedIds`.
+- **Solo opponent** (`scoring[2].opponent`): the end-of-turn window scores the second side too; its scheme is never sent, and scoring or discarding one names it (`identified_scheme_id`); stood-on stays hidden.
+- **Turn stepper** (`TurnStepper.vue`): Start phase, Initiative, Activations, End of turn, from `turn` and `scoring[slot].turn_complete`; "Start phase" opens the Fate window (`FateTurnPrompt` exposes `open()`); when every model has activated (initiative chosen) End my turn is asked for once per turn.
+- **Tabletop-mode games open on the board** (`GameController::opensOnTheBoard`): a player of a game made for the tabletop app (`play_mode = tabletop`), with the tabletop allowed, is sent to `games.board` while the game is at deployment, schemes or play; `?tracker=1` keeps the play screen (the board's header links to it that way). `Games/Show.vue` does the same when a tabletop game's status reaches the table while the page is open. Setup steps before the table and the summary after it stay on the play screen; observers are not moved.
+- **Still only on the play screen:** Bonanza loot and VP, the campaign aftermath and crew-card flows, soulstone adjustments beyond the board's own, and the full game summary and replay.

@@ -54,6 +54,6 @@ it('rejects out-of-range turn score edits', function (array $payload, string $fi
 })->with([
     'strategy too high' => [['strategy_points' => 3, 'scheme_points' => 0], 'strategy_points'],
     'strategy negative' => [['strategy_points' => -1, 'scheme_points' => 0], 'strategy_points'],
-    'scheme too high' => [['strategy_points' => 0, 'scheme_points' => 4], 'scheme_points'],
+    'scheme too high' => [['strategy_points' => 0, 'scheme_points' => 3], 'scheme_points'],
     'scheme missing' => [['strategy_points' => 0], 'scheme_points'],
 ]);

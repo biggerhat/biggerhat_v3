@@ -41,6 +41,18 @@ watch(
     },
 );
 
+/** Open the window by hand (the turn stepper's Start phase button): for each side the viewer controls. */
+async function openNow() {
+    if (props.readOnly) return;
+    await props.feed.start?.();
+    const state = props.feed.state.value;
+    if (!state) return;
+    queue.value = state.players.filter((p) => p.hand !== undefined).map((p) => p.slot);
+    sides.value = queue.value.length;
+    open.value = queue.value.length > 0;
+}
+defineExpose({ open: openNow });
+
 function next() {
     queue.value = queue.value.slice(1);
     open.value = queue.value.length > 0;

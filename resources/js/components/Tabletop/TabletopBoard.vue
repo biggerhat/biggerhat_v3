@@ -201,6 +201,8 @@ const props = withDefaults(
         fate?: FateFeed;
         /** A game's turn, points, soulstones, strategy and schemes for the Game tab. Without it the tab is counters for this device (the sandbox). */
         gameInfo?: GameTabInfo | null;
+        /** The game's summary on the play screen, for the link at the end. */
+        summaryUrl?: string;
         /** The scheme notes of the players this viewer plays, by slot: with them a model or marker can be picked as the scheme's. */
         schemeNotes?: Record<number, { selected_model?: string | null; selected_marker?: string | null }>;
         /** A game's crew as the play screen's rows show it (health, activation, tokens, card). With it the models are listed as those rows and the tabletop options open under the chosen one. */
@@ -242,6 +244,9 @@ const emit = defineEmits<{
     openUpgrades: [id: string];
     endTurn: [slot: number];
     chooseScheme: [];
+    finish: [];
+    takeBackFinish: [];
+    abandon: [];
     openInjury: [id: string];
 }>();
 
@@ -3786,6 +3791,10 @@ const fmt = (n: number) => (Math.round(n * 10) / 10).toString();
                     :side-names="sideNames ?? { a: 'Blue', b: 'Red' }"
                     @end-turn="(slot: number) => emit('endTurn', slot)"
                     @choose-scheme="emit('chooseScheme')"
+                    :summary-url="summaryUrl"
+                    @finish="emit('finish')"
+                    @take-back-finish="emit('takeBackFinish')"
+                    @abandon="emit('abandon')"
                 />
             </div>
 

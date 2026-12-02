@@ -1103,3 +1103,29 @@ it('has no opening scheme step once the game is under way', function () {
     $this->actingAs($a)->get(route('games.board', $game->uuid))
         ->assertInertia(fn (Assert $page) => $page->where('game_info.opening', []));
 });
+
+it('tells the Game tab how the game ended, and who has asked to finish it early', function () {
+    [$game] = boardGame($a = User::factory()->create(), $b = User::factory()->create());
+    $this->actingAs($a)->get(route('games.board', $game->uuid))
+        ->assertInertia(fn (Assert $page) => $page
+            ->where('game_info.ending.finished', false)->where('game_info.ending.can_finish', true)
+            ->where('game_info.ending.mine_done', false)->where('game_info.ending.theirs_done', false));
+
+    // finishing early is the play screen's own endpoint; the game ends when both have asked
+    $this->actingAs($a)->postJson(route('games.play.complete', $game->uuid))->assertOk()->assertJsonPath('game_complete', false);
+    $this->actingAs($a)->get(route('games.board', $game->uuid))
+        ->assertInertia(fn (Assert $page) => $page->where('game_info.ending.mine_done', true)->where('game_info.ending.theirs_done', false));
+    $this->actingAs($b)->get(route('games.board', $game->uuid))
+        ->assertInertia(fn (Assert $page) => $page->where('game_info.ending.mine_done', false)->where('game_info.ending.theirs_done', true));
+
+    $this->actingAs($b)->postJson(route('games.play.complete', $game->uuid))->assertOk()->assertJsonPath('game_complete', true);
+    $this->actingAs($a)->get(route('games.board', $game->uuid))
+        ->assertInertia(fn (Assert $page) => $page->where('game.status', 'completed')->where('game_info.ending.finished', true)->where('game_info.ending.status', 'completed'));
+});
+
+it('does not offer a solo game\'s finish on the board', function () {
+    [$game] = boardGame($a = User::factory()->create(), User::factory()->create(), solo: true);
+
+    $this->actingAs($a)->get(route('games.board', $game->uuid))
+        ->assertInertia(fn (Assert $page) => $page->where('game_info.ending.can_finish', false));
+});

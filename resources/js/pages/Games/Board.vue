@@ -1,6 +1,7 @@
 <script setup lang="ts">
 import FateDock from '@/components/Fate/FateDock.vue';
 import FateTurnPrompt from '@/components/Fate/FateTurnPrompt.vue';
+import type { Ending } from '@/components/Tabletop/TabletopGamePanel.vue';
 import BoardSchemeDialog, { type Opening, type SchemeChoice } from '@/components/Tabletop/BoardSchemeDialog.vue';
 import BoardTurnDialog, { type SideScoring, type TurnSubmission } from '@/components/Tabletop/BoardTurnDialog.vue';
 import GameCrewUpgrades from '@/components/Game/GameCrewUpgrades.vue';
@@ -13,6 +14,7 @@ import DeploymentPanel from '@/components/Tabletop/DeploymentPanel.vue';
 import TabletopBoard from '@/components/Tabletop/TabletopBoard.vue';
 import { Button } from '@/components/ui/button';
 import { useFateGame } from '@/composables/useFateGame';
+import { useConfirm } from '@/composables/useConfirm';
 import { useGameApi } from '@/composables/useGameApi';
 import { useToast } from '@/composables/useToast';
 import {
@@ -127,6 +129,7 @@ const props = defineProps<{
         mine: Record<number, string | null>;
         scoring?: Record<number, SideScoring>;
         opening?: Opening | Record<string, never>;
+        ending?: Ending;
         markers?: { id: number; name: string }[];
         revealed?: Record<number, { scheme: string; action: string; turn: number }>;
     };
@@ -416,6 +419,7 @@ const gameTabInfo = computed(() => ({
     scoring: props.game_info?.scoring ?? {},
     revealed: props.game_info?.revealed ?? {},
     opening: openingInfo.value,
+    ending: props.game_info?.ending,
 }));
 const soulstones = ref<Record<number, number>>(Object.fromEntries(props.players.map((p) => [p.slot, p.soulstone_pool ?? 0])));
 const deathOpen = ref(false);
@@ -699,6 +703,39 @@ async function submitTurn(t: TurnSubmission) {
     toast.success(res.data.both_done ? 'Turn scored. The next turn begins.' : 'Turn scored. Waiting for the other player.');
     removedTokensToast(res.data.removed_tokens);
     router.reload({ only: ['game_info', 'turn', 'models', 'game'] });
+}
+
+// Finishing: both players ask to finish early, or someone abandons. Ending the game from the table, with the same endpoints as the play screen.
+const confirm = useConfirm();
+const summaryUrl = computed(() => route('games.show', props.game.uuid) + '?tracker=1');
+async function finishGame() {
+    if (props.read_only) return;
+    const ok = await confirm({
+        title: 'Finish the game?',
+        message: 'Both players have to ask to finish before the game is scored as it stands. You can take it back until the other player does too.',
+        confirmLabel: 'Finish the game',
+    });
+    if (!ok) return;
+    const res = await gameApi.post<{ error?: string; game_complete?: boolean }>(route('games.play.complete', props.game.uuid));
+    if (!res.ok) toast.error(res.data.error ?? 'That did not work.');
+    router.reload({ only: ['game', 'game_info'] });
+}
+async function takeBackFinish() {
+    if (props.read_only) return;
+    await gameApi.post(route('games.play.cancel_complete', props.game.uuid));
+    router.reload({ only: ['game', 'game_info'] });
+}
+async function abandonGame() {
+    if (props.read_only) return;
+    const ok = await confirm({
+        title: 'Abandon this game?',
+        message: 'The game is ended for both players without a winner. This cannot be undone.',
+        confirmLabel: 'Abandon game',
+        destructive: true,
+    });
+    if (!ok) return;
+    await gameApi.post(route('games.abandon', props.game.uuid));
+    router.reload({ only: ['game', 'game_info', 'turn', 'models'] });
 }
 
 // The opening scheme: chosen on the table, sent as the play screen's scheme step sends it. Opens by itself once, then from the Game tab.
@@ -1053,6 +1090,10 @@ function moved(t: Token) {
         <TabletopBoard
             @end-turn="openTurnDialog"
             @choose-scheme="openSchemeDialog"
+            :summary-url="summaryUrl"
+            @finish="finishGame"
+            @take-back-finish="takeBackFinish"
+            @abandon="abandonGame"
             :crew-cards="crew_cards"
             :can-attach="canAttach"
             :is-campaign="!!game.is_campaign"

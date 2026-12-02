@@ -160,6 +160,8 @@ class GameBoardController extends Controller
         return [
             'scoring' => $readOnly ? (object) [] : $this->scoring($game, array_keys($mine)),
             // the markers a scheme can ask you to name, for the end-of-turn window (only while it can be used)
+            // how the game ended, or whether the viewer's side has asked to finish it early
+            'ending' => $this->ending($game, array_keys($mine)),
             // the opening scheme (after deployment, before turn 1): the pool to choose from and who has chosen
             'opening' => $readOnly ? (object) [] : $this->opening($game, array_keys($mine)),
             'markers' => ! $readOnly && $mine !== [] && in_array($game->status, [GameStatusEnum::InProgress, GameStatusEnum::SchemeSelect], true) ? Marker::query()->orderBy('name')->get(['id', 'name'])->all() : [],
@@ -170,6 +172,35 @@ class GameBoardController extends Controller
             'schemes' => Scheme::query()->whereIn('id', $game->scheme_pool ?? [])->orderBy('name')->get(['id', 'name'])
                 ->map(fn (Scheme $s) => ['id' => $s->id, 'name' => $s->name])->all(),
             'mine' => $mine,
+        ];
+    }
+
+    /**
+     * How the game stands at its end. Finished: the status, who won (null for a tie or an abandoned game) and the points. In progress: whether each
+     * side the viewer controls has asked to finish early and whether the other player has (a two-player game finishes when both have).
+     *
+     * @param  list<int>  $mySlots
+     * @return array<string, mixed>
+     */
+    private function ending(Game $game, array $mySlots): array
+    {
+        if ($game->status->isFinished()) {
+            return [
+                'finished' => true,
+                'status' => $game->status->value,
+                'tie' => (bool) $game->is_tie,
+                'winner_slot' => $game->winner_slot ?? ($game->winner_id ? $game->players->firstWhere('user_id', $game->winner_id)?->slot : null),
+            ];
+        }
+        $mine = $game->players->whereIn('slot', $mySlots);
+        $theirs = $game->players->reject(fn (GamePlayer $p) => in_array($p->slot, $mySlots, true));
+
+        return [
+            'finished' => false,
+            // a solo game is finished on the play screen: it asks for the opponent's last scheme first
+            'can_finish' => $game->status === GameStatusEnum::InProgress && ! $game->is_solo && $mine->isNotEmpty(),
+            'mine_done' => $mine->isNotEmpty() && $mine->every(fn (GamePlayer $p) => (bool) $p->is_game_complete),
+            'theirs_done' => $theirs->isNotEmpty() && $theirs->every(fn (GamePlayer $p) => (bool) $p->is_game_complete),
         ];
     }
 

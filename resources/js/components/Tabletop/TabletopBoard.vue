@@ -241,6 +241,7 @@ const emit = defineEmits<{
     /** The row's Upgrades or Attach Injury was pressed. */
     openUpgrades: [id: string];
     endTurn: [slot: number];
+    chooseScheme: [];
     openInjury: [id: string];
 }>();
 
@@ -3784,6 +3785,7 @@ const fmt = (n: number) => (Math.round(n * 10) / 10).toString();
                     :info="gameInfo ?? null"
                     :side-names="sideNames ?? { a: 'Blue', b: 'Red' }"
                     @end-turn="(slot: number) => emit('endTurn', slot)"
+                    @choose-scheme="emit('chooseScheme')"
                 />
             </div>
 

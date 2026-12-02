@@ -1,6 +1,7 @@
 <script setup lang="ts">
 import FateDock from '@/components/Fate/FateDock.vue';
 import FateTurnPrompt from '@/components/Fate/FateTurnPrompt.vue';
+import BoardSchemeDialog, { type Opening, type SchemeChoice } from '@/components/Tabletop/BoardSchemeDialog.vue';
 import BoardTurnDialog, { type SideScoring, type TurnSubmission } from '@/components/Tabletop/BoardTurnDialog.vue';
 import GameCrewUpgrades from '@/components/Game/GameCrewUpgrades.vue';
 import GameReplaceDialog from '@/components/Game/GameReplaceDialog.vue';
@@ -125,6 +126,7 @@ const props = defineProps<{
         schemes: { id: number; name: string }[];
         mine: Record<number, string | null>;
         scoring?: Record<number, SideScoring>;
+        opening?: Opening | Record<string, never>;
         markers?: { id: number; name: string }[];
         revealed?: Record<number, { scheme: string; action: string; turn: number }>;
     };
@@ -254,7 +256,7 @@ const resync = () =>
 let poll: ReturnType<typeof setInterval> | null = null;
 function reloadModels() {
     if (modelsTimer) clearTimeout(modelsTimer);
-    modelsTimer = setTimeout(() => router.reload({ only: ['models', 'turn', 'game_info', 'crew_cards'] }), 400);
+    modelsTimer = setTimeout(() => router.reload({ only: ['game', 'models', 'turn', 'game_info', 'crew_cards'] }), 400);
 }
 onMounted(async () => {
     document.addEventListener('visibilitychange', resync);
@@ -397,6 +399,8 @@ const crew = computed(() =>
 // Kill a model, or bring it back, as the tracker does (the same endpoints), including what a kill sets off there: a model that replaces
 // itself on death offers its replacements, and a killed model gives its own crew a soulstone (the game's auto-soulstone setting).
 /** What the Game tab shows: the tracker's turn, points and soulstones, the strategy, and the scheme this viewer holds. */
+/** The opening scheme step, once it is the game's turn to be at it (empty otherwise). */
+const openingInfo = computed(() => ('pool' in (props.game_info?.opening ?? {}) ? (props.game_info!.opening as Opening) : undefined));
 const gameTabInfo = computed(() => ({
     turn: props.turn?.turn ?? null,
     maxTurns: props.turn?.max_turns ?? null,
@@ -411,6 +415,7 @@ const gameTabInfo = computed(() => ({
     schemes: props.game_info?.schemes ?? [],
     scoring: props.game_info?.scoring ?? {},
     revealed: props.game_info?.revealed ?? {},
+    opening: openingInfo.value,
 }));
 const soulstones = ref<Record<number, number>>(Object.fromEntries(props.players.map((p) => [p.slot, p.soulstone_pool ?? 0])));
 const deathOpen = ref(false);
@@ -694,6 +699,38 @@ async function submitTurn(t: TurnSubmission) {
     toast.success(res.data.both_done ? 'Turn scored. The next turn begins.' : 'Turn scored. Waiting for the other player.');
     removedTokensToast(res.data.removed_tokens);
     router.reload({ only: ['game_info', 'turn', 'models', 'game'] });
+}
+
+// The opening scheme: chosen on the table, sent as the play screen's scheme step sends it. Opens by itself once, then from the Game tab.
+const schemeDialog = ref(false);
+const schemeBusy = ref(false);
+const openSchemeDialog = () => (schemeDialog.value = true);
+let openedOpening = false;
+watch(
+    openingInfo,
+    (o) => {
+        if (props.read_only || openedOpening || !o || !Object.values(o.sides).some((side) => !side.chosen)) return;
+        openedOpening = true;
+        schemeDialog.value = true;
+    },
+    { immediate: true },
+);
+async function submitScheme(c: SchemeChoice) {
+    if (props.read_only) return;
+    schemeBusy.value = true;
+    const res = await gameApi.post<{ error?: string }>(route('games.setup.scheme', props.game.uuid), {
+        scheme_id: c.scheme_id,
+        ...(props.game.is_solo ? { slot: c.slot } : {}),
+        ...(c.scheme_notes ? { scheme_notes: c.scheme_notes } : {}),
+    });
+    schemeBusy.value = false;
+    if (!res.ok) {
+        toast.error(res.data.error ?? 'The scheme could not be chosen.');
+        return;
+    }
+    schemeDialog.value = false;
+    toast.success('Scheme chosen.');
+    router.reload({ only: ['game', 'game_info', 'turn', 'models'] });
 }
 
 // The turn bar: pass, and choose initiative (the server keeps the rules)
@@ -993,6 +1030,15 @@ function moved(t: Token) {
         />
         <!-- a new turn: the start phase asks what to discard, then draws -->
         <FateTurnPrompt :feed="fate" :turn="turn?.turn ?? null" :names="fateNames" :read-only="read_only" />
+        <BoardSchemeDialog
+            v-model:open="schemeDialog"
+            :opening="openingInfo ?? { pool: [], sides: {} }"
+            :names="Object.fromEntries(players.map((p) => [p.slot, p.name]))"
+            :models="turnModels"
+            :markers="game_info?.markers ?? []"
+            :busy="schemeBusy"
+            @submit="submitScheme"
+        />
         <BoardTurnDialog
             v-model:open="turnDialog"
             :scoring="game_info?.scoring ?? {}"
@@ -1006,6 +1052,7 @@ function moved(t: Token) {
         />
         <TabletopBoard
             @end-turn="openTurnDialog"
+            @choose-scheme="openSchemeDialog"
             :crew-cards="crew_cards"
             :can-attach="canAttach"
             :is-campaign="!!game.is_campaign"

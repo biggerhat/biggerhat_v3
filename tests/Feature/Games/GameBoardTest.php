@@ -1074,3 +1074,32 @@ it('does not reveal a scheme the other player only stood on', function () {
     $this->actingAs($a)->get(route('games.board', $game->uuid))
         ->assertInertia(fn (Assert $page) => $page->missing('game_info.revealed.2'));
 });
+
+it('offers the opening scheme choice on the board while the game is at that step', function () {
+    [$a, $b] = [User::factory()->create(), User::factory()->create()];
+    [$game] = boardGame($a, $b);
+    $one = \App\Models\Scheme::factory()->create(['name' => 'Search the Ruins', 'requirements' => [['type' => 'select_marker']]]);
+    $two = \App\Models\Scheme::factory()->create(['name' => 'Bury the Evidence']);
+    $game->update(['status' => \App\Enums\GameStatusEnum::SchemeSelect, 'scheme_pool' => [$one->id, $two->id]]);
+    $game->players()->where('slot', 2)->update(['current_scheme_id' => $two->id]);
+    $game->players()->where('slot', 1)->update(['current_scheme_id' => null]);
+
+    $this->actingAs($a)->get(route('games.board', $game->uuid))
+        ->assertInertia(fn (Assert $page) => $page
+            ->where('game_info.opening.pool.1.name', 'Search the Ruins')
+            ->where('game_info.opening.pool.1.requirements.0.type', 'select_marker')
+            ->where('game_info.opening.sides.1.chosen', false)
+            ->missing('game_info.opening.sides.2'));
+
+    // choosing it from the board is the setup step's own endpoint
+    $this->actingAs($a)->postJson(route('games.setup.scheme', $game->uuid), ['scheme_id' => $one->id, 'scheme_notes' => ['selected_marker' => 'Ruin']])->assertOk();
+    $this->actingAs($a)->get(route('games.board', $game->uuid))
+        ->assertInertia(fn (Assert $page) => $page->where('game.status', 'in_progress')->where('game_info.opening', []));
+});
+
+it('has no opening scheme step once the game is under way', function () {
+    [$game] = boardGame($a = User::factory()->create(), User::factory()->create());
+
+    $this->actingAs($a)->get(route('games.board', $game->uuid))
+        ->assertInertia(fn (Assert $page) => $page->where('game_info.opening', []));
+});

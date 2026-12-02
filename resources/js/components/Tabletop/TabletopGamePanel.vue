@@ -2,6 +2,7 @@
 import { Button } from '@/components/ui/button';
 import { Minus, Plus, RotateCcw } from 'lucide-vue-next';
 import { computed, ref, watch } from 'vue';
+import type { Opening } from '@/components/Tabletop/BoardSchemeDialog.vue';
 import type { SideScoring } from '@/components/Tabletop/BoardTurnDialog.vue';
 
 /** What a game tells the Game tab. Without it (the sandbox) the panel is a set of counters for this device. */
@@ -14,12 +15,16 @@ export interface GameTabInfo {
     schemes: { id: number; name: string }[];
     /** What ending the turn needs, for each side the viewer scores for (a game in progress). */
     scoring?: Record<number, SideScoring>;
+    /** The opening scheme step, while the game is at it. */
+    opening?: Opening;
     /** The scheme the other player last revealed, by slot: scored or abandoned (a scheme they stood on stays hidden). */
     revealed?: Record<number, { scheme: string; action: string; turn: number }>;
 }
 
 const props = defineProps<{ info?: GameTabInfo | null; sideNames: { a: string; b: string } }>();
-const emit = defineEmits<{ endTurn: [slot: number] }>();
+const emit = defineEmits<{ endTurn: [slot: number]; chooseScheme: [] }>();
+/** The opening scheme is still to be chosen by a side the viewer controls. */
+const choosing = computed(() => !!props.info?.opening && Object.values(props.info.opening.sides).some((s) => !s.chosen));
 /** The sides that can score this turn here (not yet scored; a solo opponent is scored on the play screen). */
 const toScore = computed(() =>
     Object.entries(props.info?.scoring ?? {})
@@ -92,6 +97,9 @@ const stepTurn = (by: number) => (counters.value.turn = Math.max(1, Math.min(9, 
                 <ul class="flex flex-wrap gap-1">
                     <li v-for="s in info.schemes" :key="s.id" class="rounded-full border px-2 py-0.5 text-xs">{{ s.name }}</li>
                 </ul>
+            </div>
+            <div v-if="choosing" class="space-y-1" data-testid="choose-scheme">
+                <Button size="sm" data-testid="choose-scheme-open" @click="emit('chooseScheme')">Choose your scheme</Button>
             </div>
             <div v-if="toScore.length || scored" class="space-y-1" data-testid="end-turn">
                 <Button v-if="toScore.length" size="sm" data-testid="end-turn-open" @click="emit('endTurn', toScore[0])"

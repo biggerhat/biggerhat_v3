@@ -160,7 +160,9 @@ class GameBoardController extends Controller
         return [
             'scoring' => $readOnly ? (object) [] : $this->scoring($game, array_keys($mine)),
             // the markers a scheme can ask you to name, for the end-of-turn window (only while it can be used)
-            'markers' => ! $readOnly && $mine !== [] && $game->status === GameStatusEnum::InProgress ? Marker::query()->orderBy('name')->get(['id', 'name'])->all() : [],
+            // the opening scheme (after deployment, before turn 1): the pool to choose from and who has chosen
+            'opening' => $readOnly ? (object) [] : $this->opening($game, array_keys($mine)),
+            'markers' => ! $readOnly && $mine !== [] && in_array($game->status, [GameStatusEnum::InProgress, GameStatusEnum::SchemeSelect], true) ? Marker::query()->orderBy('name')->get(['id', 'name'])->all() : [],
             // the last scheme each other player revealed by scoring it or abandoning it (one that is stood on stays hidden)
             'revealed' => $readOnly ? (object) [] : $this->revealed($game, array_keys($mine)),
             'strategy' => $game->strategy?->name,
@@ -168,6 +170,32 @@ class GameBoardController extends Controller
             'schemes' => Scheme::query()->whereIn('id', $game->scheme_pool ?? [])->orderBy('name')->get(['id', 'name'])
                 ->map(fn (Scheme $s) => ['id' => $s->id, 'name' => $s->name])->all(),
             'mine' => $mine,
+        ];
+    }
+
+    /**
+     * The opening scheme choice, while the game is at that step: the pool (with what each scheme asks you to set up) and, for each side the
+     * viewer controls, whether it has chosen. A solo game's second side is set during play, so it is not asked here.
+     *
+     * @param  list<int>  $slots
+     * @return array{pool: list<array{id: int, name: string, prerequisite: string|null, requirements: array<int, mixed>}>, sides: array<int, array{chosen: bool}>}|object
+     */
+    private function opening(Game $game, array $slots): array|object
+    {
+        if ($game->status !== GameStatusEnum::SchemeSelect || $slots === []) {
+            return (object) [];
+        }
+        $sides = [];
+        foreach ($game->players->whereIn('slot', $slots) as $player) {
+            if (! ($game->is_solo && $player->slot === 2)) {
+                $sides[$player->slot] = ['chosen' => $player->current_scheme_id !== null];
+            }
+        }
+
+        return [
+            'pool' => Scheme::query()->whereIn('id', $game->scheme_pool ?? [])->orderBy('name')->get(['id', 'name', 'prerequisite', 'requirements'])
+                ->map(fn (Scheme $s) => ['id' => $s->id, 'name' => $s->name, 'prerequisite' => $s->prerequisite, 'requirements' => $s->requirements ?? []])->all(),
+            'sides' => $sides,
         ];
     }
 

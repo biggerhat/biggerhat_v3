@@ -13,6 +13,7 @@ import { Input } from '@/components/ui/input';
 import { Label } from '@/components/ui/label';
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from '@/components/ui/select';
 import { factionDeep } from '@/composables/useFactionColor';
+import { asksForMarker, asksForTerrain, modelLabel, modelOptions, modelRequirement } from '@/lib/game/schemeRequirements';
 import { categoryColor, categoryLabel } from '@/lib/gameDisplay';
 import type { CrewMember, GameData, GamePlayer, SchemeData } from '@/types/game';
 import { Check, Loader2 } from 'lucide-vue-next';
@@ -74,36 +75,14 @@ const pendingSchemeMarker = ref('');
 const pendingSchemeTerrainNote = ref('');
 const pendingScheme = computed(() => (pendingSchemeId.value ? props.schemes.find((s) => s.id === pendingSchemeId.value) : null));
 const pendingSchemeReqs = computed(() => pendingScheme.value?.requirements ?? []);
-const pendingModelReq = computed(() => pendingSchemeReqs.value.find((r: any) => r.type === 'select_model') ?? null);
-const pendingHasMarkerReq = computed(() => pendingSchemeReqs.value.some((r: any) => r.type === 'select_marker'));
-const pendingHasTerrainReq = computed(() => pendingSchemeReqs.value.some((r: any) => r.type === 'terrain_note'));
-const pendingModelLabel = computed(() => {
-    const req = pendingModelReq.value;
-    if (!req) return '';
-    const parts: string[] = [];
-    if (req.unique) parts.push('Unique');
-    parts.push(req.allegiance === 'friendly' ? 'Friendly' : 'Enemy');
-    parts.push('Model');
-    if (req.cost_operator && req.cost_value != null) parts.push(`(Cost ${req.cost_operator} ${req.cost_value})`);
-    return parts.join(' ');
-});
-const pendingModelOptions = computed(() => {
-    const req = pendingModelReq.value;
-    if (!req) return [];
-    const pool = req.allegiance === 'friendly' ? [...(props.myPlayer?.crew_members ?? [])] : [...(props.opponentPlayer?.crew_members ?? [])];
-    return pool.filter((m: any) => {
-        if (req.unique && (m.station === 'minion' || m.station === 'peon')) return false;
-        if (req.cost_operator && req.cost_value != null && m.cost != null) {
-            const cost = m.cost as number;
-            const target = req.cost_value as number;
-            if (req.cost_operator === '>' && !(cost > target)) return false;
-            if (req.cost_operator === '<' && !(cost < target)) return false;
-            if (req.cost_operator === '>=' && !(cost >= target)) return false;
-            if (req.cost_operator === '<=' && !(cost <= target)) return false;
-        }
-        return true;
-    });
-});
+const pendingModelReq = computed(() => modelRequirement(pendingSchemeReqs.value));
+const pendingHasMarkerReq = computed(() => asksForMarker(pendingSchemeReqs.value));
+const pendingHasTerrainReq = computed(() => asksForTerrain(pendingSchemeReqs.value));
+// the rules for which models fit live in lib/game/schemeRequirements.ts, shared with the play screen and the tabletop
+const pendingModelLabel = computed(() => modelLabel(pendingModelReq.value));
+const pendingModelOptions = computed(() =>
+    modelOptions(pendingModelReq.value, [...(props.myPlayer?.crew_members ?? [])], [...(props.opponentPlayer?.crew_members ?? [])]),
+);
 // The setup form opens below the whole scheme list, which can be off-screen on a phone: bring it into view after choosing.
 const pendingSetupEl = ref<HTMLElement | null>(null);
 const selectPendingScheme = (schemeId: number) => {

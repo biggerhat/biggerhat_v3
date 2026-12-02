@@ -199,9 +199,9 @@ it('lists the signed-in players own saved crews for the sandbox, not archived or
 it('gives the cards of a saved crew in table order: master, totem, then each hire as often as it was taken', function () {
     Feature::for(null)->activate('experiment-tabletop');
     $user = User::factory()->create();
-    $totem = Character::factory()->create(['name' => 'Totem Guy', 'count' => 1]);
-    $master = Character::factory()->create(['name' => 'Master Guy', 'count' => 1, 'has_totem_id' => $totem->id]);
-    $hire = Character::factory()->create(['name' => 'Hired Hand', 'base' => 30]);
+    $totem = Character::factory()->create(['name' => 'Totem Guy', 'title' => null, 'count' => 1]);
+    $master = Character::factory()->create(['name' => 'Master Guy', 'title' => null, 'count' => 1, 'has_totem_id' => $totem->id]);
+    $hire = Character::factory()->create(['name' => 'Hired Hand', 'title' => null, 'base' => 30]);
     $build = \App\Models\CrewBuild::factory()->create([
         'user_id' => $user->id, 'master_id' => $master->id, 'crew_data' => [$hire->id, $hire->id, 999999],
         'custom_crew_data' => [['name' => 'Homebrew']],
@@ -232,8 +232,8 @@ it('does not give out another players crew, or any crew while the tabletop is hi
 it('puts the crew upgrade of a saved crew on its master', function () {
     Feature::for(null)->activate('experiment-tabletop');
     $user = User::factory()->create();
-    $master = Character::factory()->create(['name' => 'Master Guy', 'count' => 1, 'has_totem_id' => null]);
-    $hire = Character::factory()->create(['name' => 'Hired Hand']);
+    $master = Character::factory()->create(['name' => 'Master Guy', 'title' => null, 'count' => 1, 'has_totem_id' => null]);
+    $hire = Character::factory()->create(['name' => 'Hired Hand', 'title' => null]);
     $upgrade = \App\Models\Upgrade::factory()->create(['name' => 'Forced March']);
     $upgrade->abilities()->attach(Ability::factory()->create(['name' => 'Forced March', 'effects' => [['type' => 'speed', 'delta' => 2, 'scope' => 'activation', 'during' => 'both']]])->id);
     $action = App\Models\Action::factory()->create(['name' => 'Rally', 'effects' => [['type' => 'ignores_terrain', 'traits' => ['severe'], 'scope' => 'action']]]);
@@ -252,14 +252,14 @@ it('gives a crew upgrade only to the models its cards are for', function () {
     $user = User::factory()->create();
     $evs = \App\Models\Keyword::factory()->create(['name' => 'EVS']);
     $unique = \App\Models\Characteristic::factory()->create(['name' => 'Unique']);
-    $master = Character::factory()->create(['name' => 'Master Guy', 'count' => 1, 'has_totem_id' => null]);
+    $master = Character::factory()->create(['name' => 'Master Guy', 'title' => null, 'count' => 1, 'has_totem_id' => null]);
     $master->keywords()->attach($evs->id);
-    $plain = Character::factory()->create(['name' => 'Plain Member']);
+    $plain = Character::factory()->create(['name' => 'Plain Member', 'title' => null]);
     $plain->keywords()->attach($evs->id);
-    $star = Character::factory()->create(['name' => 'Unique Member']);
+    $star = Character::factory()->create(['name' => 'Unique Member', 'title' => null]);
     $star->keywords()->attach($evs->id);
     $star->characteristics()->attach($unique->id);
-    $outsider = Character::factory()->create(['name' => 'Outsider']);
+    $outsider = Character::factory()->create(['name' => 'Outsider', 'title' => null]);
 
     $upgrade = \App\Models\Upgrade::factory()->create(['name' => 'Age of Inspiration']);
     $upgrade->keywords()->attach($evs->id);

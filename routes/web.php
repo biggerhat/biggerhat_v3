@@ -351,6 +351,8 @@ Route::prefix('tools')->name('tools.')->group(function () {
     // the help moved to /help/tabletop; the old address keeps working
     Route::get('/tabletop/help', fn () => redirect()->route('help.show', 'tabletop'))->name('tabletop.help');
     Route::get('/tabletop/characters', \App\Http\Controllers\TabletopCharactersController::class)->name('tabletop.characters')->middleware('throttle:60,1');
+    Route::get('/tabletop/crews', [\App\Http\Controllers\TabletopCrewsController::class, 'index'])->middleware(['auth', 'throttle:60,1'])->name('tabletop.crews');
+    Route::get('/tabletop/crews/{crewBuild}', [\App\Http\Controllers\TabletopCrewsController::class, 'show'])->middleware(['auth', 'throttle:60,1'])->name('tabletop.crews.show');
     Route::get('/tabletop/tables', \App\Http\Controllers\TabletopTablesController::class)->middleware('auth')->name('tabletop.tables');
     Route::middleware('auth')->prefix('tabletop/layouts')->name('tabletop.layouts.')->group(function () {
         Route::post('/', [\App\Http\Controllers\TabletopLayoutController::class, 'store'])->name('store')->middleware('throttle:30,1');

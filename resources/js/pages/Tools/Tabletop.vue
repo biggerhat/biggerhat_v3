@@ -169,7 +169,9 @@ useEventListener(window, 'pagehide', saveNow);
 onBeforeUnmount(saveNow);
 
 const moved = (t: Token) => (tokens.value = tokens.value.map((x) => (x.id === t.id ? t : x)));
-const add = (t: Omit<Token, 'id'>) => tokens.value.push({ ...t, id: `n${Date.now().toString(36)}` });
+/** Ids must differ even for models added in the same millisecond (a whole saved crew at once). */
+let addedCount = 0;
+const add = (t: Omit<Token, 'id'>) => tokens.value.push({ ...t, id: `n${Date.now().toString(36)}${(addedCount++).toString(36)}` });
 /** Health, activation, tokens and notes for a model: kept with the token, on this device. */
 const modelChange = (id: string, patch: Partial<ModelInfo>) =>
     (tokens.value = tokens.value.map((t) => (t.id === id ? { ...t, info: { tokens: [], ...t.info, ...patch } } : t)));
@@ -374,6 +376,7 @@ const terrainChanged = (pieces: TerrainPiece[]) => (terrain.value = pieces);
             @table-image-changed="(k) => (tableImage = k)"
             @model-change="modelChange"
             :character-search-url="route('tools.tabletop.characters')"
+            :crews-url="signedIn ? route('tools.tabletop.crews') : undefined"
             sandbox
             @add-marker="addMarker"
             @terrain-changed="terrainChanged"

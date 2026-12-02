@@ -179,3 +179,100 @@ it('has an empty effects list for a character whose card gives the board nothing
 
     $this->getJson(route('tools.tabletop.characters', ['q' => 'plain']))->assertJsonPath('characters.0.effects', ['moves' => [], 'auras' => []]);
 });
+
+it('lists the signed-in players own saved crews for the sandbox, not archived or other players', function () {
+    Feature::for(null)->activate('experiment-tabletop');
+    $user = User::factory()->create();
+    $master = Character::factory()->create(['count' => 1, 'has_totem_id' => null]);
+    \App\Models\CrewBuild::factory()->create(['user_id' => $user->id, 'name' => 'Mine', 'master_id' => $master->id, 'crew_data' => [1, 2]]);
+    \App\Models\CrewBuild::factory()->archived()->create(['user_id' => $user->id, 'name' => 'Old', 'master_id' => $master->id]);
+    \App\Models\CrewBuild::factory()->create(['name' => 'Theirs', 'master_id' => $master->id]);
+
+    $this->getJson(route('tools.tabletop.crews'))->assertUnauthorized();
+    $this->actingAs($user)->getJson(route('tools.tabletop.crews'))
+        ->assertOk()
+        ->assertJsonCount(1, 'crews')
+        ->assertJsonPath('crews.0.name', 'Mine')
+        ->assertJsonPath('crews.0.models', 3);
+});
+
+it('gives the cards of a saved crew in table order: master, totem, then each hire as often as it was taken', function () {
+    Feature::for(null)->activate('experiment-tabletop');
+    $user = User::factory()->create();
+    $totem = Character::factory()->create(['name' => 'Totem Guy', 'title' => null, 'count' => 1]);
+    $master = Character::factory()->create(['name' => 'Master Guy', 'title' => null, 'count' => 1, 'has_totem_id' => $totem->id]);
+    $hire = Character::factory()->create(['name' => 'Hired Hand', 'title' => null, 'base' => 30]);
+    $build = \App\Models\CrewBuild::factory()->create([
+        'user_id' => $user->id, 'master_id' => $master->id, 'crew_data' => [$hire->id, $hire->id, 999999],
+        'custom_crew_data' => [['name' => 'Homebrew']],
+    ]);
+
+    $this->actingAs($user)->getJson(route('tools.tabletop.crews.show', $build))
+        ->assertOk()
+        ->assertJsonPath('skipped', 1)
+        ->assertJsonCount(4, 'characters')
+        ->assertJsonPath('characters.0.name', 'Master Guy')
+        ->assertJsonPath('characters.1.name', 'Totem Guy')
+        ->assertJsonPath('characters.2.name', 'Hired Hand')
+        ->assertJsonPath('characters.3.name', 'Hired Hand')
+        ->assertJsonPath('characters.2.base_mm', 30)
+        ->assertJsonStructure(['characters' => [['sp', 'sz', 'health', 'ignores', 'effects']]]);
+});
+
+it('does not give out another players crew, or any crew while the tabletop is hidden', function () {
+    $owner = User::factory()->create();
+    $build = \App\Models\CrewBuild::factory()->create(['user_id' => $owner->id]);
+
+    $this->actingAs($owner)->getJson(route('tools.tabletop.crews.show', $build))->assertNotFound();
+    Feature::for(null)->activate('experiment-tabletop');
+    $this->actingAs(User::factory()->create())->getJson(route('tools.tabletop.crews.show', $build))->assertNotFound();
+    $this->actingAs($owner)->getJson(route('tools.tabletop.crews.show', $build))->assertOk();
+});
+
+it('puts the crew upgrade of a saved crew on its master', function () {
+    Feature::for(null)->activate('experiment-tabletop');
+    $user = User::factory()->create();
+    $master = Character::factory()->create(['name' => 'Master Guy', 'title' => null, 'count' => 1, 'has_totem_id' => null]);
+    $hire = Character::factory()->create(['name' => 'Hired Hand', 'title' => null]);
+    $upgrade = \App\Models\Upgrade::factory()->create(['name' => 'Forced March']);
+    $upgrade->abilities()->attach(Ability::factory()->create(['name' => 'Forced March', 'effects' => [['type' => 'speed', 'delta' => 2, 'scope' => 'activation', 'during' => 'both']]])->id);
+    $action = App\Models\Action::factory()->create(['name' => 'Rally', 'effects' => [['type' => 'ignores_terrain', 'traits' => ['severe'], 'scope' => 'action']]]);
+    $upgrade->actions()->attach($action->id);
+    $build = \App\Models\CrewBuild::factory()->create(['user_id' => $user->id, 'master_id' => $master->id, 'crew_data' => [$hire->id], 'crew_upgrade_id' => $upgrade->id]);
+
+    $cards = $this->actingAs($user)->getJson(route('tools.tabletop.crews.show', $build))->assertOk()->json('characters');
+
+    expect(collect($cards[0]['effects']['moves'])->pluck('source')->all())->toBe(['Forced March', 'Rally'])
+        ->and($cards[0]['effects']['moves'][0]['speed'])->toBe(2)
+        ->and($cards[1]['effects']['moves'])->toBe([]);
+});
+
+it('gives a crew upgrade only to the models its cards are for', function () {
+    Feature::for(null)->activate('experiment-tabletop');
+    $user = User::factory()->create();
+    $evs = \App\Models\Keyword::factory()->create(['name' => 'EVS']);
+    $unique = \App\Models\Characteristic::factory()->create(['name' => 'Unique']);
+    $master = Character::factory()->create(['name' => 'Master Guy', 'title' => null, 'count' => 1, 'has_totem_id' => null]);
+    $master->keywords()->attach($evs->id);
+    $plain = Character::factory()->create(['name' => 'Plain Member', 'title' => null]);
+    $plain->keywords()->attach($evs->id);
+    $star = Character::factory()->create(['name' => 'Unique Member', 'title' => null]);
+    $star->keywords()->attach($evs->id);
+    $star->characteristics()->attach($unique->id);
+    $outsider = Character::factory()->create(['name' => 'Outsider', 'title' => null]);
+
+    $upgrade = \App\Models\Upgrade::factory()->create(['name' => 'Age of Inspiration']);
+    $upgrade->keywords()->attach($evs->id);
+    $upgrade->abilities()->attach(Ability::factory()->create(['name' => 'All Hands', 'effects' => [['type' => 'speed', 'delta' => 1, 'scope' => 'always', 'during' => 'both']]])->id, ['restriction' => 'friendly_keyword']);
+    $upgrade->abilities()->attach(Ability::factory()->create(['name' => 'Stars Only', 'effects' => [['type' => 'speed', 'delta' => 2, 'scope' => 'always', 'during' => 'both']]])->id, ['restriction' => 'friendly_unique_keyword']);
+    $upgrade->abilities()->attach(Ability::factory()->create(['name' => 'Leader Only', 'effects' => [['type' => 'speed', 'delta' => 3, 'scope' => 'always', 'during' => 'both']]])->id);
+    $build = \App\Models\CrewBuild::factory()->create(['user_id' => $user->id, 'master_id' => $master->id, 'crew_data' => [$plain->id, $star->id, $outsider->id], 'crew_upgrade_id' => $upgrade->id]);
+
+    $cards = collect($this->actingAs($user)->getJson(route('tools.tabletop.crews.show', $build))->assertOk()->json('characters'))->keyBy('name');
+    $sources = fn (string $name) => $cards[$name]['effects']['moves'] === [] ? [] : collect($cards[$name]['effects']['moves'])->pluck('source')->all();
+
+    expect($sources('Master Guy'))->toBe(['All Hands', 'Leader Only'])
+        ->and($sources('Plain Member'))->toBe(['All Hands'])
+        ->and($sources('Unique Member'))->toBe(['All Hands', 'Stars Only'])
+        ->and($sources('Outsider'))->toBe([]);
+});

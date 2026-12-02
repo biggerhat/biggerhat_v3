@@ -3,6 +3,7 @@
 namespace App\Support\Tabletop;
 
 use App\Models\Character;
+use App\Models\Upgrade;
 use Illuminate\Database\Eloquent\Relations\Relation;
 
 /**
@@ -35,9 +36,24 @@ class CardEffects
     }
 
     /**
+     * The relations an upgrade needs loaded to be read without queries (`Upgrade::with(CardEffects::withUpgrade())`): the same cards a character has.
+     *
+     * @return array<string, \Closure(Relation<*, *, *>): mixed>
+     */
+    public static function withUpgrade(): array
+    {
+        return [
+            ...self::with(),
+            'triggers' => fn ($q) => $q->select('triggers.id', 'triggers.name', 'triggers.effects'),
+        ];
+    }
+
+    /**
+     * @param  iterable<Upgrade>  $upgrades  Upgrades on the model (loaded with {@see withUpgrade()}): what their abilities, actions and triggers
+     *                                       say counts like the model's own.
      * @return array{moves: list<array{id: string, source: string, scope: string, traits: list<string>, speed: int, during: string, passes: list<string>, auto: bool}>, auras: list<array{id: string, source: string, radius: float, traits: list<string>, friendly_immune: bool}>}
      */
-    public static function for(Character $character): array
+    public static function for(Character $character, iterable $upgrades = []): array
     {
         $moves = [];
         $auras = [];
@@ -71,6 +87,21 @@ class CardEffects
             $read('c', $action, false);
             foreach ($action->triggers as $trigger) {
                 $read('t', $trigger, false);
+            }
+        }
+
+        foreach ($upgrades as $upgrade) {
+            foreach ($upgrade->abilities as $ability) {
+                $read('ua', $ability, true);
+            }
+            foreach ($upgrade->actions as $action) {
+                $read('uc', $action, false);
+                foreach ($action->triggers as $trigger) {
+                    $read('ut', $trigger, false);
+                }
+            }
+            foreach ($upgrade->triggers as $trigger) {
+                $read('ux', $trigger, false);
             }
         }
 

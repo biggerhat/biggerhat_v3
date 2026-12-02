@@ -416,7 +416,7 @@ const chooseInitiative = (chooser: number, initiative: number) => turnCall('init
 const fateNames = computed<Record<number, string>>(() =>
     Object.fromEntries(props.game.players.map((p: any) => [p.slot, p.user?.name ?? p.opponent_name ?? `Player ${p.slot}`])),
 );
-const { onlineMembers, connected: channelConnected } = useGameChannel(isSolo.value && !isObserver.value ? '' : props.game.uuid, isObserver.value);
+const { onlineMembers, connected: channelConnected } = useGameChannel(props.game.uuid, isObserver.value);
 const isUserOnline = (userId: number) => onlineMembers.value.some((m) => m.id === userId);
 
 // Safety net for campaign crew select: the arsenal prop is server-gated to status === crew_select, so a tab whose status

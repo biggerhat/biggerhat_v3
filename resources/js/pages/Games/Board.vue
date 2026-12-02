@@ -124,6 +124,8 @@ const props = defineProps<{
         mine: Record<number, string | null>;
     };
     models: BoardModel[];
+    /** Each player's crew card (their active crew upgrade), by slot. */
+    crew_cards?: Record<number, { id: number; name: string; front_image: string | null; back_image: string | null }>;
     /** What each model's card gives the board (terrain it ignores by default, for one move, and the areas it creates); models with none are absent. */
     model_effects?: Record<string, { ignores: string[]; effects: CardEffects }>;
     positions: Record<string, { x: number; y: number; under?: boolean; ignores?: string[] }>;
@@ -236,6 +238,7 @@ const resync = () =>
             'deployment_variant',
             'table_image',
             'models',
+            'crew_cards',
             'turn',
             'clock',
             'deploy',
@@ -244,6 +247,10 @@ const resync = () =>
     });
 
 let poll: ReturnType<typeof setInterval> | null = null;
+function reloadModels() {
+    if (modelsTimer) clearTimeout(modelsTimer);
+    modelsTimer = setTimeout(() => router.reload({ only: ['models', 'turn', 'game_info', 'crew_cards'] }), 400);
+}
 onMounted(async () => {
     document.addEventListener('visibilitychange', resync);
     // Load the Fate deck a moment after the table is up (not before it), so a flip made for a model shows beside it without opening the deck.
@@ -269,11 +276,11 @@ onMounted(async () => {
         .listen('.GameBoardMarkersChanged', (e: { markers: PlacedMarker[] }) => {
             placed.value = e.markers;
         })
-        .listen('.GameCrewMemberUpdated', () => {
-            // the play screen changed a model (health, tokens, a kill, the turn order): look again, once if several arrive together
-            if (modelsTimer) clearTimeout(modelsTimer);
-            modelsTimer = setTimeout(() => router.reload({ only: ['models', 'turn', 'game_info'] }), 400);
-        })
+        // the play screen changed a model (health, tokens, a kill, the turn order) or moved the game on (a new turn, the end): look again,
+        // once if several arrive together
+        .listen('.GameCrewMemberUpdated', reloadModels)
+        .listen('.GameTurnAdvanced', reloadModels)
+        .listen('.GameStatusChanged', reloadModels)
         .listen('.GameBoardSetupChanged', (e: { deployment_variant: number; table_image: string | null }) => {
             variant.value = e.deployment_variant;
             tableImage.value = e.table_image;
@@ -303,6 +310,8 @@ onUnmounted(() => {
             '.GameBoardTerrainChanged',
             '.GameBoardMarkersChanged',
             '.GameCrewMemberUpdated',
+            '.GameTurnAdvanced',
+            '.GameStatusChanged',
             '.GameBoardSetupChanged',
             '.GameBoardAurasChanged',
             '.GameDeployChanged',
@@ -901,6 +910,7 @@ function moved(t: Token) {
             @type="chooseType"
         />
         <TabletopBoard
+            :crew-cards="crew_cards"
             :can-attach="canAttach"
             :is-campaign="!!game.is_campaign"
             @open-upgrades="(id: string) => crewUpgrades?.openUpgrades(Number(id))"

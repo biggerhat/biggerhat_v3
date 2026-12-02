@@ -991,3 +991,27 @@ it('counts what the upgrades on a model say, and puts the crew upgrade on the ma
             ->where("model_effects.{$m1->id}.effects.moves.0.source", 'Forced March')
             ->missing("model_effects.{$hire->id}"));
 });
+
+it('tells the same person\'s other tab about a change made in a solo game, so the tracker and the board stay in step', function () {
+    Event::fake([\App\Events\GameCrewMemberUpdated::class, GameBoardMoved::class]);
+    [$game, $m1] = boardGame($a = User::factory()->create(), User::factory()->create(), solo: true);
+
+    $this->actingAs($a)->patchJson(route('games.play.crew.update', ['game' => $game->uuid, 'gameCrewMember' => $m1->id]), ['current_health' => 3])->assertOk();
+    $this->actingAs($a)->put(route('games.board.update', $game->uuid), ['positions' => [$m1->id => ['x' => 3, 'y' => 3]]]);
+
+    Event::assertDispatched(\App\Events\GameCrewMemberUpdated::class);
+    Event::assertDispatched(GameBoardMoved::class);
+});
+
+it('gives the board each player\'s crew card, to show above their crew', function () {
+    [$a, $b] = [User::factory()->create(), User::factory()->create()];
+    [$game] = boardGame($a, $b);
+    $card = Upgrade::factory()->create(['name' => 'Forced March', 'front_image' => 'upgrades/march-front.png']);
+    $game->players()->where('slot', 1)->update(['active_crew_upgrade_id' => $card->id]);
+
+    $this->actingAs($a)->get(route('games.board', $game->uuid))
+        ->assertInertia(fn (Assert $page) => $page
+            ->where('crew_cards.1.name', 'Forced March')
+            ->where('crew_cards.1.front_image', 'upgrades/march-front.png')
+            ->missing('crew_cards.2'));
+});

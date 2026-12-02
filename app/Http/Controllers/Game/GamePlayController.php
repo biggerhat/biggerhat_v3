@@ -761,12 +761,10 @@ class GamePlayController extends Controller
             return ['game_complete' => false, 'current_turn' => $locked->current_turn, 'removed_tokens' => $removed];
         });
 
-        if (! $game->is_solo || $game->is_observable) {
-            if ($result['game_complete']) {
-                SafeBroadcast::send(fn () => broadcast(new GameStatusChanged($game->fresh())));
-            } else {
-                SafeBroadcast::send(fn () => broadcast(new GameTurnAdvanced($game->fresh()))->toOthers());
-            }
+        if ($result['game_complete']) {
+            SafeBroadcast::send(fn () => broadcast(new GameStatusChanged($game->fresh())));
+        } else {
+            SafeBroadcast::send(fn () => broadcast(new GameTurnAdvanced($game->fresh()))->toOthers());
         }
 
         return response()->json(['success' => true, ...$result]);
@@ -1242,9 +1240,7 @@ class GamePlayController extends Controller
             $this->syncCampaignGameResult($game, $p1, $p2);
         }
 
-        if (! $game->is_solo || $game->is_observable) {
-            SafeBroadcast::send(fn () => broadcast(new GameStatusChanged($game)));
-        }
+        SafeBroadcast::send(fn () => broadcast(new GameStatusChanged($game)));
     }
 
     /**

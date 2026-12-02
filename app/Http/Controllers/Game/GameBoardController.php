@@ -114,6 +114,8 @@ class GameBoardController extends Controller
             // where the models and markers stood at the end of each turn, for the look back
             'history' => $game->board_state['history'] ?? (object) [],
             'models' => $this->models($game),
+            // each player's crew card (their active crew upgrade), shown above their crew in the side column
+            'crew_cards' => $this->crewCards($game),
             // what each model's card gives the board (terrain it ignores by default, for one move, and the areas it creates). Read once when the
             // board opens, not on the reloads that follow each change; the page asks again only when a model it has not seen turns up.
             'model_effects' => fn () => $this->modelEffects($game),
@@ -201,6 +203,29 @@ class GameBoardController extends Controller
         }
 
         return $models;
+    }
+
+    /**
+     * Each player's crew card: the crew upgrade they have active, by slot. A player without one is left out.
+     *
+     * @return array<int, array{id: int, name: string, front_image: string|null, back_image: string|null}>
+     */
+    private function crewCards(Game $game): array
+    {
+        $ids = $game->players->pluck('active_crew_upgrade_id')->filter()->unique()->values();
+        if ($ids->isEmpty()) {
+            return [];
+        }
+        $upgrades = Upgrade::query()->whereIn('id', $ids)->get(['id', 'name', 'front_image', 'back_image'])->keyBy('id');
+        $cards = [];
+        foreach ($game->players as $player) {
+            $upgrade = $upgrades->get($player->active_crew_upgrade_id);
+            if ($upgrade) {
+                $cards[$player->slot] = ['id' => $upgrade->id, 'name' => $upgrade->name, 'front_image' => $upgrade->front_image, 'back_image' => $upgrade->back_image];
+            }
+        }
+
+        return $cards;
     }
 
     /**

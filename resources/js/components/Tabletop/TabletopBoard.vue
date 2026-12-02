@@ -84,6 +84,7 @@ import GameCrewMemberDrawer from '@/components/Game/GameCrewMemberDrawer.vue';
 import GameTokenDialog from '@/components/Game/GameTokenDialog.vue';
 import FateCardFace from '@/components/Fate/FateCardFace.vue';
 import GameCrewMemberRow from '@/components/Game/GameCrewMemberRow.vue';
+import UpgradeFlipCard from '@/components/UpgradeFlipCard.vue';
 import ModelInfoPanel from '@/components/Tabletop/ModelInfoPanel.vue';
 import TabletopGamePanel, { type GameTabInfo } from '@/components/Tabletop/TabletopGamePanel.vue';
 import { Dialog, DialogContent, DialogDescription, DialogHeader, DialogTitle } from '@/components/ui/dialog';
@@ -121,6 +122,7 @@ import {
     Route,
     Ruler,
     Save,
+    Star,
     Swords,
     Trash2,
     TriangleAlert,
@@ -161,6 +163,8 @@ const props = withDefaults(
         terrain?: TerrainPiece[];
         sandbox?: boolean;
         sideNames?: { a: string; b: string };
+        /** In a game: each side's crew card (the crew upgrade in play), by slot, shown above that crew. */
+        crewCards?: Record<number, { id: number; name: string; front_image: string | null; back_image: string | null }>;
         /** In a game: each side's role, which sets its colour (attacker red, defender blue). Without roles side A is blue and side B red. */
         sideRoles?: { a?: string | null; b?: string | null };
         /** Markers that can be placed (name and base size from the markers table). Without them the picker is hidden. */
@@ -1000,6 +1004,13 @@ const selected = computed(() => tokens.value.find((t) => t.id === selectedId.val
 
 // The crew list: one play-screen row per living model, the tabletop options (the selected panel) opening under the chosen one.
 const openCards = ref(new Set<number>());
+/** The crew cards (by upgrade id) shown open above a crew. */
+const openCrewCards = ref(new Set<number>());
+const toggleCrewCard = (id: number) => {
+    const next = new Set(openCrewCards.value);
+    if (!next.delete(id)) next.add(id);
+    openCrewCards.value = next;
+};
 const slotEls = shallowReactive<Record<string, HTMLElement>>({});
 const setSlot = (id: number, el: unknown) => {
     if (el instanceof HTMLElement) slotEls[String(id)] = el;
@@ -4014,6 +4025,43 @@ const fmt = (n: number) => (Math.round(n * 10) / 10).toString();
                 <template v-for="side in crewSides" :key="side.slot">
                     <div class="space-y-1">
                         <div class="text-xs font-medium text-muted-foreground">{{ side.name }}</div>
+                        <!-- the crew card (the crew upgrade in play) comes first, above the models -->
+                        <div
+                            v-if="crewCards?.[side.slot]"
+                            class="rounded-md border border-amber-500/50 bg-amber-500/10 px-2 py-1.5 text-sm"
+                            data-testid="crew-card"
+                        >
+                            <div class="flex items-center gap-1.5">
+                                <Star class="size-3.5 shrink-0 fill-amber-500 text-amber-500" />
+                                <button
+                                    type="button"
+                                    class="min-w-0 flex-1 truncate text-left font-semibold hover:underline"
+                                    :disabled="!crewCards[side.slot].front_image"
+                                    @click="toggleCrewCard(crewCards[side.slot].id)"
+                                >
+                                    {{ crewCards[side.slot].name }}
+                                </button>
+                                <span class="shrink-0 text-2xs font-medium text-amber-700 dark:text-amber-400">Crew card</span>
+                                <button
+                                    v-if="crewCards[side.slot].front_image"
+                                    type="button"
+                                    class="shrink-0 rounded p-1 hover:bg-accent"
+                                    aria-label="Toggle crew card"
+                                    title="Toggle crew card"
+                                    @click="toggleCrewCard(crewCards[side.slot].id)"
+                                >
+                                    <Eye class="size-4" :class="openCrewCards.has(crewCards[side.slot].id) ? 'text-amber-500' : ''" />
+                                </button>
+                            </div>
+                            <div v-if="openCrewCards.has(crewCards[side.slot].id) && crewCards[side.slot].front_image" class="mt-2">
+                                <UpgradeFlipCard
+                                    :front-image="crewCards[side.slot].front_image!"
+                                    :back-image="crewCards[side.slot].back_image"
+                                    :alt-text="crewCards[side.slot].name"
+                                    :show-link="false"
+                                />
+                            </div>
+                        </div>
                         <div
                             v-for="m in side.living"
                             :key="m.id"

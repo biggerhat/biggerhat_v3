@@ -963,3 +963,31 @@ it('sends each model\'s card effects once, with the board, and not with the relo
     // the reloads the board makes after a change ask for named props and do not pay for this one
     expect(boardDeferred($a, $game, ['models', 'positions']))->not->toHaveKey('model_effects')->toHaveKey('models');
 });
+
+it('counts what the upgrades on a model say, and puts the crew upgrade on the master only', function () {
+    [$a, $b] = [User::factory()->create(), User::factory()->create()];
+    [$game, $m1, $m2] = boardGame($a, $b);
+    $m1->update(['station' => 'master']);
+    $m2->update(['station' => 'master']);
+
+    $boots = Upgrade::factory()->create(['name' => 'Light Boots']);
+    $boots->abilities()->attach(\App\Models\Ability::factory()->create(['name' => 'Light Step', 'effects' => [['type' => 'ignores_terrain', 'traits' => ['dense'], 'scope' => 'always']]])->id);
+    $m2->update(['attached_upgrades' => [['id' => $boots->id, 'name' => 'Light Boots']]]);
+
+    $crewUpgrade = Upgrade::factory()->create(['name' => 'Forced March']);
+    $crewUpgrade->abilities()->attach(\App\Models\Ability::factory()->create(['name' => 'Forced March', 'effects' => [['type' => 'speed', 'delta' => 2, 'scope' => 'activation', 'during' => 'both']]])->id);
+    $game->players()->where('slot', 1)->update(['active_crew_upgrade_id' => $crewUpgrade->id]);
+    $hire = GameCrewMember::factory()->create([
+        'game_id' => $game->id, 'game_player_id' => $m1->game_player_id, 'station' => 'minion',
+        'character_id' => Character::factory()->create()->id,
+    ]);
+
+    $this->actingAs($a)->get(route('games.board', $game->uuid))
+        ->assertInertia(fn (Assert $page) => $page
+            // an upgrade on the model: its always-on terrain is a default
+            ->where("model_effects.{$m2->id}.ignores", ['dense'])
+            // the crew upgrade reaches the master, not the hires
+            ->where("model_effects.{$m1->id}.effects.moves.0.speed", 2)
+            ->where("model_effects.{$m1->id}.effects.moves.0.source", 'Forced March')
+            ->missing("model_effects.{$hire->id}"));
+});

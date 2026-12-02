@@ -25,11 +25,18 @@ class TerrainDefaults
     /** Words that make an "unaffected by" sentence conditional, so it is not an always-on default. */
     private const CONDITIONAL = '/\b(while|during|when|whenever|if|once|after|before|until|may choose|friendly|allies|ally)\b/';
 
-    /** @return list<string> */
-    public static function for(Character $character): array
+    /**
+     * @param  iterable<\App\Models\Upgrade>  $upgrades  Upgrades on the model (abilities loaded): their abilities count like its own.
+     * @return list<string>
+     */
+    public static function for(Character $character, iterable $upgrades = []): array
     {
         $found = [];
-        foreach ($character->abilities as $ability) {
+        $abilities = collect($character->abilities);
+        foreach ($upgrades as $upgrade) {
+            $abilities = $abilities->concat($upgrade->abilities);
+        }
+        foreach ($abilities as $ability) {
             $flagged = false;
             foreach ($ability->effects as $effect) {
                 if (($effect['type'] ?? null) === Effects::IGNORES_TERRAIN && ($effect['scope'] ?? null) === 'always') {

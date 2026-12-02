@@ -72,10 +72,12 @@ import {
     type ShapeHandle,
     type TerrainPiece,
     speedBonus,
+    mmToInches,
     type MoveEffect,
     type Token,
 } from '@/lib/tabletop/geometry';
 import CharacterPicker, { type CharacterOption } from '@/components/Tabletop/CharacterPicker.vue';
+import SavedCrewPicker from '@/components/Tabletop/SavedCrewPicker.vue';
 import MarkerPicker from '@/components/Tabletop/MarkerPicker.vue';
 import GameCardFullscreenDialog from '@/components/Game/GameCardFullscreenDialog.vue';
 import GameCrewMemberDrawer from '@/components/Game/GameCrewMemberDrawer.vue';
@@ -187,6 +189,8 @@ const props = withDefaults(
         readOnly?: boolean;
         /** Where to search character cards to add to the table (the sandbox). Without it only blank models can be added. */
         characterSearchUrl?: string;
+        /** The signed-in player's saved crews, to add a whole crew at once (the sandbox). */
+        crewsUrl?: string;
         /** Tokens a model can carry. Without them the panel still shows health, activation and notes. */
         tokenOptions?: { id: number; name: string }[];
         /** The Fate deck (a game's, or the sandbox's practice deck): a model can flip for itself and its result is drawn beside it. */
@@ -2421,7 +2425,13 @@ function addCharacter(c: CharacterOption) {
     }
     const nudge = (tokens.value.filter((t) => !t.marker).length % 6) * 1.2;
     const at = clampToTable({ baseMm: c.base_mm, x: view.value.x + view.value.w / 2 + nudge, y: view.value.y + view.value.w / 2 + nudge });
-    emit('add', {
+    emit('add', tokenFromCard(c, at));
+    note.value = `${c.name} added (${c.base_mm} mm base, Sz ${c.sz}, Sp ${c.sp}, ${c.health} health). Drag it into place.`;
+    characterDialog.value = false;
+}
+/** What goes on the table for a card: its base, Sz, Sp, health and what its card gives the board. */
+function tokenFromCard(c: CharacterOption, at: { x: number; y: number }) {
+    return {
         name: c.name,
         side: newSide.value,
         baseMm: c.base_mm,
@@ -2439,8 +2449,21 @@ function addCharacter(c: CharacterOption) {
             back_image: c.back_image,
         },
         ...at,
+    };
+}
+/** A whole saved crew, laid out in rows at the top left of what is in view, on the chosen side. The models are not placed for you beyond that. */
+function addCrew(cards: CharacterOption[], name: string) {
+    const gap = Math.max(...cards.map((c) => mmToInches(c.base_mm))) + 0.5;
+    const perRow = 6;
+    cards.forEach((c, i) => {
+        const at = clampToTable({
+            baseMm: c.base_mm,
+            x: view.value.x + 2 + (i % perRow) * gap,
+            y: view.value.y + 2 + Math.floor(i / perRow) * gap,
+        });
+        emit('add', tokenFromCard(c, at));
     });
-    note.value = `${c.name} added (${c.base_mm} mm base, Sz ${c.sz}, Sp ${c.sp}, ${c.health} health). Drag it into place.`;
+    note.value = `${name} added: ${cards.length} models in rows at the top left of the view. Drag them into place.`;
     characterDialog.value = false;
 }
 /** Markers belong to whoever placed them, and each side can have this many of each kind on the table. */
@@ -4624,6 +4647,7 @@ const fmt = (n: number) => (Math.round(n * 10) / 10).toString();
                         </select>
                     </label>
                     <CharacterPicker :key="characterKey" :url="characterSearchUrl" @add="addCharacter" />
+                    <SavedCrewPicker v-if="crewsUrl && !replacing" :key="`crews${characterKey}`" :url="crewsUrl" @add="addCrew" />
                 </DialogContent>
             </Dialog>
             <Dialog v-model:open="markerDialog">

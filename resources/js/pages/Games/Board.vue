@@ -313,14 +313,19 @@ onUnmounted(() => {
 
 // The crew as the game tracker keeps it: health, activation, tokens. Changed here, they are saved through the tracker's own endpoint, so
 // the play screen shows the same thing.
-// Card effects are read once when the board opens; ask again only when a model turns up that it had not seen (a summon, a replacement).
-const effectsKnownFor = new Set(props.models.map((m) => String(m.id)));
+// Card effects are read once when the board opens; ask again only when a model turns up that it had not seen (a summon, a replacement) or
+// when the upgrades on a model change (one is attached or removed in the tracker).
+const effectsKey = (m: { id: number | string; member?: unknown }) => {
+    const upgrades = ((m.member as { attached_upgrades?: { id?: number }[] } | undefined)?.attached_upgrades ?? []).map((u) => u?.id).join(',');
+    return `${m.id}:${upgrades}`;
+};
+const effectsKnownFor = new Set(props.models.map(effectsKey));
 watch(
-    () => props.models.map((m) => String(m.id)),
-    (ids) => {
-        const fresh = ids.filter((id) => !effectsKnownFor.has(id));
+    () => props.models.map(effectsKey),
+    (keys) => {
+        const fresh = keys.filter((k) => !effectsKnownFor.has(k));
         if (!fresh.length) return;
-        fresh.forEach((id) => effectsKnownFor.add(id));
+        fresh.forEach((k) => effectsKnownFor.add(k));
         router.reload({ only: ['model_effects'] });
     },
 );

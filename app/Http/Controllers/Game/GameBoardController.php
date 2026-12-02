@@ -3,6 +3,7 @@
 namespace App\Http\Controllers\Game;
 
 use App\Enums\BaseSizeEnum;
+use App\Enums\CharacterStationEnum;
 use App\Enums\GameFormatEnum;
 use App\Enums\GameStatusEnum;
 use App\Events\GameBoardAurasChanged;
@@ -23,11 +24,13 @@ use App\Models\GameCrewMember;
 use App\Models\GamePlayer;
 use App\Models\Marker;
 use App\Models\Scheme;
+use App\Models\Upgrade;
 use App\Services\Game\RoundClock;
 use App\Services\Game\TurnSequence;
 use App\Support\Game\CrewUpgradeCatalog;
 use App\Support\Game\GameDeployment;
 use App\Support\Tabletop\CardEffects;
+use App\Support\Tabletop\CrewUpgradeScope;
 use App\Support\Tabletop\Layouts;
 use App\Support\Tabletop\MarkerCatalogue;
 use App\Support\Tabletop\TabletopAccess;
@@ -208,15 +211,33 @@ class GameBoardController extends Controller
     private function modelEffects(Game $game): array
     {
         $members = $game->players->flatMap(fn (GamePlayer $p) => $p->crewMembers)->filter(fn (GameCrewMember $m) => $m->character_id !== null);
-        $characters = Character::query()->whereIn('id', $members->pluck('character_id')->unique())->with(CardEffects::with())->get(['id'])->keyBy('id');
+        $characters = Character::query()->whereIn('id', $members->pluck('character_id')->unique())->with([...CardEffects::with(), ...CrewUpgradeScope::characterWith()])->get(['id', 'station', 'size'])->keyBy('id');
+
+        // The upgrades on each model (real upgrades only: loot cards sit beside them with ids far above any upgrade's), and the player's crew
+        // upgrade, which is attached to the master.
+        $attached = fn (GameCrewMember $m) => collect($m->attached_upgrades ?? [])->pluck('id')->filter(fn ($id) => is_int($id) && $id < 1_000_000_000)->all();
+        $crewUpgradeOf = $game->players->mapWithKeys(fn (GamePlayer $p) => [$p->id => $p->active_crew_upgrade_id]);
+        $masterOf = $game->players->mapWithKeys(fn (GamePlayer $p) => [$p->id => $p->crewMembers->first(fn (GameCrewMember $m) => $m->character_id !== null && $m->station === CharacterStationEnum::Master)?->id]);
+        $upgradeIds = $members->flatMap($attached)->merge($crewUpgradeOf->filter())->unique()->values();
+        $upgrades = $upgradeIds->isEmpty() ? collect() : Upgrade::query()->whereIn('id', $upgradeIds)->with(CrewUpgradeScope::upgradeWith())->get(['id'])->keyBy('id');
+
         $out = [];
         foreach ($members as $member) {
             $character = $characters->get($member->character_id);
             if ($character === null) {
                 continue;
             }
-            $ignores = TerrainDefaults::for($character);
-            $effects = CardEffects::for($character);
+            // upgrades on the model are its own; the crew upgrade reaches the models its cards are for (the master's, when they name no one)
+            $own = collect($attached($member))->unique()->map(fn ($id) => $upgrades->get($id))->filter()->values()->all();
+            $crewUpgrade = $upgrades->get($crewUpgradeOf->get($member->game_player_id));
+            if ($crewUpgrade) {
+                $scoped = CrewUpgradeScope::for($crewUpgrade, $character, $masterOf->get($member->game_player_id) === $member->id);
+                if ($scoped) {
+                    $own[] = $scoped;
+                }
+            }
+            $ignores = TerrainDefaults::for($character, $own);
+            $effects = CardEffects::for($character, $own);
             if ($ignores !== [] || ! CardEffects::isEmpty($effects)) {
                 $out[(string) $member->id] = ['ignores' => $ignores, 'effects' => $effects];
             }

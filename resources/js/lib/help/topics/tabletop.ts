@@ -85,7 +85,7 @@ const tabletop: HelpTopic = {
                 },
                 {
                     title: 'What its card lets it ignore',
-                    body: 'A model\'s options have a "From its card" part when its abilities, actions or triggers say so. Terrain a model always ignores (Unimpeded) is ticked under Ignores terrain when it is added, in the sandbox and on a game\'s board. A card that lets one move or one action ignore terrain (Clamber, Breakneck Pace) is listed with a tick box: tick it before you move that model and the note counts the move as ignoring that terrain, and untick it afterwards. These choices are not kept when the page reloads.',
+                    body: 'A model\'s options have a "From its card" part when its abilities, actions or triggers say so. Terrain a model always ignores (Unimpeded) is ticked under Ignores terrain when it is added, in the sandbox and on a game\'s board. A card that lets one move or one action ignore terrain (Clamber, Breakneck Pace) is listed with a tick box: tick it before you move that model and the note counts the move as ignoring that terrain, and untick it afterwards. A card that changes its Sp (+2 Sp on a Charge) is listed the same way: tick it and the move\'s Sp, the green reach ring and the note use the new number (an engaged model\'s Walk is still half of it); one that is always on (+1 Sp) is applied without a tick and shown as "always". A card that lets a move pass other models or ignore vertical distance (Flight, Expert Climber) is listed as a reminder; the tabletop does not measure those. These choices are not kept when the page reloads.',
                 },
                 {
                     title: 'Models that are not on the table yet',

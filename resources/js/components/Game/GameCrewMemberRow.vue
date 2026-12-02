@@ -165,7 +165,7 @@ const hasCustomCharacterCard = (member: any): boolean =>
                 <button
                     class="min-w-0 cursor-pointer truncate text-base font-semibold hover:underline"
                     :title="compact ? statsTitle : undefined"
-                    @click="$emit('preview')"
+                    @click="boardMode && (member.front_image || hasCustomCharacterCard(member)) ? $emit('toggle-card') : $emit('preview')"
                 >
                     {{ member.display_name }}
                 </button>

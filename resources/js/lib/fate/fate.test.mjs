@@ -86,7 +86,8 @@ test('flip reveals one more card per plus, four at most, then choose, cheat and 
     assert.match(fate.act('choose', { flip: id, card: 99 }).error, /cannot be taken/);
     const pick = fate.act('choose', { flip: id, card: legal[0], suit: 'rams' });
     assert.equal(pick.error, undefined);
-    assert.match(fate.act('choose', { flip: id, card: legal[0], suit: 'rams' }).error, /already has its result/);
+    // the pick can be changed until somebody has had their chance to cheat
+    assert.equal(fate.act('choose', { flip: id, card: legal[0], suit: 'rams' }).error, undefined);
     const chosen = pick.state.flips[0].chosen.card;
     if (chosen !== BLACK_JOKER && chosen !== RED_JOKER) {
         const cheat = fate.act('cheat', { flip: id, card: mine[0], suit: 'rams' });
@@ -433,4 +434,40 @@ test('hand-size effects of the models on the table: pooled per side, and the pra
     assert.equal(state.players[0].hand_bonus, 1);
     assert.equal(state.players[0].hand_count, HAND_MAX + 1);
     assert.equal(state.players[1].hand_max, HAND_MAX);
+});
+
+test("a pick can be changed until a cheat or a pass, and a new flip replaces the same player's earlier one", () => {
+    const fate = local();
+    fate.act('draw', { n: 2 });
+    const one = fate.act('flip', { modifier: 2, slot: 1 });
+    const legal = one.state.flips[0].legal;
+    fate.act('choose', { flip: one.flip, card: legal[0], slot: 1 });
+    const again = fate.act('choose', { flip: one.flip, card: legal[1], slot: 1 });
+    assert.equal(again.error, undefined);
+    assert.equal(again.state.flips[0].chosen.card, legal[1]);
+    assert.deepEqual(again.state.flips[0].legal, legal, 'still changeable');
+    assert.equal(fate.act('cheat.decline', { flip: one.flip, slot: 2 }).state.flips[0].legal.length, 0);
+    assert.match(fate.act('choose', { flip: one.flip, card: legal[0], slot: 1 }).error, /already has its result/);
+
+    // the other side's flip stays when this side flips again; this side's own earlier flip is discarded
+    const theirs = fate.act('flip', { modifier: 0, slot: 2 });
+    const next = fate.act('flip', { modifier: 0, slot: 1 });
+    const open = next.state.flips.map((f) => f.id);
+    assert.ok(open.includes(theirs.flip) && open.includes(next.flip) && !open.includes(one.flip));
+    assert.equal(next.state.players[0].discard.length, 3, 'the three cards of the first flip went to the discard pile');
+});
+
+test('cards that leave a hand leave the shown copy of it too', () => {
+    const fate = local();
+    fate.act('draw', { n: 3, slot: 2 });
+    const id = fate.act('demand', { kind: 'reveal', slot: 1 }).prompt;
+    fate.act('respond', { prompt: id, show: true, slot: 2 });
+    const shown = fate.state().answers[0].cards;
+    assert.equal(shown.length, 3);
+    const gone = fate.act('random_discard', { n: 1, slot: 1 }).discarded[0];
+    const after = fate.state().answers[0].cards;
+    assert.equal(after.length, 2);
+    assert.ok(!after.includes(gone));
+    fate.act('discard', { cards: [after[0]], slot: 2 });
+    assert.deepEqual(fate.state().answers[0].cards, [after[1]]);
 });

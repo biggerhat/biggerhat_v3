@@ -73,7 +73,7 @@ const tabletop: HelpTopic = {
                 },
                 {
                     title: 'Picking several models',
-                    body: 'With a mouse, drag across empty table in the Models tab to draw a box: every model and marker inside it is picked and ringed. Hold the right button instead to pick only the models you may move. The bar then shows how many are picked, with Activated, Not activated and Let go; Escape or a click on bare table lets them go too. Move the view with Space + drag, the middle button, or (on a touch screen) a plain drag.',
+                    body: 'With a mouse, drag across empty table in the Models tab to draw a box: every model and marker inside it is picked and ringed. Hold Shift while you drag to pick only the models you may move. The bar then shows how many are picked, with Activated, Not activated and Let go; Escape or a click on bare table lets them go too. Drag one of the picked models to move them all together (each keeps its place around the one you hold; this is not measured as a Walk or a Charge, and Undo puts them back one model at a time). Move the view with the right button + drag, Space + drag, the middle button, or (on a touch screen) a plain drag.',
                 },
                 {
                     title: 'Undo',
@@ -285,11 +285,11 @@ const tabletop: HelpTopic = {
                 },
                 {
                     title: 'Flipping',
-                    body: "Set + or - for a positive or negative flip and press Flip. Choose the result card; a Red Joker lets you name its suit. Label a flip to say what it is for, or flip from a model's Options so its result is drawn beside it.",
+                    body: "Set + or - for a positive or negative flip and press Flip. Choose the result card; a Red Joker lets you name its suit. You can tap another card to change your pick until the other player cheats or passes. Flipping again replaces your earlier flip: its cards go to the discard pile (the other player's flip stays, and so does one that is half of an opposed duel whose other half is still open). Label a flip to say what it is for, or flip from a model's Options so its result is drawn beside it.",
                 },
                 {
                     title: 'Cheating Fate',
-                    body: 'After a result is chosen, a player may cheat by replacing it with a card from their hand: tap a hand card, then Cheat. Each player gets one chance per flip; Pass skips yours.',
+                    body: 'After a result is chosen, a player may cheat by replacing it with a card from their hand: tap a hand card, then Cheat. Each player gets one chance per flip; Pass skips yours. A flip made from the Options of a model shows your hand right there, with Cheat and Pass, so you do not have to look for it on the Fate mat. When the other player shows you their hand, it follows what leaves it: cards they discard, or that you make them discard at random, are taken out of what you see.',
                 },
                 {
                     title: 'Opposed duels',
@@ -353,12 +353,12 @@ const tabletop: HelpTopic = {
                     does: 'Drag a model or terrain piece to move it. With a mouse, dragging empty table in the Models tab draws a box that picks every model and marker inside it (the bar then offers Activated, Not activated and Let go; Escape lets them go). On a touch screen, dragging empty table moves the view.',
                 },
                 {
-                    keys: ['Right button + drag'],
-                    does: 'Draw a box that picks only the models you may move (your own crew), for the same bulk flags.',
+                    keys: ['Shift + drag'],
+                    does: 'On empty table, draw a box that picks only the models you may move (your own crew), for the same bulk flags.',
                 },
                 {
-                    keys: ['Space + drag', 'Middle button + drag'],
-                    does: 'Move the view, even with Sight guidelines or the ruler on or a box being drawn.',
+                    keys: ['Right button + drag', 'Space + drag', 'Middle button + drag'],
+                    does: 'Move the view, even with Sight guidelines or the ruler on or a box being drawn. Right-drag is the quick way to pan a zoomed table.',
                 },
                 {
                     keys: ['Click'],

@@ -261,8 +261,8 @@ it('lets a plus flip take any revealed card and a minus flip only the lowest', f
     expect($minus->json('state.flips.0.legal'))->toBe([2]);
     $this->actingAs($a)->postJson(fateUrl($game, 'choose'), ['flip' => $minus->json('flip'), 'card' => 16])->assertUnprocessable();
     $this->actingAs($a)->postJson(fateUrl($game, 'choose'), ['flip' => $minus->json('flip'), 'card' => 2])->assertOk();
-    // a result is chosen once
-    $this->actingAs($a)->postJson(fateUrl($game, 'choose'), ['flip' => $minus->json('flip'), 'card' => 2])->assertUnprocessable();
+    // choosing again is fine until somebody has had their chance to cheat: then it is the result
+    $this->actingAs($a)->postJson(fateUrl($game, 'choose'), ['flip' => $minus->json('flip'), 'card' => 2])->assertOk();
 });
 
 it('offers every tied lowest card on a minus flip', function () {
@@ -924,4 +924,49 @@ it('never draws past one above the player\'s own limit, whatever max is asked fo
     $this->actingAs($a)->postJson(fateUrl($game, 'refill'), ['slot' => 1, 'discard' => [], 'max' => 11])->assertOk();
 
     expect(inZone($p1, 'hand'))->toHaveCount(FateCards::HAND_MAX + FateCards::HAND_EXTRA);
+});
+
+it('takes cards out of a shown hand when they leave it (a forced discard, a discard)', function () {
+    [$game, $p1, $p2, $a, $b] = fateGame();
+    stackDeck($p2, [7, 8, 9]);
+    $this->actingAs($b)->postJson(fateUrl($game, 'draw'), ['n' => 3])->assertOk();
+    $id = $this->actingAs($a)->postJson(fateUrl($game, 'demand'), ['kind' => 'reveal'])->json('prompt');
+    $this->actingAs($b)->postJson(route('games.fate.prompts.respond', [$game->uuid, $id]), ['show' => true])->assertOk();
+
+    $gone = $this->actingAs($a)->postJson(fateUrl($game, 'random_discard'), ['n' => 1])->assertOk()->json('discarded');
+    $shown = $this->actingAs($a)->getJson(fateUrl($game, 'show'))->json('state.answers.0.cards');
+    expect($shown)->toHaveCount(2)->and($shown)->not->toContain($gone[0]);
+
+    $this->actingAs($b)->postJson(fateUrl($game, 'discard'), ['cards' => [$shown[0]]])->assertOk();
+    expect($this->actingAs($a)->getJson(fateUrl($game, 'show'))->json('state.answers.0.cards'))->toBe([$shown[1]]);
+});
+
+it('lets a player change their pick until someone has had their chance to cheat', function () {
+    [$game, $p1, , $a, $b] = fateGame();
+    stackDeck($p1, [9, 3, 20]);
+    $flip = $this->actingAs($a)->postJson(fateUrl($game, 'flip'), ['modifier' => 2])->json('flip');
+
+    $this->actingAs($a)->postJson(fateUrl($game, 'choose'), ['flip' => $flip, 'card' => 9])->assertOk();
+    $this->actingAs($a)->postJson(fateUrl($game, 'choose'), ['flip' => $flip, 'card' => 3])->assertOk()
+        ->assertJsonPath('state.flips.0.chosen.card', 3)
+        ->assertJsonPath('state.flips.0.legal', [9, 3, 20]);
+
+    // once the other player has passed on cheating, it is the result
+    $this->actingAs($b)->postJson(fateUrl($game, 'cheat.decline'), ['flip' => $flip])->assertOk()->assertJsonPath('state.flips.0.legal', []);
+    $this->actingAs($a)->postJson(fateUrl($game, 'choose'), ['flip' => $flip, 'card' => 20])->assertUnprocessable();
+});
+
+it('discards a player\'s earlier open flip when they flip again, and leaves the other player\'s alone', function () {
+    [$game, $p1, $p2, $a, $b] = fateGame();
+    stackDeck($p1, [9, 3, 20]);
+    stackDeck($p2, [5]);
+    $first = $this->actingAs($a)->postJson(fateUrl($game, 'flip'), ['modifier' => 0])->json('flip');
+    $theirs = $this->actingAs($b)->postJson(fateUrl($game, 'flip'), ['modifier' => 0])->json('flip');
+
+    $second = $this->actingAs($a)->postJson(fateUrl($game, 'flip'), ['modifier' => 0])->assertOk();
+
+    $open = collect($second->json('state.flips'))->pluck('id')->all();
+    expect($open)->toContain($theirs)->and($open)->toContain($second->json('flip'))->and($open)->not->toContain($first)
+        ->and(inZone($p1, 'discard'))->toBe([9])
+        ->and(inZone($p1, 'conflict'))->toBe([3]);
 });

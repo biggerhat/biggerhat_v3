@@ -282,12 +282,18 @@ const terrainChanged = (pieces: TerrainPiece[]) => (terrain.value = pieces);
 
 <template>
     <Head :title="`${heading.title} (preview)`" />
-    <PageBanner :title="heading.title">
+    <!-- a short header on a short screen, so the whole table is on screen without scrolling -->
+    <PageBanner :title="heading.title" class="mb-2 [@media(max-height:900px)]:md:[&_h1]:py-0">
         <template #subtitle>
-            <div class="line-clamp-1 px-2 text-sm text-muted-foreground sm:line-clamp-none" data-testid="page-subtitle">{{ heading.subtitle }}</div>
+            <div
+                class="line-clamp-1 px-2 text-sm text-muted-foreground sm:line-clamp-none [@media(max-height:900px)]:hidden"
+                data-testid="page-subtitle"
+            >
+                {{ heading.subtitle }}
+            </div>
         </template>
     </PageBanner>
-    <div class="container mx-auto mt-4 px-2 max-lg:pb-24 sm:px-4 lg:px-6">
+    <div class="container mx-auto mt-2 px-2 max-lg:pb-24 sm:px-4 lg:px-6">
         <div v-if="incoming_layout" class="mb-3 space-y-2 rounded-md border bg-muted/40 p-3 text-sm" data-testid="incoming-layout">
             <div class="font-medium">
                 {{

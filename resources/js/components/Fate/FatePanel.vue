@@ -135,8 +135,9 @@ const modWords = (m: number) => (m > 0 ? `+${m}` : m < 0 ? `${m}` : 'plain flip'
 const revealed = (f: FateFlip) => (state.value?.conflict ?? []).filter((c) => c.flip_id === f.id);
 const isResult = (f: FateFlip, c: { owner_slot: number | null; card: number }) =>
     !!f.chosen && f.chosen.owner_slot === c.owner_slot && f.chosen.card === c.card;
-const canChoose = (f: FateFlip, card: number) => !f.chosen && f.owner_slot === actingSlot.value && f.legal.includes(card);
-const needsSuit = (f: FateFlip) => !f.chosen && f.owner_slot === actingSlot.value && f.legal.includes(RED_JOKER);
+// `legal` lists what may be taken: the pick can be changed until somebody has had their chance to cheat it
+const canChoose = (f: FateFlip, card: number) => f.owner_slot === actingSlot.value && f.legal.includes(card);
+const needsSuit = (f: FateFlip) => f.owner_slot === actingSlot.value && f.legal.includes(RED_JOKER);
 const canCheat = (f: FateFlip) => cheatable(f) && picked.value !== null;
 /** A flip whose result I may still cheat (CRG p.9): it has one, I have not had my chance, a Black Joker never can be, and a Red Joker stops its own flipper. */
 const cheatable = (f: FateFlip) =>
@@ -405,7 +406,13 @@ const pileOpen = computed({
                                     :disabled="busy"
                                     @click="chooseCard(f, c.card)"
                                 >
-                                    <FateCardFace :card="c.card" note="take as the result" />
+                                    <FateCardFace
+                                        :card="c.card"
+                                        :joker-suit="c.joker_suit"
+                                        :highlight="isResult(f, c)"
+                                        :dim="!!f.chosen && !isResult(f, c)"
+                                        :note="isResult(f, c) ? undefined : 'take as the result'"
+                                    />
                                 </button>
                                 <FateCardFace
                                     v-else
@@ -432,6 +439,13 @@ const pileOpen = computed({
                                       ? 'The lowest counts (you pick between ties).'
                                       : 'Tap the card.'
                             }}
+                        </p>
+                        <p
+                            v-if="f.chosen && f.legal.length && f.owner_slot === actingSlot"
+                            class="text-xs text-muted-foreground"
+                            data-testid="fate-change-hint"
+                        >
+                            Tap another card to change your pick, until someone cheats or passes.
                         </p>
                         <p v-if="f.chosen" class="text-xs" data-testid="fate-result">
                             Result <span class="font-semibold">{{ cardLabel(f.chosen.card) }}</span><span v-if="f.chosen.joker_suit">

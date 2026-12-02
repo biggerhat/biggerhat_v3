@@ -375,6 +375,12 @@ export function createLocalFate(
     const bottom = (slot: number, z: Zone) => Math.max(-1, ...zone(slot, z).map((r) => r.position)) + 1;
     const top = (slot: number, z: Zone) => Math.min(1, ...zone(slot, z).map((r) => r.position)) - 1;
     const move = (r: Row, z: Zone, position: number) => Object.assign(r, { zone: z, position, jokerSuit: null, flipId: null });
+    /** Cards that leave a hand are taken out of any shown copy of it, so the one looking at it does not see cards that are gone. */
+    function forgetShown(owner: number, cards: number[]) {
+        for (const q of prompts)
+            if (q.kind === 'reveal' && q.status === 'done' && !q.dismissed && q.to === owner && q.cards)
+                q.cards = q.cards.filter((c) => !cards.includes(c));
+    }
     function inZone(slot: number, zones: Zone[], cards: number[]): Row[] {
         const unique = [...new Set(cards)];
         if (!unique.length) throw new FateError('Name at least one card.');
@@ -458,12 +464,14 @@ export function createLocalFate(
                     label: f.label,
                     subject: f.subject,
                     chosen: f.chosen ? { owner_slot: f.chosen.slot, card: f.chosen.card, joker_suit: f.chosen.jokerSuit } : null,
-                    legal: f.chosen
-                        ? []
-                        : legalChoices(
-                              f.modifier,
-                              revealed(f).map((r) => r.card),
-                          ),
+                    // the pick can be changed until somebody has had their chance to cheat it
+                    legal:
+                        f.chosen && f.cheaters.length
+                            ? []
+                            : legalChoices(
+                                  f.modifier,
+                                  revealed(f).map((r) => r.card),
+                              ),
                     cheaters: f.cheaters,
                     duel: duelOf(f),
                 })),
@@ -528,6 +536,7 @@ export function createLocalFate(
         refill: (slot, b) => {
             const discard = (b.discard as number[]) ?? [];
             for (const r of discard.length ? inZone(slot, ['hand'], discard) : []) move(r, 'discard', bottom(slot, 'discard'));
+            forgetShown(slot, discard);
             // the player's own hand limit (a master can lower it), else the game's
             const own = maxOf(slot);
             const limit = b.max === undefined || b.max === null ? own : Math.max(1, Math.min(own + HAND_EXTRA, Math.trunc(Number(b.max)) || own));
@@ -537,6 +546,7 @@ export function createLocalFate(
         },
         discard: (slot, b) => {
             for (const r of inZone(slot, ['hand'], b.cards as number[])) move(r, 'discard', bottom(slot, 'discard'));
+            forgetShown(slot, b.cards as number[]);
         },
         flip: (slot, b) => {
             const modifier = Math.max(-(FLIP_MAX - 1), Math.min(FLIP_MAX - 1, Math.trunc(Number(b.modifier) || 0)));
@@ -566,6 +576,14 @@ export function createLocalFate(
                     against.duelWith = flip.id;
                 }
             }
+            // a new flip replaces the player's own earlier one: that conflict is discarded. One that is half of an opposed duel whose
+            // other half is still open stays, so the duel can be settled.
+            for (const old of flips.filter((x) => x.slot === slot && !x.resolved)) {
+                const partner = old.duelWith !== null ? flips.find((x) => x.id === old.duelWith && !x.resolved) : undefined;
+                if (partner) continue;
+                for (const r of revealed(old)) move(r, 'discard', bottom(r.slot, 'discard'));
+                old.resolved = true;
+            }
             let shown = 0;
             for (let i = 0; i < Math.min(FLIP_MAX, 1 + Math.abs(modifier)); i++) {
                 const t = takeTop(slot);
@@ -585,7 +603,8 @@ export function createLocalFate(
         choose: (slot, b) => {
             const f = openFlip(b.flip);
             if (f.slot !== slot) throw new FateError('Only the player who flipped can do that.');
-            if (f.chosen) throw new FateError('This flip already has its result.');
+            // the pick can be changed until somebody has had their chance to cheat it: only then is it the result
+            if (f.chosen && f.cheaters.length) throw new FateError('This flip already has its result.');
             const shown = revealed(f);
             if (
                 !legalChoices(
@@ -596,6 +615,8 @@ export function createLocalFate(
                 throw new FateError('That card cannot be taken as the result of this flip.');
             const row = shown.find((r) => r.card === Number(b.card))!;
             setJokerSuit(row, b.suit);
+            // a changed pick unsettles a duel's total (it is entered for the result)
+            if (f.chosen && f.chosen !== row) f.total = null;
             f.chosen = row;
             note = { card: row.card, suit: row.jokerSuit };
         },
@@ -735,6 +756,10 @@ export function createLocalFate(
             const to = otherSlot(slot);
             const gone = shuffled(zone(to, 'hand'), randomInt).slice(0, count(b.n));
             for (const r of gone) move(r, 'discard', bottom(to, 'discard'));
+            forgetShown(
+                to,
+                gone.map((r) => r.card),
+            );
             note = { target: to, cards: gone.map((r) => r.card) };
             return { discarded: gone.map((r) => r.card) };
         },

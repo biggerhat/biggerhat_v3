@@ -168,7 +168,8 @@ const KINDS: Record<string, Kind> = {
         key: 'woods',
         name: 'Woods',
         kind: 'woods',
-        make: (r, c) => ({ traits: ['concealing', 'dense'], levels: [[oval(r, c, fillOf(r, 0.85), 5), 0]] }),
+        // the same as the Woods piece in the terrain list: concealing, dense and severe
+        make: (r, c) => ({ traits: ['concealing', 'dense', 'severe'], levels: [[oval(r, c, fillOf(r, 0.85), 5), 0]] }),
     },
     fog: {
         key: 'fog',

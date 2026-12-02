@@ -63,3 +63,14 @@ test('a table can be made for any deployment', () => {
         assert.ok(pieces.length > 0);
     }
 });
+
+test('woods are severe as well as concealing and dense, like the Woods piece in the terrain list', () => {
+    let seen = 0;
+    for (const seed of SEEDS) {
+        for (const p of randomTable(seed).pieces.filter((x) => x.name === 'Woods')) {
+            seen++;
+            for (const trait of ['concealing', 'dense', 'severe']) assert.ok(p.traits.includes(trait), `seed ${seed}: ${p.id} lacks ${trait}`);
+        }
+    }
+    assert.ok(seen > 0, 'some table has woods');
+});

@@ -160,11 +160,11 @@ class GameBoardController extends Controller
 
         return [
             'scoring' => $readOnly ? (object) [] : $this->scoring($game, array_keys($mine)),
-            // the markers a scheme can ask you to name, for the end-of-turn window (only while it can be used)
             // how the game ended, or whether the viewer's side has asked to finish it early
             'ending' => $this->ending($game, array_keys($mine)),
             // the opening scheme (after deployment, before turn 1): the pool to choose from and who has chosen
             'opening' => $readOnly ? (object) [] : $this->opening($game, array_keys($mine)),
+            // the markers a scheme can ask you to name, for the end-of-turn window and the opening scheme (only while they can be used)
             'markers' => ! $readOnly && $mine !== [] && in_array($game->status, [GameStatusEnum::InProgress, GameStatusEnum::SchemeSelect], true) ? Marker::query()->orderBy('name')->get(['id', 'name'])->all() : [],
             // the last scheme each other player revealed by scoring it or abandoning it (one that is stood on stays hidden)
             'revealed' => $readOnly ? (object) [] : $this->revealed($game, array_keys($mine)),
@@ -208,7 +208,8 @@ class GameBoardController extends Controller
 
     /**
      * The opening scheme choice, while the game is at that step: the pool (with what each scheme asks you to set up) and, for each side the
-     * viewer controls, whether it has chosen. A solo game's second side is set during play, so it is not asked here.
+     * viewer controls, whether it has chosen. The pool is the game's own (what `games.setup.scheme` accepts before turn 1); a side's own pool
+     * only exists once it has chosen, and is what the end-of-turn window offers. A solo game's second side is set during play, so it is not asked here.
      *
      * @param  list<int>  $slots
      * @return array{pool: list<array{id: int, name: string, prerequisite: string|null, requirements: array<int, mixed>}>, sides: array<int, array{chosen: bool}>}|object

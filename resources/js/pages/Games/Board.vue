@@ -1,5 +1,7 @@
 <script setup lang="ts">
 import FateDock from '@/components/Fate/FateDock.vue';
+import FateTurnPrompt from '@/components/Fate/FateTurnPrompt.vue';
+import BoardTurnDialog, { type SideScoring, type TurnSubmission } from '@/components/Tabletop/BoardTurnDialog.vue';
 import GameCrewUpgrades from '@/components/Game/GameCrewUpgrades.vue';
 import GameReplaceDialog from '@/components/Game/GameReplaceDialog.vue';
 import GameReplaceOnDeathDialog from '@/components/Game/GameReplaceOnDeathDialog.vue';
@@ -122,8 +124,13 @@ const props = defineProps<{
         points: Record<number, number>;
         schemes: { id: number; name: string }[];
         mine: Record<number, string | null>;
+        scoring?: Record<number, SideScoring>;
+        markers?: { id: number; name: string }[];
+        revealed?: Record<number, { scheme: string; action: string; turn: number }>;
     };
     models: BoardModel[];
+    /** Each player's crew card (their active crew upgrade), by slot. */
+    crew_cards?: Record<number, { id: number; name: string; front_image: string | null; back_image: string | null }>;
     /** What each model's card gives the board (terrain it ignores by default, for one move, and the areas it creates); models with none are absent. */
     model_effects?: Record<string, { ignores: string[]; effects: CardEffects }>;
     positions: Record<string, { x: number; y: number; under?: boolean; ignores?: string[] }>;
@@ -236,6 +243,7 @@ const resync = () =>
             'deployment_variant',
             'table_image',
             'models',
+            'crew_cards',
             'turn',
             'clock',
             'deploy',
@@ -244,6 +252,10 @@ const resync = () =>
     });
 
 let poll: ReturnType<typeof setInterval> | null = null;
+function reloadModels() {
+    if (modelsTimer) clearTimeout(modelsTimer);
+    modelsTimer = setTimeout(() => router.reload({ only: ['models', 'turn', 'game_info', 'crew_cards'] }), 400);
+}
 onMounted(async () => {
     document.addEventListener('visibilitychange', resync);
     // Load the Fate deck a moment after the table is up (not before it), so a flip made for a model shows beside it without opening the deck.
@@ -269,11 +281,11 @@ onMounted(async () => {
         .listen('.GameBoardMarkersChanged', (e: { markers: PlacedMarker[] }) => {
             placed.value = e.markers;
         })
-        .listen('.GameCrewMemberUpdated', () => {
-            // the play screen changed a model (health, tokens, a kill, the turn order): look again, once if several arrive together
-            if (modelsTimer) clearTimeout(modelsTimer);
-            modelsTimer = setTimeout(() => router.reload({ only: ['models', 'turn', 'game_info'] }), 400);
-        })
+        // the play screen changed a model (health, tokens, a kill, the turn order) or moved the game on (a new turn, the end): look again,
+        // once if several arrive together
+        .listen('.GameCrewMemberUpdated', reloadModels)
+        .listen('.GameTurnAdvanced', reloadModels)
+        .listen('.GameStatusChanged', reloadModels)
         .listen('.GameBoardSetupChanged', (e: { deployment_variant: number; table_image: string | null }) => {
             variant.value = e.deployment_variant;
             tableImage.value = e.table_image;
@@ -303,6 +315,8 @@ onUnmounted(() => {
             '.GameBoardTerrainChanged',
             '.GameBoardMarkersChanged',
             '.GameCrewMemberUpdated',
+            '.GameTurnAdvanced',
+            '.GameStatusChanged',
             '.GameBoardSetupChanged',
             '.GameBoardAurasChanged',
             '.GameDeployChanged',
@@ -395,6 +409,8 @@ const gameTabInfo = computed(() => ({
         scheme: props.game_info?.mine?.[p.slot] ?? null,
     })),
     schemes: props.game_info?.schemes ?? [],
+    scoring: props.game_info?.scoring ?? {},
+    revealed: props.game_info?.revealed ?? {},
 }));
 const soulstones = ref<Record<number, number>>(Object.fromEntries(props.players.map((p) => [p.slot, p.soulstone_pool ?? 0])));
 const deathOpen = ref(false);
@@ -603,6 +619,81 @@ function replaceWith(character: { id: number }) {
             },
         },
     );
+}
+
+// End of turn, scored on the table: strategy VP, what happens to the scheme, the next scheme. The same request the play screen's Submit Turn sends.
+const turnDialog = ref(false);
+/** The models a scheme can ask you to name: everything still on the table, with its side, station and cost. */
+const turnModels = computed(() =>
+    props.models
+        .filter((m) => !m.killed)
+        .map((m) => ({
+            id: m.id,
+            display_name: m.member.display_name ?? m.name,
+            station: m.member.station ?? null,
+            cost: m.member.cost ?? null,
+            slot: m.slot,
+        })),
+);
+const turnDialogSlot = ref<number | null>(null);
+const turnScoring = ref(false);
+const openTurnDialog = (slot: number) => {
+    turnDialogSlot.value = slot;
+    turnDialog.value = true;
+};
+interface RemovedToken {
+    member_id: number;
+    member_name: string;
+    token_id: number;
+    token_name: string;
+}
+/** The tokens that end with the turn are taken off by the server: say so, and let them be put back (as the play screen does). */
+function removedTokensToast(removed?: RemovedToken[]) {
+    if (!removed?.length) return;
+    const counts = removed.reduce<Record<string, number>>((acc, r) => {
+        acc[r.token_name] = (acc[r.token_name] ?? 0) + 1;
+        return acc;
+    }, {});
+    const summary = Object.entries(counts)
+        .map(([name, n]) => (n > 1 ? `${name} ×${n}` : name))
+        .join(', ');
+    toast.warning('End-of-turn tokens removed', {
+        description: summary,
+        action: {
+            label: 'Undo',
+            onClick: async () => {
+                await gameApi.post(route('games.play.crew.tokens.restore', props.game.uuid), {
+                    tokens: removed.map((r) => ({ member_id: r.member_id, token_id: r.token_id, token_name: r.token_name })),
+                });
+                router.reload({ only: ['models'] });
+            },
+        },
+    });
+}
+async function submitTurn(t: TurnSubmission) {
+    if (props.read_only) return;
+    turnScoring.value = true;
+    const res = await gameApi.post<{ error?: string; both_done?: boolean; game_complete?: boolean; removed_tokens?: RemovedToken[] }>(
+        route('games.play.turns.store', props.game.uuid),
+        {
+            strategy_points: t.strategy_points,
+            strategy_bonus_used: t.strategy_bonus_used,
+            scheme_points: t.scheme_points,
+            scheme_action: t.scheme_action,
+            next_scheme_id: t.next_scheme_id,
+            next_scheme_notes: t.next_scheme_notes,
+            ...(props.game.is_solo ? { slot: t.slot } : {}),
+        },
+    );
+    turnScoring.value = false;
+    if (!res.ok) {
+        toast.error(res.data.error ?? 'The turn could not be scored.');
+        return;
+    }
+    turnDialog.value = false;
+    toast.success(res.data.both_done ? 'Turn scored. The next turn begins.' : 'Turn scored. Waiting for the other player.');
+    removedTokensToast(res.data.removed_tokens);
+    router.reload({ only: ['game_info', 'turn', 'models', 'game'] });
 }
 
 // The turn bar: pass, and choose initiative (the server keeps the rules)
@@ -900,7 +991,22 @@ function moved(t: Token) {
             @rotate="variantChanged((variant + 1) % 4)"
             @type="chooseType"
         />
+        <!-- a new turn: the start phase asks what to discard, then draws -->
+        <FateTurnPrompt :feed="fate" :turn="turn?.turn ?? null" :names="fateNames" :read-only="read_only" />
+        <BoardTurnDialog
+            v-model:open="turnDialog"
+            :scoring="game_info?.scoring ?? {}"
+            :names="Object.fromEntries(players.map((p) => [p.slot, p.name]))"
+            :models="turnModels"
+            :markers="game_info?.markers ?? []"
+            :turn="turn?.turn ?? null"
+            :start-slot="turnDialogSlot"
+            :busy="turnScoring"
+            @submit="submitTurn"
+        />
         <TabletopBoard
+            @end-turn="openTurnDialog"
+            :crew-cards="crew_cards"
             :can-attach="canAttach"
             :is-campaign="!!game.is_campaign"
             @open-upgrades="(id: string) => crewUpgrades?.openUpgrades(Number(id))"

@@ -141,6 +141,7 @@ const L = require('./lib.cjs');
             { timeout: 5000 },
         );
         // the start phase can shuffle the discard pile in first
+        await hit('[data-testid=fate-more]'); // the start phase is behind Effects
         await hit('[data-testid=fate-start-phase]');
         await s.page.waitForSelector('[data-testid=fate-start-shuffle]');
         await s.page.click('[data-testid=fate-start-shuffle]');

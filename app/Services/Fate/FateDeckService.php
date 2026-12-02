@@ -138,8 +138,8 @@ class FateDeckService
                     'label' => $f->label,
                     'subject' => $f->subject,
                     'chosen' => $chosen ? ['owner_slot' => $slotOf[$chosen->game_player_id] ?? null, 'card' => $chosen->card, 'joker_suit' => $chosen->joker_suit] : null,
-                    // which revealed cards may be taken as the result (nothing is offered once one has been)
-                    'legal' => $chosen ? [] : self::legalChoices($f->modifier, $revealed->pluck('card')->all()),
+                    // which revealed cards may be taken as the result: the pick can be changed until somebody has had their chance to cheat it
+                    'legal' => $chosen && ($f->cheaters ?? []) !== [] ? [] : self::legalChoices($f->modifier, $revealed->pluck('card')->all()),
                     'cheaters' => collect($f->cheaters ?? [])->map(fn ($id) => $slotOf[$id] ?? null)->filter()->values()->all(),
                     'duel' => $this->duelState($f, $flips->keyBy('id'), $slotOf),
                 ];
@@ -216,6 +216,7 @@ class FateDeckService
             }
             $room = $limit - $this->zone($player, FateZoneEnum::Hand)->count();
             $drawn = $room > 0 ? $this->drawInto($player, $room) : [];
+            $this->forgetShown($player, $rows->pluck('card')->all());
             $this->log($player, 'fate.refill', ['discarded' => $rows->pluck('card')->all(), 'drawn' => count($drawn), 'shuffled' => $shuffle]);
 
             return $drawn;
@@ -234,6 +235,7 @@ class FateDeckService
             foreach ($rows as $row) {
                 $this->move($row, FateZoneEnum::Discard, $this->bottom($player, FateZoneEnum::Discard));
             }
+            $this->forgetShown($player, $rows->pluck('card')->all());
             $this->log($player, 'fate.discard', ['cards' => $rows->pluck('card')->all()]);
         });
     }
@@ -263,6 +265,15 @@ class FateDeckService
                     : null;
                 if ($against === null || $against->duel_role !== 'attacker' || $against->duel_with !== null || $against->game_player_id === $player->id) {
                     throw new FateException('A resisting flip needs the other player\'s open attacking flip to resist.');
+                }
+            }
+            // a new flip replaces the player's own earlier one: that conflict is discarded, so the table never fills with old flips.
+            // One that is half of an opposed duel whose other half is still open stays, so the duel can be settled.
+            $earlier = GameFateFlip::query()->where('game_id', $player->game_id)->where('game_player_id', $player->id)->whereNull('resolved_at')->get();
+            foreach ($earlier as $old) {
+                $partner = $old->duel_with !== null ? GameFateFlip::query()->whereNull('resolved_at')->find($old->duel_with) : null;
+                if ($partner === null) {
+                    $this->discardFlip($player, $old);
                 }
             }
             $flip = GameFateFlip::create([
@@ -305,7 +316,8 @@ class FateDeckService
         return $this->locked($player, function () use ($player, $flip, $card, $suit) {
             $flip = $this->openFlip($flip);
             $this->ownFlip($player, $flip);
-            if ($flip->chosen_id !== null) {
+            // the pick can be changed until somebody has had their chance to cheat it: only then is it the result
+            if ($flip->chosen_id !== null && ($flip->cheaters ?? []) !== []) {
                 throw new FateException('This flip already has its result.');
             }
             $revealed = $this->revealed($flip);
@@ -314,7 +326,8 @@ class FateDeckService
             }
             $row = $revealed->firstWhere('card', $card);
             $this->setJokerSuit($row, $suit);
-            $flip->update(['chosen_id' => $row->id]);
+            // a changed pick unsettles a duel's total (it is entered for the result)
+            $flip->update(['chosen_id' => $row->id] + ($flip->chosen_id !== null && $flip->chosen_id !== $row->id ? ['total' => null] : []));
             $this->log($player, 'fate.choose', ['flip' => $flip->id, 'card' => $card, 'suit' => $row->joker_suit]);
 
             return $flip->refresh();
@@ -474,13 +487,19 @@ class FateDeckService
         $this->locked($player, function () use ($player, $flip) {
             $flip = $this->openFlip($flip);
             $this->ownFlip($player, $flip);
-            $rows = $this->revealed($flip);
-            foreach ($rows as $row) {
-                $this->move($row, FateZoneEnum::Discard, $this->bottom($row->player, FateZoneEnum::Discard));
-            }
-            $flip->update(['resolved_at' => now()]);
-            $this->log($player, 'fate.resolve', ['flip' => $flip->id, 'cards' => $rows->pluck('card')->all()]);
+            $this->discardFlip($player, $flip);
         });
+    }
+
+    /** Every card of the flip goes to its owner's discard pile and the flip is closed. Inside a lock. */
+    private function discardFlip(GamePlayer $player, GameFateFlip $flip): void
+    {
+        $rows = $this->revealed($flip);
+        foreach ($rows as $row) {
+            $this->move($row, FateZoneEnum::Discard, $this->bottom($row->player, FateZoneEnum::Discard));
+        }
+        $flip->update(['resolved_at' => now()]);
+        $this->log($player, 'fate.resolve', ['flip' => $flip->id, 'cards' => $rows->pluck('card')->all()]);
     }
 
     // ---------------------------------------------------------------------------------------------------------------------------
@@ -768,10 +787,28 @@ class FateDeckService
                 $this->move($row, FateZoneEnum::Discard, $this->bottom($to, FateZoneEnum::Discard));
             }
             $cards = array_map(fn (GameFateCard $r) => $r->card, $gone);
+            $this->forgetShown($to, $cards);
             $this->log($from, 'fate.forced_discard', ['target' => $to->id, 'cards' => $cards]);
 
             return $cards;
         });
+    }
+
+    /**
+     * A hand someone chose to show is a picture of the hand at that moment. When cards leave the hand (a forced discard, a discard) they
+     * are taken out of the picture the other player is still looking at, so it does not show cards that are gone.
+     *
+     * @param  list<int>  $cards
+     */
+    private function forgetShown(GamePlayer $owner, array $cards): void
+    {
+        if ($cards === []) {
+            return;
+        }
+        GameFatePrompt::query()
+            ->where('game_id', $owner->game_id)->where('to_player_id', $owner->id)
+            ->where('kind', GameFatePrompt::REVEAL)->where('status', 'done')->whereNull('dismissed_at')->get()
+            ->each(fn (GameFatePrompt $q) => $q->update(['cards' => array_values(array_diff($q->cards ?? [], $cards))]));
     }
 
     /** The other player in the game. */

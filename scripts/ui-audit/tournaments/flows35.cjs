@@ -1970,6 +1970,8 @@ const L = require('./lib.cjs');
             await press('fate-refill');
             await handIs(7);
             // the start phase: discard some, then draw up to the maximum
+            // the start phase is behind Effects now
+            await press('fate-more');
             await press('fate-start-phase');
             await s.page.waitForSelector('[data-testid=fate-start-dialog]', { timeout: 4000 });
             await s.page.$eval('[data-testid=fate-start-card]', (c) => c.click());

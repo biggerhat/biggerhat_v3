@@ -991,3 +991,86 @@ it('counts what the upgrades on a model say, and puts the crew upgrade on the ma
             ->where("model_effects.{$m1->id}.effects.moves.0.source", 'Forced March')
             ->missing("model_effects.{$hire->id}"));
 });
+
+it('tells the same person\'s other tab about a change made in a solo game, so the tracker and the board stay in step', function () {
+    Event::fake([\App\Events\GameCrewMemberUpdated::class, GameBoardMoved::class]);
+    [$game, $m1] = boardGame($a = User::factory()->create(), User::factory()->create(), solo: true);
+
+    $this->actingAs($a)->patchJson(route('games.play.crew.update', ['game' => $game->uuid, 'gameCrewMember' => $m1->id]), ['current_health' => 3])->assertOk();
+    $this->actingAs($a)->put(route('games.board.update', $game->uuid), ['positions' => [$m1->id => ['x' => 3, 'y' => 3]]]);
+
+    Event::assertDispatched(\App\Events\GameCrewMemberUpdated::class);
+    Event::assertDispatched(GameBoardMoved::class);
+});
+
+it('gives the board each player\'s crew card, to show above their crew', function () {
+    [$a, $b] = [User::factory()->create(), User::factory()->create()];
+    [$game] = boardGame($a, $b);
+    $card = Upgrade::factory()->create(['name' => 'Forced March', 'front_image' => 'upgrades/march-front.png']);
+    $game->players()->where('slot', 1)->update(['active_crew_upgrade_id' => $card->id]);
+
+    $this->actingAs($a)->get(route('games.board', $game->uuid))
+        ->assertInertia(fn (Assert $page) => $page
+            ->where('crew_cards.1.name', 'Forced March')
+            ->where('crew_cards.1.front_image', 'upgrades/march-front.png')
+            ->missing('crew_cards.2'));
+});
+
+it('gives the end-of-turn window what it needs for the sides the viewer scores for', function () {
+    [$a, $b] = [User::factory()->create(), User::factory()->create()];
+    [$game] = boardGame($a, $b);
+    $first = \App\Models\Scheme::factory()->create(['name' => 'Search the Ruins']);
+    $next = \App\Models\Scheme::factory()->create(['name' => 'Bury the Evidence']);
+    $game->players()->where('slot', 1)->update(['current_scheme_id' => $first->id, 'scheme_pool' => [$next->id]]);
+    $player = $game->players()->where('slot', 1)->first();
+    \App\Models\GameTurn::create(['game_id' => $game->id, 'turn_number' => 1, 'game_player_id' => $player->id, 'scheme_action' => 'scored', 'strategy_points' => 2, 'strategy_bonus_used' => true, 'scheme_points' => 2, 'points_scored' => 4]);
+
+    $this->actingAs($a)->get(route('games.board', $game->uuid))
+        ->assertInertia(fn (Assert $page) => $page
+            ->where('game_info.scoring.1.scheme.name', 'Search the Ruins')
+            ->where('game_info.scoring.1.pool.0.name', 'Bury the Evidence')
+            ->where('game_info.scoring.1.scheme_points', 2)
+            ->where('game_info.scoring.1.bonus_used', true)
+            ->where('game_info.scoring.1.supported', true)
+            // the other player's side is not the viewer's to score
+            ->missing('game_info.scoring.2'));
+});
+
+it('scores a solo game\'s second side on the play screen, not in the end-of-turn window', function () {
+    [$game] = boardGame($a = User::factory()->create(), User::factory()->create(), solo: true);
+
+    $this->actingAs($a)->get(route('games.board', $game->uuid))
+        ->assertInertia(fn (Assert $page) => $page->where('game_info.scoring.1.supported', true)->where('game_info.scoring.2.supported', false));
+});
+
+it('gives the end-of-turn window the setup a scheme asks for, the markers, and what the other player last revealed', function () {
+    [$a, $b] = [User::factory()->create(), User::factory()->create()];
+    [$game] = boardGame($a, $b);
+    $held = \App\Models\Scheme::factory()->create(['name' => 'Search the Ruins']);
+    $next = \App\Models\Scheme::factory()->create(['name' => 'Bury the Evidence', 'prerequisite' => 'Pick one', 'requirements' => [['type' => 'select_marker']]]);
+    $game->players()->where('slot', 1)->update(['current_scheme_id' => $held->id, 'scheme_pool' => [$next->id]]);
+    \App\Models\Marker::factory()->create(['name' => 'Ruin']);
+    $theirs = $game->players()->where('slot', 2)->first();
+    \App\Models\GameTurn::create(['game_id' => $game->id, 'turn_number' => 1, 'game_player_id' => $theirs->id, 'scheme_id' => $held->id, 'scheme_action' => 'scored', 'strategy_points' => 1, 'scheme_points' => 1, 'points_scored' => 2]);
+
+    $this->actingAs($a)->get(route('games.board', $game->uuid))
+        ->assertInertia(fn (Assert $page) => $page
+            ->where('game_info.scoring.1.pool.0.requirements.0.type', 'select_marker')
+            ->where('game_info.scoring.1.pool.0.prerequisite', 'Pick one')
+            ->where('game_info.markers.0.name', 'Ruin')
+            ->where('game_info.revealed.2.scheme', 'Search the Ruins')
+            ->where('game_info.revealed.2.action', 'scored')
+            ->where('game_info.revealed.2.turn', 1)
+            // your own side is not "revealed" to you
+            ->missing('game_info.revealed.1'));
+});
+
+it('does not reveal a scheme the other player only stood on', function () {
+    [$game] = boardGame($a = User::factory()->create(), User::factory()->create());
+    $scheme = \App\Models\Scheme::factory()->create();
+    $theirs = $game->players()->where('slot', 2)->first();
+    \App\Models\GameTurn::create(['game_id' => $game->id, 'turn_number' => 1, 'game_player_id' => $theirs->id, 'scheme_id' => $scheme->id, 'scheme_action' => 'held', 'strategy_points' => 1, 'scheme_points' => 0, 'points_scored' => 1]);
+
+    $this->actingAs($a)->get(route('games.board', $game->uuid))
+        ->assertInertia(fn (Assert $page) => $page->missing('game_info.revealed.2'));
+});

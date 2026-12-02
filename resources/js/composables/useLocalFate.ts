@@ -23,7 +23,7 @@ function write(text: string | null) {
     }
 }
 
-export function useLocalFate(): FateFeed & { reset: () => void; start: () => Promise<void> } {
+export function useLocalFate(): FateFeed & { reset: () => void; start: () => Promise<void>; setHandBonuses: (next: Record<number, number>) => void } {
     const engine = createLocalFate([1, 2]);
     const saved = typeof window === 'undefined' ? null : read(); // the server renders this too, where there is no device storage
     if (saved && !engine.load(saved)) write(null);
@@ -52,5 +52,8 @@ export function useLocalFate(): FateFeed & { reset: () => void; start: () => Pro
             state.value = engine.state();
         },
         start: async () => {},
+        setHandBonuses: (next: Record<number, number>) => {
+            if (engine.setHandBonuses(next)) state.value = engine.state();
+        },
     };
 }

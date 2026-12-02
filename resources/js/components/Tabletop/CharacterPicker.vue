@@ -1,5 +1,6 @@
 <script setup lang="ts">
 import { Button } from '@/components/ui/button';
+import type { HandEffect } from '@/lib/fate/fate';
 import type { CardEffects } from '@/lib/tabletop/geometry';
 import { Search, User } from 'lucide-vue-next';
 import { onUnmounted, ref, watch } from 'vue';
@@ -22,6 +23,8 @@ export interface CharacterOption {
     ignores?: string[];
     /** Terrain it ignores for one action, and the areas it creates, from its card. */
     effects?: CardEffects;
+    /** Hand-size effects on its card (Arcane Reservoir), for the practice Fate deck. */
+    hand?: HandEffect[];
 }
 
 const props = defineProps<{ url: string }>();

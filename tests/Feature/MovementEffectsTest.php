@@ -98,3 +98,16 @@ it('lists what it would flag and saves only with --write', function () {
     $this->artisan('effects:backfill-movement', ['--write' => true])->assertSuccessful();
     expect(Ability::where('name', 'Linked Grid')->first()->effects)->toBe([['type' => 'speed', 'delta' => 1, 'scope' => 'always', 'during' => 'both']]);
 });
+
+test('a card offers its hand-size effects for the practice deck, from abilities only', function () {
+    $ability = Ability::factory()->create(['name' => 'Arcane Reservoir', 'effects' => [
+        ['type' => 'hand_size', 'delta' => 1, 'applies_to' => 'self', 'stacks' => false],
+        ['type' => 'ignores_terrain', 'traits' => ['dense'], 'scope' => 'always'],
+    ]]);
+    $character = Character::factory()->create();
+    $character->abilities()->attach($ability->id);
+    $character->load(CardEffects::with());
+
+    expect(CardEffects::handSize($character))->toBe([['delta' => 1, 'applies_to' => 'self', 'stacks' => false]])
+        ->and(CardEffects::handSize(Character::factory()->create()->load(CardEffects::with())))->toBe([]);
+});

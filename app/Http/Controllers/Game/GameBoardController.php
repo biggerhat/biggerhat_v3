@@ -22,6 +22,7 @@ use App\Models\Character;
 use App\Models\Game;
 use App\Models\GameCrewMember;
 use App\Models\GamePlayer;
+use App\Models\GameTurn;
 use App\Models\Marker;
 use App\Models\Scheme;
 use App\Models\Upgrade;
@@ -114,6 +115,8 @@ class GameBoardController extends Controller
             // where the models and markers stood at the end of each turn, for the look back
             'history' => $game->board_state['history'] ?? (object) [],
             'models' => $this->models($game),
+            // each player's crew card (their active crew upgrade), shown above their crew in the side column
+            'crew_cards' => $this->crewCards($game),
             // what each model's card gives the board (terrain it ignores by default, for one move, and the areas it creates). Read once when the
             // board opens, not on the reloads that follow each change; the page asks again only when a model it has not seen turns up.
             'model_effects' => fn () => $this->modelEffects($game),
@@ -155,12 +158,80 @@ class GameBoardController extends Controller
         }
 
         return [
+            'scoring' => $readOnly ? (object) [] : $this->scoring($game, array_keys($mine)),
+            // the markers a scheme can ask you to name, for the end-of-turn window (only while it can be used)
+            'markers' => ! $readOnly && $mine !== [] && $game->status === GameStatusEnum::InProgress ? Marker::query()->orderBy('name')->get(['id', 'name'])->all() : [],
+            // the last scheme each other player revealed by scoring it or abandoning it (one that is stood on stays hidden)
+            'revealed' => $readOnly ? (object) [] : $this->revealed($game, array_keys($mine)),
             'strategy' => $game->strategy?->name,
             'points' => $game->players->mapWithKeys(fn (GamePlayer $p) => [$p->slot => (int) $p->total_points])->all(),
             'schemes' => Scheme::query()->whereIn('id', $game->scheme_pool ?? [])->orderBy('name')->get(['id', 'name'])
                 ->map(fn (Scheme $s) => ['id' => $s->id, 'name' => $s->name])->all(),
             'mine' => $mine,
         ];
+    }
+
+    /**
+     * The scheme each player the viewer does not control last revealed: its name, whether it was scored or abandoned, and the turn. Public once
+     * the turn is submitted; a scheme that was only stood on is not here.
+     *
+     * @param  list<int>  $mySlots
+     * @return array<int, array{scheme: string, action: string, turn: int}>|object
+     */
+    private function revealed(Game $game, array $mySlots): array|object
+    {
+        $others = $game->players->reject(fn (GamePlayer $p) => in_array($p->slot, $mySlots, true));
+        if ($others->isEmpty()) {
+            return (object) [];
+        }
+        $turns = GameTurn::query()->where('game_id', $game->id)->whereIn('game_player_id', $others->pluck('id'))
+            ->whereIn('scheme_action', ['scored', 'discarded'])->whereNotNull('scheme_id')->with('scheme:id,name')
+            ->orderByDesc('turn_number')->get()->unique('game_player_id')->keyBy('game_player_id');
+        $out = [];
+        foreach ($others as $player) {
+            $t = $turns->get($player->id);
+            if ($t?->scheme) {
+                $out[$player->slot] = ['scheme' => $t->scheme->name, 'action' => $t->scheme_action === 'scored' ? 'scored' : 'abandoned', 'turn' => (int) $t->turn_number];
+            }
+        }
+
+        return $out === [] ? (object) [] : $out;
+    }
+
+    /**
+     * What the end-of-turn window needs for each side the viewer controls: the scheme held, the pool the next one comes from, how much of the
+     * 6 VP scheme limit is used, whether the once-a-game strategy bonus is spent, and whether the side has already scored this turn. Only
+     * while the game is in progress. A solo game's second side is scored on the play screen (its scheme has to be identified first).
+     *
+     * @param  list<int>  $slots
+     * @return array<int, array{scheme: array{id: int, name: string}|null, pool: list<array{id: int, name: string, prerequisite: string|null, requirements: array<int, mixed>}>, scheme_points: int, bonus_used: bool, turn_complete: bool, last_turn: bool, supported: bool}>|object
+     */
+    private function scoring(Game $game, array $slots): array|object
+    {
+        if ($game->status !== GameStatusEnum::InProgress || $slots === []) {
+            return (object) [];
+        }
+        $players = $game->players->whereIn('slot', $slots);
+        $turns = GameTurn::query()->where('game_id', $game->id)->whereIn('game_player_id', $players->pluck('id'))
+            ->get(['game_player_id', 'scheme_points', 'strategy_points', 'strategy_bonus_used'])->groupBy('game_player_id');
+        $poolIds = $players->flatMap(fn (GamePlayer $p) => $p->scheme_pool ?? $game->scheme_pool ?? [])->unique()->values();
+        $schemes = Scheme::query()->whereIn('id', $poolIds)->orderBy('name')->get(['id', 'name', 'prerequisite', 'requirements'])->keyBy('id');
+        $out = [];
+        foreach ($players as $player) {
+            $mine = $turns->get($player->id, collect());
+            $out[$player->slot] = [
+                'scheme' => $player->currentScheme ? ['id' => $player->currentScheme->id, 'name' => $player->currentScheme->name] : null,
+                'pool' => collect($player->scheme_pool ?? $game->scheme_pool ?? [])->map(fn ($id) => $schemes->get($id))->filter()
+                    ->map(fn (Scheme $s) => ['id' => $s->id, 'name' => $s->name, 'prerequisite' => $s->prerequisite, 'requirements' => $s->requirements ?? []])->values()->all(),
+                'scheme_points' => (int) $mine->sum('scheme_points'),
+                'bonus_used' => $mine->contains(fn (GameTurn $t) => $t->strategy_bonus_used || $t->strategy_points > 1),
+                'turn_complete' => (bool) $player->is_turn_complete,
+                'last_turn' => $game->current_turn >= $game->max_turns,
+                'supported' => ! ($game->is_solo && $player->slot === 2),
+            ];
+        }
+
+        return $out;
     }
 
     /** Every crew member on the table, with the slot of the player who owns it. */
@@ -190,7 +261,7 @@ class GameBoardController extends Controller
                     'member' => [
                         ...$member->only([
                             'id', 'game_player_id', 'character_id', 'display_name', 'faction', 'defense', 'willpower', 'speed', 'size',
-                            'characteristics', 'front_image', 'back_image', 'attached_upgrades', 'station', 'is_summoned',
+                            'characteristics', 'front_image', 'back_image', 'attached_upgrades', 'station', 'is_summoned', 'cost',
                         ]),
                         'custom_character' => $member->customCharacter?->only([
                             'id', 'faction', 'actions', 'abilities', 'display_name', 'front_image', 'back_image', 'card_image_generated_at',
@@ -201,6 +272,29 @@ class GameBoardController extends Controller
         }
 
         return $models;
+    }
+
+    /**
+     * Each player's crew card: the crew upgrade they have active, by slot. A player without one is left out.
+     *
+     * @return array<int, array{id: int, name: string, front_image: string|null, back_image: string|null}>
+     */
+    private function crewCards(Game $game): array
+    {
+        $ids = $game->players->pluck('active_crew_upgrade_id')->filter()->unique()->values();
+        if ($ids->isEmpty()) {
+            return [];
+        }
+        $upgrades = Upgrade::query()->whereIn('id', $ids)->get(['id', 'name', 'front_image', 'back_image'])->keyBy('id');
+        $cards = [];
+        foreach ($game->players as $player) {
+            $upgrade = $upgrades->get($player->active_crew_upgrade_id);
+            if ($upgrade) {
+                $cards[$player->slot] = ['id' => $upgrade->id, 'name' => $upgrade->name, 'front_image' => $upgrade->front_image, 'back_image' => $upgrade->back_image];
+            }
+        }
+
+        return $cards;
     }
 
     /**

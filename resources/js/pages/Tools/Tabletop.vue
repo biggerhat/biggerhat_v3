@@ -8,13 +8,14 @@ import { useLocalFate } from '@/composables/useLocalFate';
 import { useConfirm } from '@/composables/useConfirm';
 import { useToast } from '@/composables/useToast';
 import type { RequestPayload } from '@inertiajs/core';
+import { handBonuses } from '@/lib/fate/fate';
 import type { MarkerOption, ModelInfo, TerrainPiece, Token } from '@/lib/tabletop/geometry';
 import type { SharedData } from '@/types';
 import type { SavedLayout } from '@/lib/tabletop/layouts';
 import { sampleTerrain } from '@/lib/tabletop/sampleTable';
 import { Head, Link, router, usePage } from '@inertiajs/vue3';
 import { useDebounceFn, useEventListener } from '@vueuse/core';
-import { computed, onBeforeUnmount, onMounted, ref, watch } from 'vue';
+import { computed, onBeforeUnmount, onMounted, ref, watch, watchEffect } from 'vue';
 
 const props = defineProps<{
     markers: MarkerOption[];
@@ -188,6 +189,7 @@ const replaceCharacter = (id: string, c: CharacterOption) =>
                   peon: c.station === 'peon',
                   ignores: c.ignores?.length ? [...c.ignores] : undefined,
                   cardEffects: c.effects && (c.effects.moves.length || c.effects.auras.length) ? c.effects : undefined,
+                  hand: c.hand?.length ? c.hand : undefined,
                   info: { tokens: [], ...t.info, maxHealth: c.health, health: Math.min(t.info?.health ?? c.health, c.health) },
                   card: {
                       faction: c.faction_key,
@@ -207,6 +209,17 @@ const killChange = (id: string, killed: boolean) =>
 const remove = (id: string) => (tokens.value = tokens.value.filter((t) => t.id !== id));
 /** A practice Fate deck for the table (not a game's: nobody to hide a hand from). */
 const fate = useLocalFate();
+// Arcane Reservoir and the like: the hand limit of each side follows the living models on the table (Blue is slot 1, Red slot 2)
+watchEffect(() =>
+    fate.setHandBonuses(
+        handBonuses(
+            [1, 2],
+            tokens.value
+                .filter((t) => t.hand?.length && !t.killed && (t.side === 'a' || t.side === 'b'))
+                .map((t) => ({ slot: t.side === 'a' ? 1 : 2, effects: t.hand! })),
+        ),
+    ),
+);
 const reset = () => {
     fate.reset();
     tokens.value = [];
@@ -269,12 +282,18 @@ const terrainChanged = (pieces: TerrainPiece[]) => (terrain.value = pieces);
 
 <template>
     <Head :title="`${heading.title} (preview)`" />
-    <PageBanner :title="heading.title">
+    <!-- a short header on a short screen, so the whole table is on screen without scrolling -->
+    <PageBanner :title="heading.title" class="mb-2 [@media(max-height:900px)]:md:[&_h1]:py-0">
         <template #subtitle>
-            <div class="line-clamp-1 px-2 text-sm text-muted-foreground sm:line-clamp-none" data-testid="page-subtitle">{{ heading.subtitle }}</div>
+            <div
+                class="line-clamp-1 px-2 text-sm text-muted-foreground sm:line-clamp-none [@media(max-height:900px)]:hidden"
+                data-testid="page-subtitle"
+            >
+                {{ heading.subtitle }}
+            </div>
         </template>
     </PageBanner>
-    <div class="container mx-auto mt-4 px-2 max-lg:pb-24 sm:px-4 lg:px-6">
+    <div class="container mx-auto mt-2 px-2 max-lg:pb-24 sm:px-4 lg:px-6">
         <div v-if="incoming_layout" class="mb-3 space-y-2 rounded-md border bg-muted/40 p-3 text-sm" data-testid="incoming-layout">
             <div class="font-medium">
                 {{

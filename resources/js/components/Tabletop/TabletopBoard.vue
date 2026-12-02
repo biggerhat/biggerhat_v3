@@ -84,6 +84,7 @@ import GameCrewMemberDrawer from '@/components/Game/GameCrewMemberDrawer.vue';
 import GameTokenDialog from '@/components/Game/GameTokenDialog.vue';
 import FateCardFace from '@/components/Fate/FateCardFace.vue';
 import GameCrewMemberRow from '@/components/Game/GameCrewMemberRow.vue';
+import UpgradeFlipCard from '@/components/UpgradeFlipCard.vue';
 import ModelInfoPanel from '@/components/Tabletop/ModelInfoPanel.vue';
 import TabletopGamePanel, { type GameTabInfo } from '@/components/Tabletop/TabletopGamePanel.vue';
 import { Dialog, DialogContent, DialogDescription, DialogHeader, DialogTitle } from '@/components/ui/dialog';
@@ -121,6 +122,7 @@ import {
     Route,
     Ruler,
     Save,
+    Star,
     Swords,
     Trash2,
     TriangleAlert,
@@ -129,7 +131,7 @@ import {
 } from 'lucide-vue-next';
 import { useFactionColor } from '@/composables/useFactionColor';
 import { GAME_ICONS } from '@/lib/gameIcons';
-import { RED_JOKER, SUITS, cardFace, cardLabel, cardSuit, type FateFeed, type FateFlip } from '@/lib/fate/fate';
+import { BLACK_JOKER, RED_JOKER, SUITS, cardFace, cardLabel, cardSuit, type FateFeed, type FateFlip } from '@/lib/fate/fate';
 import { useEventListener, useMediaQuery } from '@vueuse/core';
 import { computed, defineAsyncComponent, nextTick, onBeforeUnmount, onMounted, ref, shallowReactive, shallowRef, watch } from 'vue';
 
@@ -161,6 +163,8 @@ const props = withDefaults(
         terrain?: TerrainPiece[];
         sandbox?: boolean;
         sideNames?: { a: string; b: string };
+        /** In a game: each side's crew card (the crew upgrade in play), by slot, shown above that crew. */
+        crewCards?: Record<number, { id: number; name: string; front_image: string | null; back_image: string | null }>;
         /** In a game: each side's role, which sets its colour (attacker red, defender blue). Without roles side A is blue and side B red. */
         sideRoles?: { a?: string | null; b?: string | null };
         /** Markers that can be placed (name and base size from the markers table). Without them the picker is hidden. */
@@ -236,6 +240,7 @@ const emit = defineEmits<{
     placed: [id: string];
     /** The row's Upgrades or Attach Injury was pressed. */
     openUpgrades: [id: string];
+    endTurn: [slot: number];
     openInjury: [id: string];
 }>();
 
@@ -1000,6 +1005,13 @@ const selected = computed(() => tokens.value.find((t) => t.id === selectedId.val
 
 // The crew list: one play-screen row per living model, the tabletop options (the selected panel) opening under the chosen one.
 const openCards = ref(new Set<number>());
+/** The crew cards (by upgrade id) shown open above a crew. */
+const openCrewCards = ref(new Set<number>());
+const toggleCrewCard = (id: number) => {
+    const next = new Set(openCrewCards.value);
+    if (!next.delete(id)) next.add(id);
+    openCrewCards.value = next;
+};
 const slotEls = shallowReactive<Record<string, HTMLElement>>({});
 const setSlot = (id: number, el: unknown) => {
     if (el instanceof HTMLElement) slotEls[String(id)] = el;
@@ -1283,6 +1295,39 @@ async function flipForModel(t: Token) {
 const chooseForModel = (t: Token, flip: FateFlip, card: number) =>
     props.fate?.act('choose', { slot: slotOfToken(t), flip: flip.id, card, suit: card === RED_JOKER ? fateSuit.value : undefined });
 const resolveForModel = (t: Token, flip: FateFlip) => props.fate?.act('resolve', { slot: slotOfToken(t), flip: flip.id });
+/** The hands the viewer may cheat from (their own in a game; both in the sandbox), for a flip made for the selected model. */
+const cheatHands = computed(() => {
+    const flip = modelFlip.value?.flip;
+    const players = props.fate?.state.value?.players ?? [];
+    if (!flip?.chosen) return [];
+    // CRG p.9: one chance each; a Black Joker cannot be cheated; a Red Joker stops its own flipper; in a linked duel only the one whose turn it is
+    return players
+        .filter((p) => p.hand?.length !== undefined)
+        .filter(
+            (p) =>
+                !flip.cheaters.includes(p.slot) &&
+                flip.chosen!.card !== BLACK_JOKER &&
+                !(flip.chosen!.card === RED_JOKER && flip.owner_slot === p.slot) &&
+                (!flip.duel?.linked || flip.duel.cheat_turn === p.slot),
+        )
+        .map((p) => ({ slot: p.slot, name: p.slot === 1 ? props.sideNames.a : props.sideNames.b, hand: p.hand ?? [] }));
+});
+const cheatPick = ref<number | null>(null);
+watch(
+    () => modelFlip.value?.flip.id,
+    () => (cheatPick.value = null),
+);
+async function cheatForModel(slot: number, flip: FateFlip) {
+    if (cheatPick.value === null) return;
+    const r = await props.fate?.act('cheat', {
+        slot,
+        flip: flip.id,
+        card: cheatPick.value,
+        suit: cheatPick.value === RED_JOKER ? fateSuit.value : undefined,
+    });
+    if (r && !r.error) cheatPick.value = null;
+}
+const passForModel = (slot: number, flip: FateFlip) => props.fate?.act('cheat.decline', { slot, flip: flip.id });
 const noLootCard = () => null;
 const viewBox = computed(() => `${view.value.x} ${view.value.y} ${view.value.w} ${view.value.w}`);
 const zones = computed(() => (deployment.value === 'none' ? null : deploymentZones(deployment.value, variant.value)));
@@ -1502,6 +1547,8 @@ let drag:
           travel?: number;
       }
     | { kind: 'marquee'; button: number }
+    /** Several picked models dragged together: each keeps its place relative to the one grabbed. Not measured as a move. */
+    | { kind: 'group'; from: Point; starts: Map<string, { x: number; y: number; under?: boolean }> }
     | { kind: 'ruler' }
     | { kind: 'sight' }
     | null = null;
@@ -1900,14 +1947,7 @@ function onDown(e: PointerEvent) {
         drag = null;
         return;
     }
-    // a mouse drag across the table in Move mode picks models in a box: the left button everything, the right button only the viewer's own
-    if (e.pointerType === 'mouse' && e.button === 2 && !spaceHeld && mode.value === 'move' && !tokenAt(toBoard(e.clientX, e.clientY))) {
-        const q = toBoard(e.clientX, e.clientY);
-        marquee.value = { a: q, b: q, mine: true };
-        drag = { kind: 'marquee', button: 2 };
-        return;
-    }
-    // the middle or right button, or the space bar held down, always moves the view: Sight guidelines and the ruler use a plain drag for themselves
+    // the middle or right button, or the space bar held down, always moves the view (right-drag pans a zoomed table): Sight guidelines and the ruler use a plain drag for themselves
     if (e.button === 1 || e.button === 2 || spaceHeld) {
         drag = { kind: 'pan', last: { x: e.clientX, y: e.clientY } };
         return;
@@ -1974,6 +2014,15 @@ function onDown(e: PointerEvent) {
             drag = { kind: 'pan', last: { x: e.clientX, y: e.clientY } };
             return;
         }
+        // a model that is one of several picked: the whole group moves with it
+        if (groupIds.value.length > 1 && groupIds.value.includes(hit.id) && mode.value === 'move') {
+            const members = groupTokens.value.filter((t) => !t.locked);
+            if (members.length > 1) {
+                drag = { kind: 'group', from: p, starts: new Map(members.map((t) => [t.id, { x: t.x, y: t.y, under: t.under }])) };
+                trail.value = null;
+                return;
+            }
+        }
         drag = {
             kind: 'token',
             id: hit.id,
@@ -2021,7 +2070,8 @@ function onDown(e: PointerEvent) {
     } else {
         // empty table: a mouse drags a selection box (Move mode), a finger drags the view; a still click lets go of the model (see onUp)
         if (e.pointerType === 'mouse' && e.button === 0 && mode.value === 'move' && !guidedId.value) {
-            marquee.value = { a: p, b: p, mine: false };
+            // Shift keeps it to the viewer's own models
+            marquee.value = { a: p, b: p, mine: e.shiftKey };
             drag = { kind: 'marquee', button: 0 };
             return;
         }
@@ -2064,6 +2114,12 @@ function flushMove() {
         to = capLeg(trail.value, id, stepMove.value, to);
         Object.assign(t, clampToTable({ ...t, ...to }));
         if (trail.value) trail.value = { ...trail.value, to: { x: t.x, y: t.y } };
+    } else if (drag.kind === 'group') {
+        const p = toBoard(e.clientX, e.clientY);
+        for (const t of tokens.value) {
+            const start = drag.starts.get(t.id);
+            if (start) Object.assign(t, clampToTable({ ...t, x: start.x + p.x - drag.from.x, y: start.y + p.y - drag.from.y }));
+        }
     } else if (drag.kind === 'piece') {
         const p = toBoard(e.clientX, e.clientY);
         // Snap to half inches so a table lays out tidily.
@@ -2275,6 +2331,19 @@ function onUp(e: PointerEvent) {
     pointers.delete(e.pointerId);
     if (pointers.size < 2) pinch = null;
     legActive.value = false;
+    if (drag?.kind === 'group') {
+        let moved = 0;
+        for (const t of tokens.value) {
+            const start = drag.starts.get(t.id);
+            if (!start) continue;
+            emit('moved', { ...t });
+            if (Math.hypot(t.x - start.x, t.y - start.y) >= 0.05) {
+                rememberMove(t, start);
+                moved++;
+            }
+        }
+        if (moved) note.value = `${moved} models moved together. Moving a group is not measured: use one model at a time for a Walk or a Charge.`;
+    }
     if (drag?.kind === 'token') {
         const id = drag.id;
         const t = tokens.value.find((x) => x.id === id);
@@ -2440,6 +2509,7 @@ function tokenFromCard(c: CharacterOption, at: { x: number; y: number }) {
         peon: c.station === 'peon',
         ...(c.ignores?.length ? { ignores: [...c.ignores] } : {}),
         ...(c.effects && (c.effects.moves.length || c.effects.auras.length) ? { cardEffects: c.effects } : {}),
+        ...(c.hand?.length ? { hand: c.hand } : {}),
         info: { health: c.health, maxHealth: c.health, tokens: [] },
         card: {
             faction: c.faction_key,
@@ -3710,7 +3780,11 @@ const fmt = (n: number) => (Math.round(n * 10) / 10).toString();
                 </div>
             </div>
             <div v-show="activeTab === 'game'" role="tabpanel" aria-label="Game" class="rounded-md border p-3" data-testid="game-tab-panel">
-                <TabletopGamePanel :info="gameInfo ?? null" :side-names="sideNames ?? { a: 'Blue', b: 'Red' }" />
+                <TabletopGamePanel
+                    :info="gameInfo ?? null"
+                    :side-names="sideNames ?? { a: 'Blue', b: 'Red' }"
+                    @end-turn="(slot: number) => emit('endTurn', slot)"
+                />
             </div>
 
             <div v-show="activeTab !== 'table'" data-testid="fate-wrap">
@@ -3956,6 +4030,43 @@ const fmt = (n: number) => (Math.round(n * 10) / 10).toString();
                 <template v-for="side in crewSides" :key="side.slot">
                     <div class="space-y-1">
                         <div class="text-xs font-medium text-muted-foreground">{{ side.name }}</div>
+                        <!-- the crew card (the crew upgrade in play) comes first, above the models -->
+                        <div
+                            v-if="crewCards?.[side.slot]"
+                            class="rounded-md border border-amber-500/50 bg-amber-500/10 px-2 py-1.5 text-sm"
+                            data-testid="crew-card"
+                        >
+                            <div class="flex items-center gap-1.5">
+                                <Star class="size-3.5 shrink-0 fill-amber-500 text-amber-500" />
+                                <button
+                                    type="button"
+                                    class="min-w-0 flex-1 truncate text-left font-semibold hover:underline"
+                                    :disabled="!crewCards[side.slot].front_image"
+                                    @click="toggleCrewCard(crewCards[side.slot].id)"
+                                >
+                                    {{ crewCards[side.slot].name }}
+                                </button>
+                                <span class="shrink-0 text-2xs font-medium text-amber-700 dark:text-amber-400">Crew card</span>
+                                <button
+                                    v-if="crewCards[side.slot].front_image"
+                                    type="button"
+                                    class="shrink-0 rounded p-1 hover:bg-accent"
+                                    aria-label="Toggle crew card"
+                                    title="Toggle crew card"
+                                    @click="toggleCrewCard(crewCards[side.slot].id)"
+                                >
+                                    <Eye class="size-4" :class="openCrewCards.has(crewCards[side.slot].id) ? 'text-amber-500' : ''" />
+                                </button>
+                            </div>
+                            <div v-if="openCrewCards.has(crewCards[side.slot].id) && crewCards[side.slot].front_image" class="mt-2">
+                                <UpgradeFlipCard
+                                    :front-image="crewCards[side.slot].front_image!"
+                                    :back-image="crewCards[side.slot].back_image"
+                                    :alt-text="crewCards[side.slot].name"
+                                    :show-link="false"
+                                />
+                            </div>
+                        </div>
                         <div
                             v-for="m in side.living"
                             :key="m.id"
@@ -4385,13 +4496,20 @@ const fmt = (n: number) => (Math.round(n * 10) / 10).toString();
                                         <div class="flex flex-wrap gap-1">
                                             <template v-for="c in modelFlip.cards" :key="`${c.card}-${c.joker_suit}`">
                                                 <button
-                                                    v-if="!modelFlip.flip.chosen && modelFlip.flip.legal.includes(c.card) && !selected.locked"
+                                                    v-if="modelFlip.flip.legal.includes(c.card) && !selected.locked"
                                                     type="button"
                                                     class="rounded-md focus-visible:outline focus-visible:outline-2 focus-visible:outline-primary"
                                                     data-testid="model-fate-choose"
                                                     @click="chooseForModel(selected, modelFlip.flip, c.card)"
                                                 >
-                                                    <FateCardFace :card="c.card" small note="take as the result" />
+                                                    <FateCardFace
+                                                        :card="c.card"
+                                                        :joker-suit="c.joker_suit"
+                                                        small
+                                                        :highlight="modelFlip.flip.chosen?.card === c.card"
+                                                        :dim="!!modelFlip.flip.chosen && modelFlip.flip.chosen.card !== c.card"
+                                                        :note="modelFlip.flip.chosen?.card === c.card ? undefined : 'take as the result'"
+                                                    />
                                                 </button>
                                                 <FateCardFace
                                                     v-else
@@ -4403,10 +4521,7 @@ const fmt = (n: number) => (Math.round(n * 10) / 10).toString();
                                                 />
                                             </template>
                                         </div>
-                                        <label
-                                            v-if="!modelFlip.flip.chosen && modelFlip.flip.legal.includes(RED_JOKER)"
-                                            class="flex items-center gap-2 text-xs"
-                                        >
+                                        <label v-if="modelFlip.flip.legal.includes(RED_JOKER)" class="flex items-center gap-2 text-xs">
                                             A Red Joker takes the suit
                                             <select v-model="fateSuit" class="rounded-md border bg-background px-1.5 py-1">
                                                 <option v-for="suit in SUITS" :key="suit" :value="suit">{{ suit }}</option>
@@ -4415,6 +4530,47 @@ const fmt = (n: number) => (Math.round(n * 10) / 10).toString();
                                         <p v-if="modelFlip.flip.chosen" class="text-xs" data-testid="model-fate-result">
                                             Result <span class="font-semibold">{{ cardLabel(modelFlip.flip.chosen.card) }}</span>
                                         </p>
+                                        <!-- cheat Fate from here, so the hand does not have to be found on the Fate mat -->
+                                        <div
+                                            v-for="h in cheatHands"
+                                            :key="h.slot"
+                                            class="space-y-1 rounded-md border border-dashed p-1.5"
+                                            data-testid="model-fate-cheat"
+                                        >
+                                            <p class="text-xs text-muted-foreground">
+                                                {{ h.name }}: you may cheat Fate. Tap a card from your hand, then Cheat, or Pass.
+                                            </p>
+                                            <div class="flex flex-wrap gap-1">
+                                                <button
+                                                    v-for="card in h.hand"
+                                                    :key="card"
+                                                    type="button"
+                                                    class="rounded-md focus-visible:outline focus-visible:outline-2 focus-visible:outline-primary"
+                                                    :aria-pressed="cheatPick === card"
+                                                    data-testid="model-fate-hand-card"
+                                                    @click="cheatPick = cheatPick === card ? null : card"
+                                                >
+                                                    <FateCardFace :card="card" small :highlight="cheatPick === card" />
+                                                </button>
+                                            </div>
+                                            <div class="flex gap-1">
+                                                <Button
+                                                    size="sm"
+                                                    :disabled="cheatPick === null || fate.busy.value || !h.hand.includes(cheatPick ?? -1)"
+                                                    data-testid="model-fate-cheat-go"
+                                                    @click="cheatForModel(h.slot, modelFlip.flip)"
+                                                    >Cheat</Button
+                                                >
+                                                <Button
+                                                    size="sm"
+                                                    variant="outline"
+                                                    :disabled="fate.busy.value"
+                                                    data-testid="model-fate-pass"
+                                                    @click="passForModel(h.slot, modelFlip.flip)"
+                                                    >Pass</Button
+                                                >
+                                            </div>
+                                        </div>
                                         <Button
                                             v-if="!selected.locked"
                                             size="sm"

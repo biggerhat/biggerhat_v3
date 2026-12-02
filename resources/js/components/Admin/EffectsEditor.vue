@@ -20,6 +20,8 @@ interface Effect {
     stacks?: boolean;
     scope?: string | null;
     traits?: string[];
+    during?: string | null;
+    passes?: string[];
     radius?: number | null;
     friendly_immune?: boolean;
 }
@@ -31,6 +33,8 @@ interface Options {
     types: Option[];
     applies_to: Option[];
     scopes: Option[];
+    during: Option[];
+    passes: Option[];
     traits: string[];
     max: number;
 }
@@ -43,7 +47,11 @@ const blank = (type: string): Effect =>
         ? { type, delta: 1, applies_to: 'self', stacks: false }
         : type === 'ignores_terrain'
           ? { type, traits: [], scope: 'always' }
-          : { type, radius: 2, traits: [], friendly_immune: false };
+          : type === 'speed'
+            ? { type, delta: 2, scope: 'action', during: 'both' }
+            : type === 'ignores_movement'
+              ? { type, passes: [], scope: 'action' }
+              : { type, radius: 2, traits: [], friendly_immune: false };
 
 const add = () => effects.value.push(blank(props.options.types[0].value));
 const remove = (i: number) => effects.value.splice(i, 1);
@@ -53,6 +61,13 @@ const toggleTrait = (e: Effect, trait: string) => {
     if (set.has(trait)) set.delete(trait);
     else set.add(trait);
     e.traits = props.options.traits.filter((t) => set.has(t));
+};
+
+const togglePass = (e: Effect, pass: string) => {
+    const set = new Set(e.passes ?? []);
+    if (set.has(pass)) set.delete(pass);
+    else set.add(pass);
+    e.passes = props.options.passes.map((p) => p.value).filter((p) => set.has(p));
 };
 
 const errors = computed(() => {
@@ -107,6 +122,52 @@ const errors = computed(() => {
                     </div>
                 </div>
                 <p class="text-xs text-muted-foreground">Left off, only the strongest of several such effects counts.</p>
+            </template>
+
+            <template v-else-if="e.type === 'speed' || e.type === 'ignores_movement'">
+                <div class="grid gap-3 md:grid-cols-3">
+                    <div v-if="e.type === 'speed'" class="space-y-1.5">
+                        <Label :for="`effect-speed-${i}`">Change to Sp</Label>
+                        <Input :id="`effect-speed-${i}`" v-model.number="e.delta" type="number" min="-4" max="4" step="1" />
+                    </div>
+                    <div v-if="e.type === 'speed'" class="space-y-1.5">
+                        <Label :for="`effect-during-${i}`">For</Label>
+                        <Select v-model="e.during">
+                            <SelectTrigger :id="`effect-during-${i}`"><SelectValue /></SelectTrigger>
+                            <SelectContent>
+                                <SelectItem v-for="d in options.during" :key="d.value" :value="d.value">{{ d.label }}</SelectItem>
+                            </SelectContent>
+                        </Select>
+                    </div>
+                    <div class="space-y-1.5">
+                        <Label :for="`effect-scope-${i}`">When</Label>
+                        <Select v-model="e.scope">
+                            <SelectTrigger :id="`effect-scope-${i}`"><SelectValue /></SelectTrigger>
+                            <SelectContent>
+                                <SelectItem v-for="s in options.scopes" :key="s.value" :value="s.value">{{ s.label }}</SelectItem>
+                            </SelectContent>
+                        </Select>
+                    </div>
+                </div>
+                <fieldset v-if="e.type === 'ignores_movement'" class="space-y-1.5">
+                    <legend class="text-sm font-medium">The move passes</legend>
+                    <div class="flex flex-wrap gap-2">
+                        <Button
+                            v-for="p in options.passes"
+                            :key="p.value"
+                            type="button"
+                            size="sm"
+                            :variant="e.passes?.includes(p.value) ? 'default' : 'outline'"
+                            :aria-pressed="!!e.passes?.includes(p.value)"
+                            @click="togglePass(e, p.value)"
+                            >{{ p.label }}</Button
+                        >
+                    </div>
+                    <p class="text-xs text-muted-foreground">
+                        The tabletop shows this as a reminder on the move; it does not measure models or height.
+                    </p>
+                </fieldset>
+                <p v-else class="text-xs text-muted-foreground">Several Sp effects add together. "Always" is applied without asking.</p>
             </template>
 
             <template v-else>

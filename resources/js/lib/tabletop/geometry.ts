@@ -117,12 +117,30 @@ export interface Token {
     cardEffects?: CardEffects;
 }
 
-/** Terrain a model ignores for one activation or one action, from its card (an `ignores_terrain` effect that is not always on). */
+/**
+ * What its card changes about a move: terrain ignored, Sp gained or lost, models or height passed. Offered as a choice for one activation or
+ * one action; an `auto` one (scope always) is applied without asking.
+ */
 export interface MoveEffect {
     id: string;
     source: string;
-    scope: 'activation' | 'action';
+    scope: 'always' | 'activation' | 'action';
     traits: string[];
+    /** Sp change (0 when the effect is about something else). */
+    speed: number;
+    during: 'both' | 'walk' | 'charge';
+    /** `models` and/or `vertical`: shown as a reminder, not measured. */
+    passes: string[];
+    auto: boolean;
+}
+
+/** The Sp change a model's card gives a move of this kind: always-on effects plus the ones chosen for this move. */
+export function speedBonus(effects: CardEffects | undefined, chosen: string[], kind: string): number {
+    if (!effects) return 0;
+    const k = kind === 'fly' ? 'walk' : kind;
+    return effects.moves
+        .filter((m) => m.speed !== 0 && (m.auto || chosen.includes(m.id)) && (m.during === 'both' || m.during === k))
+        .reduce((sum, m) => sum + m.speed, 0);
 }
 
 /** An area around a model that is terrain, from its card (a `creates_terrain` effect): offered as an aura to add. */

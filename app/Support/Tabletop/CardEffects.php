@@ -9,8 +9,9 @@ use Illuminate\Database\Eloquent\Relations\Relation;
  * What a model's card lets the tabletop offer, read from the `effects` on its abilities, actions and triggers (App\Support\Tabletop\Effects),
  * ready to put on its token when the model is added to a table, so the board never reads a card while you play.
  *
- * - `moves`: terrain it ignores for one activation or one action ("Clamber: ignoring models and terrain"). Offered as a choice for the
- *   move being made. Terrain it always ignores is not here: that is {@see TerrainDefaults}.
+ * - `moves`: what changes a move: terrain it ignores, Sp it gains or loses, models or height it passes. `scope` activation/action ones are
+ *   offered as a choice for the move being made; `always` ones (`auto`) are applied without asking. Terrain it always ignores is not
+ *   here: that is {@see TerrainDefaults}.
  * - `auras`: an area around the model that is terrain (Storm of Steel: 2" of hazardous terrain), offered as an aura to add. Only the traits an
  *   aura can carry are kept; an ability that creates blocking or impassable terrain is left to the text.
  */
@@ -34,7 +35,7 @@ class CardEffects
     }
 
     /**
-     * @return array{moves: list<array{id: string, source: string, scope: string, traits: list<string>}>, auras: list<array{id: string, source: string, radius: float, traits: list<string>, friendly_immune: bool}>}
+     * @return array{moves: list<array{id: string, source: string, scope: string, traits: list<string>, speed: int, during: string, passes: list<string>, auto: bool}>, auras: list<array{id: string, source: string, radius: float, traits: list<string>, friendly_immune: bool}>}
      */
     public static function for(Character $character): array
     {
@@ -44,8 +45,15 @@ class CardEffects
         $read = function (string $kind, $card, bool $canCreate) use (&$moves, &$auras) {
             foreach ($card->effects as $i => $effect) {
                 $id = "{$kind}{$card->id}-{$i}";
-                if (($effect['type'] ?? null) === Effects::IGNORES_TERRAIN && ($effect['scope'] ?? 'always') !== 'always') {
-                    $moves[] = ['id' => $id, 'source' => $card->name, 'scope' => $effect['scope'], 'traits' => array_values($effect['traits'] ?? [])];
+                $type = $effect['type'] ?? null;
+                $scope = $effect['scope'] ?? 'always';
+                $move = ['id' => $id, 'source' => $card->name, 'scope' => $scope, 'traits' => [], 'speed' => 0, 'during' => 'both', 'passes' => [], 'auto' => $scope === 'always'];
+                if ($type === Effects::IGNORES_TERRAIN && $scope !== 'always') {
+                    $moves[] = ['traits' => array_values($effect['traits'] ?? [])] + $move;
+                } elseif ($type === Effects::SPEED) {
+                    $moves[] = ['speed' => (int) ($effect['delta'] ?? 0), 'during' => $effect['during'] ?? 'both'] + $move;
+                } elseif ($type === Effects::IGNORES_MOVEMENT) {
+                    $moves[] = ['passes' => array_values($effect['passes'] ?? [])] + $move;
                 }
                 if ($canCreate && ($effect['type'] ?? null) === Effects::CREATES_TERRAIN) {
                     $traits = array_values(array_intersect(self::AURA_TRAITS, $effect['traits'] ?? []));

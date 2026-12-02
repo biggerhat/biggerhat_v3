@@ -91,7 +91,7 @@ it('refuses effects that are not whole', function (array $effects, string $field
 
 it('hands the admin forms the options the editor needs, and the API the effects', function () {
     foreach (['admin.abilities.create', 'admin.actions.create', 'admin.triggers.create'] as $route) {
-        $this->actingAs($this->admin)->get(route($route))->assertInertia(fn ($p) => $p->where('effect_options.max', Effects::MAX_PER_CARD)->has('effect_options.types', 3));
+        $this->actingAs($this->admin)->get(route($route))->assertInertia(fn ($p) => $p->where('effect_options.max', Effects::MAX_PER_CARD)->has('effect_options.types', count(Effects::TYPES)));
     }
 
     $ability = Ability::factory()->create(['effects' => [['type' => 'hand_size', 'delta' => -1, 'applies_to' => 'opponent']]]);

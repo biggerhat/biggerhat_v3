@@ -71,6 +71,8 @@ import {
     type Shape,
     type ShapeHandle,
     type TerrainPiece,
+    speedBonus,
+    type MoveEffect,
     type Token,
 } from '@/lib/tabletop/geometry';
 import CharacterPicker, { type CharacterOption } from '@/components/Tabletop/CharacterPicker.vue';
@@ -646,10 +648,25 @@ const moveChoices = ref<Record<string, string[]>>({});
 /** The terrain a model ignores right now: what it always ignores, and what the chosen card effects add to this move. */
 const effectiveIgnores = (t: Token): string[] => {
     const chosen = moveChoices.value[t.id];
-    if (!chosen?.length || !t.cardEffects) return t.ignores ?? [];
-    const extra = t.cardEffects.moves.filter((m) => chosen.includes(m.id)).flatMap((m) => m.traits);
+    if (!t.cardEffects || (!chosen?.length && !t.cardEffects.moves.some((m) => m.auto))) return t.ignores ?? [];
+    const extra = t.cardEffects.moves.filter((m) => m.auto || (chosen ?? []).includes(m.id)).flatMap((m) => m.traits);
     return [...new Set([...(t.ignores ?? []), ...extra])];
 };
+/** A model's Sp for the move about to be made: its card's Sp plus what its card effects add (a Charge's +2 Sp), never below 0. */
+const spWithCard = (t: Token): number | undefined =>
+    t.sp === undefined ? undefined : Math.max(0, t.sp + speedBonus(t.cardEffects, moveChoices.value[t.id] ?? [], moveKind.value));
+/** What one of a model's move effects does, in words, for its panel. */
+function moveEffectText(m: MoveEffect): string {
+    const parts: string[] = [];
+    if (m.speed) {
+        const when = m.during === 'both' ? '' : ` on a ${m.during === 'charge' ? 'Charge' : 'Walk'}`;
+        parts.push(`${m.speed > 0 ? '+' : ''}${m.speed} Sp${when}`);
+    }
+    if (m.traits.length) parts.push(`ignores ${m.traits.join(', ')} terrain`);
+    if (m.passes.length)
+        parts.push(`passes ${m.passes.map((p) => (p === 'models' ? 'other models' : 'vertical distance')).join(' and ')} (not measured)`);
+    return parts.join(', ');
+}
 function toggleMoveChoice(t: Token, id: string) {
     const now = moveChoices.value[t.id] ?? [];
     moveChoices.value = { ...moveChoices.value, [t.id]: now.includes(id) ? now.filter((x) => x !== id) : [...now, id] };
@@ -1981,9 +1998,11 @@ function onDown(e: PointerEvent) {
                 // an engaged model's Walk is half its Sp (a jump or a place is not a Walk)
                 sp: hit.marker
                     ? undefined
-                    : engagement.value.get(hit.id) && hit.sp !== undefined && (moveKind.value === 'walk' || moveKind.value === 'fly')
-                      ? engagedSp(hit.sp)
-                      : hit.sp,
+                    : hit.sp === undefined
+                      ? undefined
+                      : engagement.value.get(hit.id) && (moveKind.value === 'walk' || moveKind.value === 'fly')
+                        ? engagedSp(spWithCard(hit) ?? 0)
+                        : spWithCard(hit),
                 halved:
                     !hit.marker && !!engagement.value.get(hit.id) && hit.sp !== undefined && (moveKind.value === 'walk' || moveKind.value === 'fly'),
                 chargeBlocked: !hit.marker && moveKind.value === 'charge' && !!engagement.value.get(hit.id),
@@ -4224,14 +4243,19 @@ const fmt = (n: number) => (Math.round(n * 10) / 10).toString();
                             </details>
                             <div v-if="selected.cardEffects && !selected.marker" class="mt-2 space-y-1" data-testid="card-effects">
                                 <p class="text-2xs font-semibold uppercase tracking-wide text-muted-foreground">From its card</p>
-                                <label
+                                <component
+                                    :is="m.auto ? 'div' : 'label'"
                                     v-for="m in selected.cardEffects.moves"
                                     :key="m.id"
-                                    class="flex cursor-pointer items-start gap-2 rounded-md border px-2 py-1 text-xs"
-                                    :class="moveChoices[selected.id]?.includes(m.id) ? 'border-primary bg-primary/10' : ''"
+                                    class="flex items-start gap-2 rounded-md border px-2 py-1 text-xs"
+                                    :class="[
+                                        m.auto ? '' : 'cursor-pointer',
+                                        m.auto || moveChoices[selected.id]?.includes(m.id) ? 'border-primary bg-primary/10' : '',
+                                    ]"
                                     data-testid="card-move"
                                 >
                                     <input
+                                        v-if="!m.auto"
                                         type="checkbox"
                                         class="mt-0.5"
                                         :checked="!!moveChoices[selected.id]?.includes(m.id)"
@@ -4240,12 +4264,12 @@ const fmt = (n: number) => (Math.round(n * 10) / 10).toString();
                                     />
                                     <span
                                         ><span class="font-medium">{{ m.source }}</span
-                                        >: this move ignores {{ m.traits.join(', ') }} terrain
+                                        >: {{ moveEffectText(m) }}
                                         <span class="text-muted-foreground"
-                                            >({{ m.scope === 'action' ? 'this action only' : 'this activation' }})</span
+                                            >({{ m.auto ? 'always' : m.scope === 'action' ? 'this action only' : 'this activation' }})</span
                                         ></span
                                     >
-                                </label>
+                                </component>
                                 <div
                                     v-for="a in selected.cardEffects.auras"
                                     :key="a.id"

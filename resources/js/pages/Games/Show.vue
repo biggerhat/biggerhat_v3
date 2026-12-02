@@ -5751,7 +5751,7 @@ const observerSetupLabel = computed(() => {
                 </div>
                 <div class="space-y-1">
                     <Label class="text-xs font-medium uppercase tracking-wide text-muted-foreground">Scheme points</Label>
-                    <Input v-model.number="editTurnScheme" type="number" min="0" max="3" class="h-9 text-sm" />
+                    <Input v-model.number="editTurnScheme" type="number" min="0" max="2" class="h-9 text-sm" />
                 </div>
                 <div class="flex justify-end gap-2">
                     <Button variant="ghost" :disabled="editTurnSubmitting" @click="editTurnDialogOpen = false">Cancel</Button>

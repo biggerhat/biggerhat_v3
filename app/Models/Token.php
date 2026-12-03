@@ -3,6 +3,7 @@
 namespace App\Models;
 
 use App\Enums\TokenRemovalTimingEnum;
+use App\Models\Concerns\HasReleaseStatus;
 use App\Traits\UsesCharacters;
 use App\Traits\UsesSelectOptionsScope;
 use App\Traits\UsesSlugName;
@@ -20,6 +21,7 @@ class Token extends Model
     /** @use HasFactory<\Database\Factories\TokenFactory> */
     use HasFactory;
 
+    use HasReleaseStatus;
     use UsesCharacters;
     use UsesSelectOptionsScope;
     use UsesSlugName;

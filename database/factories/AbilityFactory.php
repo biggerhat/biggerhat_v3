@@ -5,6 +5,7 @@ namespace Database\Factories;
 use App\Enums\DefensiveAbilityTypeEnum;
 use App\Enums\GameModeTypeEnum;
 use App\Enums\SuitEnum;
+use Database\Factories\Concerns\HasReleaseStatusStates;
 use Illuminate\Database\Eloquent\Factories\Factory;
 
 /**
@@ -12,6 +13,8 @@ use Illuminate\Database\Eloquent\Factories\Factory;
  */
 class AbilityFactory extends Factory
 {
+    use HasReleaseStatusStates;
+
     /**
      * Define the model's default state.
      *

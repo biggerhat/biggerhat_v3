@@ -2,6 +2,7 @@
 
 namespace App\Models;
 
+use App\Models\Concerns\HasReleaseStatus;
 use App\Traits\UsesCharacters;
 use App\Traits\UsesSelectOptionsScope;
 use App\Traits\UsesSlugName;
@@ -19,6 +20,7 @@ class Marker extends Model
     /** @use HasFactory<\Database\Factories\MarkerFactory> */
     use HasFactory;
 
+    use HasReleaseStatus;
     use UsesCharacters;
     use UsesSelectOptionsScope;
     use UsesSlugName;

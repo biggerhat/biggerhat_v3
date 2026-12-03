@@ -65,7 +65,6 @@ class CharacterRequest extends FormRequest
             'generates_stone' => ['required', 'boolean'],
             'is_unhirable' => ['required', 'boolean'],
             'crew_upgrade_mode' => ['nullable', 'string', Rule::enum(CrewUpgradeModeEnum::class)],
-            'is_beta' => ['required', 'boolean'],
             'game_mode_type' => ['required', 'string', Rule::enum(GameModeTypeEnum::class)],
             'is_hidden' => ['required', 'boolean'],
             'summons' => ['nullable', 'array'],

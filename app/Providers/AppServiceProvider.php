@@ -4,6 +4,7 @@ namespace App\Providers;
 
 use App\Enums\MessageTypeEnum;
 use App\Listeners\LogImpersonation;
+use App\Support\ReleaseStatus\ReleaseAudience;
 use App\Tournaments\Rulesets\RulesetRegistry;
 use Illuminate\Cache\RateLimiting\Limit;
 use Illuminate\Database\Eloquent\Model;
@@ -32,6 +33,8 @@ class AppServiceProvider extends ServiceProvider
             (array) config('tournaments.rulesets'),
             (string) config('tournaments.default'),
         ));
+
+        $this->app->scoped(ReleaseAudience::class);
 
         Event::listen(TakeImpersonation::class, [LogImpersonation::class, 'onTake']);
         Event::listen(LeaveImpersonation::class, [LogImpersonation::class, 'onLeave']);

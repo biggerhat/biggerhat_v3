@@ -3,6 +3,7 @@
 namespace App\Models;
 
 use App\Enums\GameModeTypeEnum;
+use App\Models\Concerns\HasReleaseStatus;
 use App\Traits\HasEffects;
 use App\Traits\HasGameModeType;
 use App\Traits\UsesSelectOptionsScope;
@@ -22,6 +23,7 @@ class Trigger extends Model
     use HasFactory;
 
     use HasGameModeType;
+    use HasReleaseStatus;
     use UsesSelectOptionsScope;
     use UsesSlugName;
 

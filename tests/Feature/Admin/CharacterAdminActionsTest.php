@@ -53,7 +53,6 @@ function baseCharacterPayload(array $overrides = []): array
         'willpower' => 5,
         'generates_stone' => false,
         'is_unhirable' => false,
-        'is_beta' => false,
         'game_mode_type' => GameModeTypeEnum::Standard->value,
         'is_hidden' => false,
         'summon_target_number' => null,

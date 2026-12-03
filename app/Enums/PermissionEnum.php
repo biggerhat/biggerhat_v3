@@ -279,6 +279,16 @@ enum PermissionEnum: string implements HasDefaultEnumMethods
     #[PermissionGroup(PermissionGroupEnum::Tabletop)]
     case UseTabletopBeta = 'use_tabletop_beta';
 
+    // See and play Beta game content (characters, miniatures, keywords, abilities, actions, triggers, upgrades, tokens, markers marked Beta). Spoiler content
+    // is public and needs nothing. Give it to a role, then give the role to the testers. See docs/plans/release-status.md.
+    #[PermissionGroup(PermissionGroupEnum::ReleaseStatus)]
+    case UseBetaContent = 'use_beta_content';
+
+    // Move content along Beta → Spoiler → Released in admin (one at a time or in bulk). Separate from the edit_* permissions so an editor can
+    // prepare Beta content without being able to publish it. Withdrawing a Released item stays super_admin only.
+    #[PermissionGroup(PermissionGroupEnum::ReleaseStatus)]
+    case ManageReleaseStatus = 'manage_release_status';
+
     // Broad catalog-admin perms. One trio governs every Index-of-the-Untold
     // catalog table (archetypes, equipment, injuries, advancements, totems,
     // crew-card effects, weekly events, etc.) because the catalogs are small

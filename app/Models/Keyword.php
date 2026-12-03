@@ -4,6 +4,7 @@ namespace App\Models;
 
 use App\Enums\CharacterStationEnum;
 use App\Enums\GameModeTypeEnum;
+use App\Models\Concerns\HasReleaseStatus;
 use App\Traits\HasGameModeType;
 use App\Traits\UsesCharacters;
 use App\Traits\UsesPackages;
@@ -25,6 +26,7 @@ class Keyword extends Model
     use HasFactory;
 
     use HasGameModeType;
+    use HasReleaseStatus;
     use UsesCharacters;
     use UsesPackages;
     use UsesSelectOptionsScope;

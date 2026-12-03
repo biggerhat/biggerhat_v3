@@ -5,6 +5,7 @@ namespace Database\Factories;
 use App\Enums\GameModeTypeEnum;
 use App\Enums\UpgradeDomainTypeEnum;
 use App\Enums\UpgradeTypeEnum;
+use Database\Factories\Concerns\HasReleaseStatusStates;
 use Illuminate\Database\Eloquent\Factories\Factory;
 
 /**
@@ -12,6 +13,8 @@ use Illuminate\Database\Eloquent\Factories\Factory;
  */
 class UpgradeFactory extends Factory
 {
+    use HasReleaseStatusStates;
+
     /**
      * Define the model's default state.
      *

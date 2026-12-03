@@ -245,7 +245,7 @@ class SeedFromProdApi extends Command
                     'summon_target_number' => $item['summon_target_number'],
                     'generates_stone' => $item['generates_stone'] ?? false,
                     'is_unhirable' => $item['is_unhirable'] ?? false,
-                    'is_beta' => $item['is_beta'] ?? false,
+                    'release_status' => $item['release_status'] ?? 'released',
                 ]
             );
 

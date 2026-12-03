@@ -9,6 +9,7 @@ use App\Enums\FactionEnum;
 use App\Enums\GameModeTypeEnum;
 use App\Enums\SculptVersionEnum;
 use App\Enums\SuitEnum;
+use App\Models\Concerns\HasReleaseStatus;
 use App\Observers\CharacterObserver;
 use App\Traits\HasGameModeType;
 use App\Traits\LogsAdminActivity;
@@ -34,6 +35,7 @@ class Character extends Model
     use HasFactory;
 
     use HasGameModeType;
+    use HasReleaseStatus;
     use LogsAdminActivity;
     use UsesPackages;
     use UsesSelectOptionsScope;
@@ -55,7 +57,6 @@ class Character extends Model
             'defense_suit' => SuitEnum::class,
             'willpower_suit' => SuitEnum::class,
             'generates_stone' => 'boolean',
-            'is_beta' => 'boolean',
             'is_unhirable' => 'boolean',
             'crew_upgrade_mode' => CrewUpgradeModeEnum::class,
             'is_hidden' => 'boolean',

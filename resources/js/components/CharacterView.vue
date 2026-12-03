@@ -330,11 +330,18 @@ const openTextDrawer = (name: string, label: string, description: string | null,
 
                         <!-- Stat flags -->
                         <div
-                            v-if="character.is_unhirable || character.is_beta || character.count > 1 || character.summon_target_number"
+                            v-if="
+                                character.is_unhirable ||
+                                character.release_status === 'beta' ||
+                                character.release_status === 'spoiler' ||
+                                character.count > 1 ||
+                                character.summon_target_number
+                            "
                             class="flex flex-wrap gap-1.5"
                         >
                             <Badge v-if="character.is_unhirable" variant="outline">Unhirable</Badge>
-                            <Badge v-if="character.is_beta" variant="outline">Beta</Badge>
+                            <Badge v-if="character.release_status === 'beta'" variant="outline">Beta</Badge>
+                            <Badge v-if="character.release_status === 'spoiler'" variant="outline">Spoiler</Badge>
                             <Badge v-if="character.count > 1" variant="outline">Count ({{ character.count }})</Badge>
                             <Badge v-if="character.summon_target_number" variant="outline">Summon TN {{ character.summon_target_number }}</Badge>
                         </div>

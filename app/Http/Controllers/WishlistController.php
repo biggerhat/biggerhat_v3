@@ -91,7 +91,8 @@ class WishlistController extends Controller
 
         return inertia('Wishlists/Show', [
             ...$this->page($wishlist, Auth::user()),
-            'owner_name' => $wishlist->user->name,
+            // the owner's name only when the owner chose to show it
+            'owner_name' => $wishlist->show_owner_name ? $wishlist->user->name : null,
         ]);
     }
 
@@ -316,6 +317,7 @@ class WishlistController extends Controller
                 'name' => $wishlist->name,
                 'share_code' => $wishlist->share_code,
                 'is_public' => $wishlist->is_public,
+                'show_owner_name' => $wishlist->show_owner_name,
             ],
             'items' => WishlistItems::for($wishlist, $isOwner ? $viewer : null),
             'keywords' => $isOwner ? Keyword::standard()->orderBy('name')->get(['id', 'name', 'slug']) : [],

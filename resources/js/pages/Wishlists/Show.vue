@@ -29,12 +29,12 @@ interface SearchResult {
 }
 
 const props = defineProps<{
-    wishlist: { id: number; name: string; share_code: string; is_public: boolean };
+    wishlist: { id: number; name: string; share_code: string; is_public: boolean; show_owner_name: boolean };
     items: WishlistItem[];
     /** Only sent to the owner. */
     keywords: KeywordOption[];
     is_owner: boolean;
-    owner_name?: string;
+    owner_name?: string | null;
 }>();
 
 const toast = useToast();
@@ -68,12 +68,20 @@ async function togglePublic() {
     if (!props.wishlist.is_public) {
         const ok = await confirm({
             title: 'Make this wishlist public?',
-            message: `Anyone with the share link can see "${props.wishlist.name}", the items on it and your account name. Notes and priorities are shown too.`,
+            message: `Anyone with the share link can see "${props.wishlist.name}", the items on it, your notes and your priorities. Your account name stays hidden unless you choose to show it.`,
             confirmLabel: 'Make public',
         });
         if (!ok) return;
     }
     router.post(route('wishlists.toggle_public', props.wishlist.id), {}, { preserveScroll: true, preserveState: true });
+}
+
+function toggleOwnerName() {
+    router.put(
+        route('wishlists.update', props.wishlist.id),
+        { show_owner_name: !props.wishlist.show_owner_name },
+        { preserveScroll: true, preserveState: true },
+    );
 }
 
 function duplicate() {
@@ -303,7 +311,9 @@ function saveEdit() {
                         {{
                             is_owner
                                 ? `${items.length} ${items.length === 1 ? 'item' : 'items'} in this wishlist`
-                                : `Viewing ${owner_name}'s wishlist`
+                                : owner_name
+                                  ? `Viewing ${owner_name}'s wishlist`
+                                  : 'A shared wishlist'
                         }}
                         <template v-if="is_owner && ownedCount">· {{ ownedCount }} already in your collection</template>
                     </span>
@@ -326,6 +336,10 @@ function saveEdit() {
                             <Copy v-else class="size-3.5" />
                             {{ copied ? 'Copied!' : 'Copy share link' }}
                         </Button>
+                        <label v-if="wishlist.is_public" class="flex items-center gap-1.5 text-xs text-muted-foreground">
+                            <input type="checkbox" class="size-3.5" :checked="wishlist.show_owner_name" @change="toggleOwnerName" />
+                            Show my name on the shared page
+                        </label>
                         <span v-else class="text-xs text-muted-foreground">Make it public to share it</span>
                     </div>
                 </div>

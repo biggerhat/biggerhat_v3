@@ -121,7 +121,7 @@ it('sends someone else nothing extra: no catalogue, no keyword list', function (
         ->assertOk()
         ->assertInertia(fn ($p) => $p->component('Wishlists/Show')
             ->where('is_owner', false)
-            ->where('owner_name', $this->user->name)
+            ->where('owner_name', null)
             ->has('items', 1)
             ->where('items.0.owned', false)
             ->where('keywords', [])
@@ -334,4 +334,24 @@ it('links a package to the page for its game system', function () {
         ->assertInertia(fn ($p) => $p->where('items', fn ($items) => collect($items)->pluck('href')->sort()->values()->all() === collect([
             route('packages.view', $malifaux->slug), route('tos.packages.view', $tos->slug),
         ])->sort()->values()->all()));
+});
+
+it('names the owner on the shared page only when they chose to', function () {
+    $this->wishlist->update(['is_public' => true]);
+
+    $this->actingAs($this->user)->put(route('wishlists.update', $this->wishlist), ['show_owner_name' => true])->assertRedirect();
+    expect($this->wishlist->fresh()->show_owner_name)->toBeTrue()->and($this->wishlist->fresh()->name)->toBe('Buy next');
+
+    $this->get(route('wishlists.share', $this->wishlist->share_code))
+        ->assertInertia(fn ($p) => $p->where('owner_name', $this->user->name));
+
+    $this->actingAs($this->user)->put(route('wishlists.update', $this->wishlist), ['show_owner_name' => false]);
+    $this->get(route('wishlists.share', $this->wishlist->share_code))
+        ->assertInertia(fn ($p) => $p->where('owner_name', null));
+
+    $this->actingAs($this->other)->put(route('wishlists.update', $this->wishlist), ['show_owner_name' => true])->assertForbidden();
+});
+
+it('still needs a name to rename a wishlist', function () {
+    $this->actingAs($this->user)->put(route('wishlists.update', $this->wishlist), ['name' => ''])->assertSessionHasErrors('name');
 });

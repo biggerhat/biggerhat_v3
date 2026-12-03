@@ -27,7 +27,8 @@ to the collection. A list can be made public and shared by link. Lists hold eith
 - `acquire` ("Got it", one or many) moves items in a transaction and deletes them from the list; it never lowers a quantity already in the collection.
   A package adds the package and what it holds; a TOS unit adds its first sculpt.
 - Limits: 50 wishlists per user, names up to 100 characters, notes up to 500, 200 items per bulk call.
-- A public list shows the owner's account name, the items, notes and priorities. Making a list public asks first.
+- A public list shows the items, notes and priorities. The owner's account name is hidden unless they tick "Show my name on the shared page" (`show_owner_name`, off by default). Making a list public asks first.
+- The shared `auth.wishlist_items` prop (one small query per signed-in page load) is left as it is: Inertia skips it on partial reloads, and caching it would need invalidation on every wishlist write for little gain.
 - Duplicating copies items with their notes and priorities and names the copy "<name> (copy)".
 
 ## Tests

@@ -18,6 +18,7 @@ class Wishlist extends Model
     {
         return [
             'is_public' => 'boolean',
+            'show_owner_name' => 'boolean',
         ];
     }
 

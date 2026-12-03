@@ -116,10 +116,10 @@ return new class extends Migration
             $h2('Worth knowing'),
             $ul(
                 [$bold('The Jokers matter.'), $text(' The Red Joker is the best card in the deck and the jackpot symbol on the slots. The Black Joker is the worst: in '), $code('/flip'), $text(' whoever flips it loses on the spot, with no chance to cheat or flip again.')],
-                [$bold('Cheat Fate and Risk it.'), $text(' Cheat Fate costs the same as your bet and flips a second card, keeping the better one. When you are already winning, '), $bold('Risk it'), $text(' throws away your card and flips a new one, for the same price, for a payout shown on the button: match or beat the House\'s card and you win it, miss and you lose everything. The payout is worked out from the cards still in the deck, so a safe call pays little and a long shot pays a lot. The House wins ties.')],
+                [$bold('Cheat Fate and Risk it.'), $text(' Cheat Fate costs the same as your bet and flips a second card, keeping the better one. When you are already winning, '), $bold('Risk it'), $text(' throws away your card and flips a new one, for the same price, with a payout shown on the button: match or beat the House\'s card and you win it, miss and you lose everything. The payout is worked out from the cards still in the deck, so a safe call pays little and a long shot pays a lot. The House wins ties.')],
                 [$bold('High-Low ladder.'), $text(' Each step pays from the real odds of the cards left. Ties lose, the Red Joker is always a right call, the Black Joker busts you, and the ladder pays out automatically at 25x.')],
                 [$bold('Poker head to head.'), $text(' Challenge someone with '), $code('/poker bet:100 opponent:@friend'), $text('. You both ante, each of you sees only your own cards (press "Look at your hand"), you draw once from one shared deck, and the better hand takes the pot. A tie returns both stakes, and a small cut feeds the jackpot.')],
-                [$bold('A fair House.'), $text(' Every shuffle uses a cryptographic random source, and each game\'s odds are simulated and tested so the House keeps a small edge, not a big one.')],
+                [$bold('A fair House.'), $text(' Every card shuffle uses a cryptographic random source, and each game\'s odds are simulated and tested so the House keeps a small edge, not a big one.')],
             ),
             $p($bold('Fate poker pays')),
             $table(['Hand', 'Pays (stake included)'], [
@@ -139,7 +139,7 @@ return new class extends Migration
             $ul(
                 [$code('/trivia play'), $text(' asks a Malifaux question anyone can answer for 30 seconds. Harder and faster answers earn more Soulstones; pick a category or leave it random.')],
                 [$text('With a daily channel set, the bot posts one question a day with answer buttons. You get one try, and answering correctly on consecutive days builds a streak bonus.')],
-                [$bold('Players write the questions.'), $text(' '), $code('/trivia submit'), $text(' suggests a question, with an optional difficulty from 1 to 3 that sets how much it pays when it is played. If an admin approves it, you earn '), $bold('250 Soulstones'), $text('. Community questions come up in about half of all random rounds.')],
+                [$bold('Players write the questions.'), $text(' '), $code('/trivia submit'), $text(' suggests a question, with an optional difficulty from 1 to 3 that sets how much it pays when it is played. If a moderator approves it, you earn '), $bold('250 Soulstones'), $text(' in the server you sent it from, and the question joins one pool shared by every server that uses the bot. You can have up to 25 waiting at a time, and community questions come up in about half of all random rounds.')],
                 [$text('A question will not be asked again in the same server for 24 hours, and trivia pays out for up to 10 correct answers an hour, so it stays a game and not a farm.')],
             ),
 
@@ -154,7 +154,8 @@ return new class extends Migration
             $h2('For server admins'),
             $ul(
                 [$code('/casinoadmin channel'), $text(' limits the games to one channel, so the rest of your server stays quiet.')],
-                [$code('/triviaadmin channel'), $text(' sets where the daily question posts. '), $code('/triviaadmin review'), $text(' approves or rejects submitted questions, and '), $code('disable'), $text(' takes a question out of the pool.')],
+                [$code('/triviaadmin channel'), $text(' sets where the daily question posts, and '), $code('post-now'), $text(' posts one straight away.')],
+                [$text('You do not have to moderate trivia: questions players submit are reviewed by the bot\'s moderators in one main server, so a bad one never reaches your members.')],
                 [$text('The bot needs no privileged intents and only uses slash commands.')],
             ),
 

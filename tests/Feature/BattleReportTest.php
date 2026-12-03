@@ -614,7 +614,7 @@ it('keeps a turn-down on record after the report is deleted, and forgives one re
     $again = BattleReport::factory()->public()->create(['user_id' => $me->id]);
     $this->actingAs($mod)->post(route('admin.battle_reports.reject', $again), ['note' => 'Hm']);
     $this->actingAs($me)->post(route('battle-reports.appeal', $again), ['note' => 'It is fine really']);
-    $this->actingAs($mod)->post(route('admin.battle_reports.approve', $again), ['revision' => $again->revision()]);
+    $this->actingAs($mod)->post(route('admin.battle_reports.approve', $again), ['revision' => $again->fresh()->revision()]);
     expect($again->fresh()->status)->toBe(BattleReportStatusEnum::Approved)
         ->and(App\Models\BattleReportDecision::where('battle_report_id', $again->id)->where('decision', 'rejected')->first()->overturned_at)->not->toBeNull();
     // The deleted report's turn-down still stands, so trust stays gone.

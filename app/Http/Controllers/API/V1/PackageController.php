@@ -2,6 +2,7 @@
 
 namespace App\Http\Controllers\API\V1;
 
+use App\Enums\GameSystemEnum;
 use App\Http\Controllers\Controller;
 use App\Http\Resources\API\V1\PackageResource;
 use App\Models\Package;
@@ -26,6 +27,7 @@ class PackageController extends Controller
     public function index(Request $request): AnonymousResourceCollection
     {
         $packages = Package::query()
+            ->whereIn('game_system', [GameSystemEnum::Malifaux, GameSystemEnum::Both])
             ->when($request->query('search'), fn ($q, $search) => $q->whereSearch('name', $search))
             ->when($request->query('category'), fn ($q, $category) => $q->where('category', $category))
             ->when($request->query('faction'), fn ($q, $faction) => $q->whereJsonContains('factions', $faction))
@@ -42,6 +44,8 @@ class PackageController extends Controller
      */
     public function show(Package $package): PackageResource
     {
+        abort_unless(in_array($package->game_system, [GameSystemEnum::Malifaux, GameSystemEnum::Both], true), 404);
+
         $package->loadMissing(['characters', 'keywords', 'miniatures', 'blueprints', 'storeLinks']);
 
         return new PackageResource($package);

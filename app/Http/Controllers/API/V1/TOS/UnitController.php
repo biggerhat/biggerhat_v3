@@ -7,6 +7,7 @@ use App\Http\Resources\API\V1\TOS\UnitResource;
 use App\Models\TOS\Unit;
 use Illuminate\Http\Request;
 use Illuminate\Http\Resources\Json\AnonymousResourceCollection;
+use Illuminate\Support\Facades\DB;
 
 /**
  * @tags TOS Units
@@ -19,7 +20,7 @@ class UnitController extends Controller
      * Returns a paginated list of units with sides, sculpts, allegiances, and special unit rules.
      * Combined Arms child units are excluded by default; pass `include_combined_arms_children=1` to include them.
      *
-     * @queryParam search string Filter units by name or title. Example: Earth Elemental
+     * @queryParam search string Filter units by name or title (exact and prefix name matches are listed first). Example: Earth Elemental
      * @queryParam allegiance string Filter by allegiance slug. Example: kings-empire
      * @queryParam special_rule string Filter by special unit rule slug (e.g. commander, titan). Example: commander
      * @queryParam restriction string Filter by neutral restriction (earth, malifaux). Example: earth
@@ -44,9 +45,18 @@ class UnitController extends Controller
                 'specialUnitRules',
                 fn ($qq) => $qq->where('tos_special_unit_rules.slug', $slug)
             ))
-            ->when($request->query('restriction'), fn ($q, $r) => $q->where('restriction', $r))
-            ->orderBy('scrip')
-            ->orderBy('name');
+            ->when($request->query('restriction'), fn ($q, $r) => $q->where('restriction', $r));
+
+        // When searching, rank exact name matches first, then prefix matches, then substring (as Malifaux characters do).
+        if ($search = $request->query('search')) {
+            $query->orderBy(DB::raw('CASE
+                WHEN LOWER(name) = LOWER(?) THEN 0
+                WHEN LOWER(name) LIKE LOWER(?) THEN 1
+                ELSE 2
+            END'))->addBinding([$search, $search.'%'], 'order');
+        }
+
+        $query->orderBy('scrip')->orderBy('name');
 
         return UnitResource::collection(
             $query->paginate(min((int) $request->query('per_page', 24), 100))

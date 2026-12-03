@@ -21,6 +21,11 @@ class LoreResource extends JsonResource
             'file' => $this->file,
             'media' => LoreMediaResource::collection($this->whenLoaded('media')),
             'characters' => CharacterResource::collection($this->whenLoaded('characters')),
+            'tos_units' => $this->whenLoaded('tosUnits', fn () => $this->tosUnits->map(fn ($unit) => [
+                'id' => $unit->id,
+                'name' => $unit->name,
+                'slug' => $unit->slug,
+            ])->values()),
         ];
     }
 }

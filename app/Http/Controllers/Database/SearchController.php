@@ -163,7 +163,8 @@ class SearchController extends Controller
                         $sq->select(\DB::raw(1))->from('characters as c2')->whereColumn('c2.has_totem_id', 'characters.id');
                     }),
                     'versatile' => $query->whereHas('characteristics', fn ($q) => $q->where('slug', 'versatile')),
-                    'beta' => $query->where('is_beta', true),
+                    'beta' => $query->where('characters.release_status', 'beta'),
+                    'spoiler' => $query->where('characters.release_status', 'spoiler'),
                     'unhirable' => $query->where('is_unhirable', true),
                     default => null,
                 };
@@ -576,7 +577,8 @@ class SearchController extends Controller
                         $sq->select(\DB::raw(1))->from('characters as c2')->whereColumn('c2.has_totem_id', 'characters.id');
                     }),
                     'versatile' => $query->whereHas('characteristics', fn ($q) => $q->where('slug', 'versatile')),
-                    'beta' => $query->where('is_beta', true),
+                    'beta' => $query->where('characters.release_status', 'beta'),
+                    'spoiler' => $query->where('characters.release_status', 'spoiler'),
                     'unhirable' => $query->where('is_unhirable', true),
                     default => null,
                 };

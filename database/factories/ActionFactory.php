@@ -8,6 +8,7 @@ use App\Enums\GameModeTypeEnum;
 use App\Enums\ModifierTypeEnum;
 use App\Enums\ResistanceTypeEnum;
 use App\Enums\SuitEnum;
+use Database\Factories\Concerns\HasReleaseStatusStates;
 use Illuminate\Database\Eloquent\Factories\Factory;
 
 /**
@@ -15,6 +16,8 @@ use Illuminate\Database\Eloquent\Factories\Factory;
  */
 class ActionFactory extends Factory
 {
+    use HasReleaseStatusStates;
+
     /**
      * Define the model's default state.
      *

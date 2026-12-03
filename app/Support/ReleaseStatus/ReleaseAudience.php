@@ -1,0 +1,73 @@
+<?php
+
+namespace App\Support\ReleaseStatus;
+
+use App\Enums\PermissionEnum;
+use App\Http\Middleware\EnsureHasAdminPermission;
+use App\Models\User;
+
+/**
+ * Who is looking, as far as release status goes: whether they may see Beta content. One instance per request/job (a scoped binding),
+ * set by the SetReleaseAudience middleware and read by {@see \App\Models\Scopes\ReleaseStatusScope}.
+ *
+ * Until something restricts it (the console, queue workers, the scheduler, seeders) it is unrestricted, so imports, backfills and image
+ * jobs see everything. Every HTTP request restricts it.
+ */
+class ReleaseAudience
+{
+    private bool $restricted = false;
+
+    private ?User $user = null;
+
+    private bool $adminArea = false;
+
+    private ?bool $seesBeta = null;
+
+    /** Restrict to what this viewer may see. A null user is the public. $adminArea lets admins reach Beta rows on admin routes. */
+    public function restrictTo(?User $user, bool $adminArea = false): void
+    {
+        $this->restricted = true;
+        $this->user = $user;
+        $this->adminArea = $adminArea;
+        $this->seesBeta = null;
+    }
+
+    /** Back to unrestricted (the default outside an HTTP request). */
+    public function reset(): void
+    {
+        $this->restricted = false;
+        $this->user = null;
+        $this->adminArea = false;
+        $this->seesBeta = null;
+    }
+
+    public function isRestricted(): bool
+    {
+        return $this->restricted;
+    }
+
+    public function canSeeBeta(): bool
+    {
+        if (! $this->restricted) {
+            return true;
+        }
+
+        return $this->seesBeta ??= $this->resolveSeesBeta();
+    }
+
+    private function resolveSeesBeta(): bool
+    {
+        $user = $this->user;
+        if ($user === null) {
+            return false;
+        }
+
+        if ($user->hasRole('super_admin') || $user->can(PermissionEnum::UseBetaContent->value)) {
+            return true;
+        }
+
+        // Route model binding runs before the admin gate does, so on admin routes anyone who may enter the area may bind a Beta row;
+        // the gate itself (and the per-resource edit permissions) still decide whether they get any further.
+        return $this->adminArea && $user->hasAnyPermission(EnsureHasAdminPermission::adminEntryPermissions());
+    }
+}

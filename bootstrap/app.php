@@ -5,6 +5,7 @@ use App\Http\Middleware\EnsureHasAdminPermission;
 use App\Http\Middleware\HandleAppearance;
 use App\Http\Middleware\HandleInertiaRequests;
 use App\Http\Middleware\SecurityHeaders;
+use App\Http\Middleware\SetReleaseAudience;
 use Illuminate\Foundation\Application;
 use Illuminate\Foundation\Configuration\Exceptions;
 use Illuminate\Foundation\Configuration\Middleware;
@@ -21,7 +22,7 @@ return Application::configure(basePath: dirname(__DIR__))
         then: function () {
             Route::prefix('api/v1')
                 ->name('api.v1.')
-                ->middleware(['throttle:api', ApiGuard::class, SubstituteBindings::class])
+                ->middleware(['throttle:api', ApiGuard::class, SetReleaseAudience::class.':public', SubstituteBindings::class])
                 ->group(base_path('routes/api_v1.php'));
         },
     )
@@ -40,10 +41,14 @@ return Application::configure(basePath: dirname(__DIR__))
         $middleware->append(SecurityHeaders::class);
 
         $middleware->web(append: [
+            SetReleaseAudience::class,
             HandleAppearance::class,
             HandleInertiaRequests::class,
             AddLinkHeadersForPreloadedAssets::class,
         ]);
+
+        // Before route model binding, so a Beta row is a 404 for anyone who may not see it.
+        $middleware->prependToPriorityList(before: SubstituteBindings::class, prepend: SetReleaseAudience::class);
 
         $middleware->alias([
             'role' => \Spatie\Permission\Middleware\RoleMiddleware::class,

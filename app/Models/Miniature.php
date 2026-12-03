@@ -2,6 +2,7 @@
 
 namespace App\Models;
 
+use App\Models\Concerns\HasReleaseStatus;
 use App\Observers\MiniatureObserver;
 use App\Traits\UsesSelectOptionsScope;
 use Illuminate\Database\Eloquent\Attributes\ObservedBy;
@@ -19,6 +20,7 @@ class Miniature extends Model
     /** @use HasFactory<\Database\Factories\MiniatureFactory> */
     use HasFactory;
 
+    use HasReleaseStatus;
     use UsesSelectOptionsScope;
 
     protected $guarded = ['id'];

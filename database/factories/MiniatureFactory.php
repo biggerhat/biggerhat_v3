@@ -3,6 +3,7 @@
 namespace Database\Factories;
 
 use App\Enums\SculptVersionEnum;
+use Database\Factories\Concerns\HasReleaseStatusStates;
 use Illuminate\Database\Eloquent\Factories\Factory;
 use Illuminate\Support\Str;
 
@@ -11,6 +12,8 @@ use Illuminate\Support\Str;
  */
 class MiniatureFactory extends Factory
 {
+    use HasReleaseStatusStates;
+
     /**
      * Define the model's default state.
      *

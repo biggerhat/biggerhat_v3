@@ -5,6 +5,7 @@ namespace App\Models\Concerns;
 use App\Enums\ReleaseStatusEnum;
 use App\Models\Scopes\ReleaseStatusScope;
 use Illuminate\Database\Eloquent\Builder;
+use Illuminate\Support\Carbon;
 
 /**
  * Release status (Released / Spoiler / Beta) for game content. Adds the cast and the global {@see ReleaseStatusScope}.
@@ -47,7 +48,19 @@ trait HasReleaseStatus
 
     public function releaseStatus(): ReleaseStatusEnum
     {
-        return $this->release_status ?? ReleaseStatusEnum::Released;
+        return $this->getAttribute('release_status') ?? ReleaseStatusEnum::Released;
+    }
+
+    public function releasedAt(): ?Carbon
+    {
+        return $this->getAttribute('released_at');
+    }
+
+    public function applyReleaseStatus(ReleaseStatusEnum $to): void
+    {
+        $this->setAttribute('release_status', $to);
+        $this->setAttribute('released_at', $to === ReleaseStatusEnum::Released ? now() : null);
+        $this->save();
     }
 
     public function isReleased(): bool

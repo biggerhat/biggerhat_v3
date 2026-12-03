@@ -4,12 +4,15 @@ namespace App\Http\Requests\Admin;
 
 use App\Enums\DefensiveAbilityTypeEnum;
 use App\Enums\GameModeTypeEnum;
+use App\Http\Requests\Admin\Concerns\AcceptsInitialReleaseStatus;
 use App\Support\Tabletop\Effects;
 use Illuminate\Foundation\Http\FormRequest;
 use Illuminate\Validation\Rule;
 
 class AbilityRequest extends FormRequest
 {
+    use AcceptsInitialReleaseStatus;
+
     /**
      * Route middleware (permission:edit_*) gates access; this request only validates.
      */
@@ -24,6 +27,7 @@ class AbilityRequest extends FormRequest
     public function rules(): array
     {
         return [
+            ...$this->initialReleaseStatusRules(),
             'name' => ['required', 'string', 'max:255'],
             'game_mode_type' => ['required', 'string', Rule::enum(GameModeTypeEnum::class)],
             'suits' => ['nullable', 'string', 'max:255'],

@@ -5,6 +5,7 @@ namespace App\Models;
 use App\Enums\CharacterStationEnum;
 use App\Enums\GameModeTypeEnum;
 use App\Models\Concerns\HasReleaseStatus;
+use App\Models\Contracts\ReleaseStatusContent;
 use App\Traits\HasGameModeType;
 use App\Traits\UsesCharacters;
 use App\Traits\UsesPackages;
@@ -20,7 +21,7 @@ use Illuminate\Database\Eloquent\Relations\MorphToMany;
  *
  * @mixin IdeHelperKeyword
  */
-class Keyword extends Model
+class Keyword extends Model implements ReleaseStatusContent
 {
     /** @use HasFactory<\Database\Factories\KeywordFactory> */
     use HasFactory;

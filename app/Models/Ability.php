@@ -4,6 +4,7 @@ namespace App\Models;
 
 use App\Enums\GameModeTypeEnum;
 use App\Models\Concerns\HasReleaseStatus;
+use App\Models\Contracts\ReleaseStatusContent;
 use App\Traits\HasEffects;
 use App\Traits\HasGameModeType;
 use App\Traits\UsesCharacters;
@@ -16,7 +17,7 @@ use Illuminate\Database\Eloquent\Model;
 /**
  * @mixin IdeHelperAbility
  */
-class Ability extends Model
+class Ability extends Model implements ReleaseStatusContent
 {
     use HasEffects;
 

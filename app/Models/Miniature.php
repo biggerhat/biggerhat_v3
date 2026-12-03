@@ -3,6 +3,7 @@
 namespace App\Models;
 
 use App\Models\Concerns\HasReleaseStatus;
+use App\Models\Contracts\ReleaseStatusContent;
 use App\Observers\MiniatureObserver;
 use App\Traits\UsesSelectOptionsScope;
 use Illuminate\Database\Eloquent\Attributes\ObservedBy;
@@ -15,7 +16,7 @@ use Illuminate\Database\Eloquent\Relations\MorphToMany;
  * @mixin IdeHelperMiniature
  */
 #[ObservedBy(MiniatureObserver::class)]
-class Miniature extends Model
+class Miniature extends Model implements ReleaseStatusContent
 {
     /** @use HasFactory<\Database\Factories\MiniatureFactory> */
     use HasFactory;

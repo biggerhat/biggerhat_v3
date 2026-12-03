@@ -23,7 +23,10 @@ use App\Http\Controllers\API\V1\TOS\AllegianceCardController as TosAllegianceCar
 use App\Http\Controllers\API\V1\TOS\AllegianceController as TosAllegianceController;
 use App\Http\Controllers\API\V1\TOS\AssetController as TosAssetController;
 use App\Http\Controllers\API\V1\TOS\CompanyController as TosCompanyController;
+use App\Http\Controllers\API\V1\TOS\DeploymentController as TosDeploymentController;
 use App\Http\Controllers\API\V1\TOS\GarrisonController as TosGarrisonController;
+use App\Http\Controllers\API\V1\TOS\OperationController as TosOperationController;
+use App\Http\Controllers\API\V1\TOS\PackageController as TosPackageController;
 use App\Http\Controllers\API\V1\TOS\SpecialUnitRuleController as TosSpecialUnitRuleController;
 use App\Http\Controllers\API\V1\TOS\StratagemController as TosStratagemController;
 use App\Http\Controllers\API\V1\TOS\TriggerController as TosTriggerController;
@@ -73,6 +76,9 @@ Route::prefix('tos')->name('tos.')->group(function () {
     Route::apiResource('units', TosUnitController::class)->only(['index', 'show']);
     Route::apiResource('assets', TosAssetController::class)->only(['index', 'show']);
     Route::apiResource('stratagems', TosStratagemController::class)->only(['index', 'show']);
+    Route::apiResource('operations', TosOperationController::class)->only(['index', 'show']);
+    Route::apiResource('deployments', TosDeploymentController::class)->only(['index', 'show']);
+    Route::apiResource('packages', TosPackageController::class)->only(['index', 'show']);
     // SpecialUnitRule's URL parameter would default to {special_unit_rule}; we use the simpler {rule} path.
     Route::get('special-unit-rules', [TosSpecialUnitRuleController::class, 'index'])->name('special_unit_rules.index');
     Route::get('special-unit-rules/{specialUnitRule:slug}', [TosSpecialUnitRuleController::class, 'show'])->name('special_unit_rules.show');

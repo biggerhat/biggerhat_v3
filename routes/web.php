@@ -436,6 +436,11 @@ Route::prefix('wishlists')->name('wishlists.')->group(function () {
         Route::delete('/{wishlist}', [WishlistController::class, 'destroy'])->name('destroy');
         Route::post('/{wishlist}/items', [WishlistController::class, 'addItem'])->name('items.add');
         Route::delete('/{wishlist}/items/{wishlistItem}', [WishlistController::class, 'removeItem'])->name('items.remove');
+        Route::patch('/{wishlist}/items/{wishlistItem}', [WishlistController::class, 'updateItem'])->name('items.update');
+        Route::post('/{wishlist}/items/remove', [WishlistController::class, 'removeItems'])->name('items.remove_many');
+        Route::post('/{wishlist}/items/acquire', [WishlistController::class, 'acquire'])->name('items.acquire');
+        Route::get('/{wishlist}/search', [WishlistController::class, 'search'])->name('search')->middleware('throttle:90,1');
+        Route::post('/{wishlist}/duplicate', [WishlistController::class, 'duplicate'])->name('duplicate');
         Route::post('/{wishlist}/add-keyword', [WishlistController::class, 'addKeyword'])->name('add_keyword');
         Route::post('/{wishlist}/toggle-public', [WishlistController::class, 'togglePublic'])->name('toggle_public');
     });

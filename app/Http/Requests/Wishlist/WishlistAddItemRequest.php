@@ -25,7 +25,9 @@ class WishlistAddItemRequest extends FormRequest
         return [
             'type' => 'required|in:character,miniature,package,unit,unit_sculpt',
             'id' => 'required|integer',
-
+            // given when an item is put back after being removed (Undo)
+            'notes' => 'nullable|string|max:500',
+            'priority' => 'nullable|integer|between:0,3',
         ];
     }
 }

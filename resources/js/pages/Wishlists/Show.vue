@@ -1,85 +1,20 @@
 <script setup lang="ts">
-import AllegianceLogo from '@/components/AllegianceLogo.vue';
 import EmptyState from '@/components/EmptyState.vue';
-import FactionLogo from '@/components/FactionLogo.vue';
 import HeadingEyebrow from '@/components/HeadingEyebrow.vue';
 import PageBanner from '@/components/PageBanner.vue';
-import { Badge } from '@/components/ui/badge';
 import { Button } from '@/components/ui/button';
 import { Card, CardContent, CardHeader } from '@/components/ui/card';
+import { Dialog, DialogContent, DialogDescription, DialogFooter, DialogHeader, DialogTitle } from '@/components/ui/dialog';
 import { Input } from '@/components/ui/input';
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from '@/components/ui/select';
-import { Tabs, TabsContent, TabsList, TabsTrigger } from '@/components/ui/tabs';
-import { Head, Link, router } from '@inertiajs/vue3';
-import { Check, Copy, Globe, KeyRound, List, Lock, Package, Pencil, Plus, Search, Trash2, Users, X } from 'lucide-vue-next';
-import { computed, ref } from 'vue';
-
-interface FactionInfo {
-    value: string;
-    label: string;
-    color: string;
-    logo: string;
-}
-
-interface CharacterItem {
-    item_id: number;
-    id: number;
-    name: string;
-    slug: string;
-    faction: string | null;
-    faction_label: string | null;
-    faction_color: string | null;
-    faction_logo: string | null;
-    station: string | null;
-    station_label: string | null;
-    front_image: string | null;
-    standard_miniature_id: number | null;
-    notes: string | null;
-}
-
-interface MiniatureItem {
-    item_id: number;
-    id: number;
-    name: string;
-    slug: string;
-    character_name: string | null;
-    character_slug: string | null;
-    front_image: string | null;
-    notes: string | null;
-}
-
-interface PackageItem {
-    item_id: number;
-    id: number;
-    name: string;
-    slug: string;
-    front_image: string | null;
-    factions: FactionInfo[];
-    notes: string | null;
-}
-
-interface UnitItem {
-    item_id: number;
-    id: number;
-    name: string;
-    slug: string;
-    allegiance: string | null;
-    allegiance_slug: string | null;
-    front_image: string | null;
-    first_sculpt_slug: string | null;
-    notes: string | null;
-}
-
-interface UnitSculptItem {
-    item_id: number;
-    id: number;
-    name: string;
-    slug: string;
-    unit_name: string;
-    unit_slug: string;
-    front_image: string | null;
-    notes: string | null;
-}
+import { Textarea } from '@/components/ui/textarea';
+import WishlistItemRow from '@/components/Wishlist/WishlistItemRow.vue';
+import { KIND_LABEL, KIND_PLURAL, PRIORITIES, type WishlistItem, type WishlistKind } from '@/components/Wishlist/wishlistTypes';
+import { useConfirm } from '@/composables/useConfirm';
+import { useToast } from '@/composables/useToast';
+import { Head, router } from '@inertiajs/vue3';
+import { Check, Copy, CopyPlus, Globe, KeyRound, Lock, PackageCheck, Pencil, Plus, Search, Trash2, X } from 'lucide-vue-next';
+import { computed, onBeforeUnmount, ref, watch } from 'vue';
 
 interface KeywordOption {
     id: number;
@@ -87,83 +22,74 @@ interface KeywordOption {
     slug: string;
 }
 
-interface SearchOption {
+interface SearchResult {
     id: number;
     name: string;
-    faction?: string;
+    subtitle: string | null;
 }
 
 const props = defineProps<{
-    wishlist: {
-        id: number;
-        name: string;
-        share_code: string;
-        is_public: boolean;
-    };
-    items: {
-        characters: CharacterItem[];
-        miniatures: MiniatureItem[];
-        packages: PackageItem[];
-        units: UnitItem[];
-        unit_sculpts: UnitSculptItem[];
-    };
+    wishlist: { id: number; name: string; share_code: string; is_public: boolean; show_owner_name: boolean };
+    items: WishlistItem[];
+    /** Only sent to the owner. */
     keywords: KeywordOption[];
-    searchable: {
-        characters: SearchOption[];
-        miniatures: SearchOption[];
-        packages: SearchOption[];
-        units: SearchOption[];
-        unit_sculpts: SearchOption[];
-    };
     is_owner: boolean;
-    owner_name?: string;
+    owner_name?: string | null;
 }>();
 
+const toast = useToast();
+const confirm = useConfirm();
 const processing = ref(false);
 
-// ─── Name editing ───
+// ─── Name ───
 const editingName = ref(false);
 const editName = ref(props.wishlist.name);
-
 function saveName() {
     if (!editName.value.trim()) return;
     router.put(
         route('wishlists.update', props.wishlist.id),
         { name: editName.value.trim() },
-        {
-            preserveScroll: true,
-            onSuccess: () => (editingName.value = false),
-        },
+        { preserveScroll: true, onSuccess: () => (editingName.value = false) },
     );
 }
 
 // ─── Sharing ───
 const copied = ref(false);
-const copyShareLink = async () => {
+async function copyShareLink() {
     try {
-        const url = route('wishlists.share', { shareCode: props.wishlist.share_code });
-        await navigator.clipboard.writeText(url);
+        await navigator.clipboard.writeText(route('wishlists.share', { shareCode: props.wishlist.share_code }));
         copied.value = true;
         setTimeout(() => (copied.value = false), 2000);
     } catch {
-        // Clipboard API may be blocked
+        toast.error('Could not copy the link', { description: 'Your browser blocked the clipboard.' });
     }
-};
-
-const togglePublic = () => {
+}
+async function togglePublic() {
+    if (!props.wishlist.is_public) {
+        const ok = await confirm({
+            title: 'Make this wishlist public?',
+            message: `Anyone with the share link can see "${props.wishlist.name}", the items on it, your notes and your priorities. Your account name stays hidden unless you choose to show it.`,
+            confirmLabel: 'Make public',
+        });
+        if (!ok) return;
+    }
     router.post(route('wishlists.toggle_public', props.wishlist.id), {}, { preserveScroll: true, preserveState: true });
-};
-
-// ─── Add items ───
-const addType = ref<string>('character');
-const addSearch = ref('');
-const selectedKeyword = ref<string | null>(null);
-
-function addItem(type: string, id: number) {
-    processing.value = true;
-    router.post(route('wishlists.items.add', props.wishlist.id), { type, id }, { preserveScroll: true, onFinish: () => (processing.value = false) });
 }
 
+function toggleOwnerName() {
+    router.put(
+        route('wishlists.update', props.wishlist.id),
+        { show_owner_name: !props.wishlist.show_owner_name },
+        { preserveScroll: true, preserveState: true },
+    );
+}
+
+function duplicate() {
+    router.post(route('wishlists.duplicate', props.wishlist.id));
+}
+
+// ─── Adding ───
+const selectedKeyword = ref<string | null>(null);
 function addKeyword() {
     if (!selectedKeyword.value) return;
     processing.value = true;
@@ -172,6 +98,7 @@ function addKeyword() {
         { keyword_id: Number(selectedKeyword.value) },
         {
             preserveScroll: true,
+            onSuccess: () => toast.success('Added the keyword’s characters and their packages'),
             onFinish: () => {
                 processing.value = false;
                 selectedKeyword.value = null;
@@ -180,222 +107,191 @@ function addKeyword() {
     );
 }
 
-function removeItem(itemId: number) {
+const addType = ref<WishlistKind>('character');
+const addSearch = ref('');
+const results = ref<SearchResult[]>([]);
+const searching = ref(false);
+let searchTimer: ReturnType<typeof setTimeout> | null = null;
+let searchCall: AbortController | null = null;
+
+async function runSearch() {
+    searchCall?.abort();
+    const q = addSearch.value.trim();
+    if (q.length < 2) {
+        results.value = [];
+        searching.value = false;
+        return;
+    }
+    searchCall = new AbortController();
+    searching.value = true;
+    try {
+        const res = await fetch(`${route('wishlists.search', props.wishlist.id)}?${new URLSearchParams({ type: addType.value, q })}`, {
+            headers: { Accept: 'application/json' },
+            signal: searchCall.signal,
+        });
+        if (!res.ok) throw new Error(String(res.status));
+        results.value = ((await res.json()) as { results: SearchResult[] }).results;
+        searching.value = false;
+    } catch (e) {
+        if ((e as Error).name === 'AbortError') return;
+        results.value = [];
+        searching.value = false;
+        toast.error('The search failed', { description: 'Try again in a moment.' });
+    }
+}
+watch([addSearch, addType], () => {
+    if (searchTimer) clearTimeout(searchTimer);
+    searchTimer = setTimeout(runSearch, 250);
+});
+onBeforeUnmount(() => {
+    if (searchTimer) clearTimeout(searchTimer);
+    searchCall?.abort();
+});
+
+function addItem(result: SearchResult) {
     processing.value = true;
-    router.delete(route('wishlists.items.remove', { wishlist: props.wishlist.id, wishlistItem: itemId }), {
+    router.post(
+        route('wishlists.items.add', props.wishlist.id),
+        { type: addType.value, id: result.id },
+        {
+            preserveScroll: true,
+            onSuccess: () => {
+                results.value = results.value.filter((r) => r.id !== result.id);
+                toast.success(`Added ${result.name}`);
+            },
+            onFinish: () => (processing.value = false),
+        },
+    );
+}
+
+// ─── The list ───
+const kind = ref<WishlistKind | 'all'>('all');
+const filterText = ref('');
+const sort = ref<'priority' | 'name' | 'newest'>('priority');
+
+const counts = computed(() => {
+    const c: Partial<Record<WishlistKind, number>> = {};
+    for (const i of props.items) c[i.type] = (c[i.type] ?? 0) + 1;
+    return c;
+});
+const kinds = computed(() => (Object.keys(KIND_PLURAL) as WishlistKind[]).filter((k) => counts.value[k]));
+// a kind that has emptied out (its last item was removed) goes back to All
+watch(kinds, (now) => {
+    if (kind.value !== 'all' && !now.includes(kind.value)) kind.value = 'all';
+});
+
+const shown = computed(() => {
+    const s = filterText.value.trim().toLowerCase();
+    const list = props.items.filter(
+        (i) => (kind.value === 'all' || i.type === kind.value) && (!s || `${i.name} ${i.subtitle ?? ''} ${i.notes ?? ''}`.toLowerCase().includes(s)),
+    );
+    if (sort.value === 'name') return [...list].sort((a, b) => a.name.localeCompare(b.name));
+    if (sort.value === 'newest') return [...list].sort((a, b) => b.item_id - a.item_id);
+    return list; // the server's order: priority, then name
+});
+const ownedCount = computed(() => props.items.filter((i) => i.owned).length);
+
+// ─── Picking several ───
+const picked = ref<Set<number>>(new Set());
+const pickedCount = computed(() => picked.value.size);
+function pick(id: number, on: boolean) {
+    const next = new Set(picked.value);
+    if (on) next.add(id);
+    else next.delete(id);
+    picked.value = next;
+}
+const allShownPicked = computed(() => shown.value.length > 0 && shown.value.every((i) => picked.value.has(i.item_id)));
+function pickAllShown(on: boolean) {
+    picked.value = on
+        ? new Set([...picked.value, ...shown.value.map((i) => i.item_id)])
+        : new Set([...picked.value].filter((id) => !shown.value.some((i) => i.item_id === id)));
+}
+// whatever disappears from the list (removed, moved, or fixed by someone else) is no longer picked
+watch(
+    () => props.items,
+    (now) => {
+        const ids = new Set(now.map((i) => i.item_id));
+        picked.value = new Set([...picked.value].filter((id) => ids.has(id)));
+    },
+);
+
+// ─── Remove (with Undo), Got it, Edit ───
+function removeItem(item: WishlistItem) {
+    processing.value = true;
+    router.delete(route('wishlists.items.remove', { wishlist: props.wishlist.id, wishlistItem: item.item_id }), {
         preserveScroll: true,
+        onSuccess: () =>
+            toast.message(`Removed ${item.name}`, {
+                duration: 8000,
+                action: {
+                    label: 'Undo',
+                    onClick: () =>
+                        router.post(
+                            route('wishlists.items.add', props.wishlist.id),
+                            { type: item.type, id: item.id, notes: item.notes, priority: item.priority },
+                            { preserveScroll: true },
+                        ),
+                },
+            }),
         onFinish: () => (processing.value = false),
     });
 }
 
-// ─── Search results for adding ───
-const PLURAL_TYPE: Record<string, 'characters' | 'miniatures' | 'packages' | 'units' | 'unit_sculpts'> = {
-    character: 'characters',
-    miniature: 'miniatures',
-    package: 'packages',
-    unit: 'units',
-    unit_sculpt: 'unit_sculpts',
-};
-
-const searchResults = computed(() => {
-    if (addSearch.value.length < 2) return [];
-    const s = addSearch.value.toLowerCase();
-    const pluralType = PLURAL_TYPE[addType.value];
-    const existingIds = new Set(props.items[pluralType].map((i: any) => i.id));
-    return props.searchable[pluralType]
-        .filter((o: SearchOption) => {
-            if (existingIds.has(o.id)) return false;
-            return o.name.toLowerCase().includes(s) || o.faction?.toLowerCase().includes(s);
-        })
-        .slice(0, 20);
-});
-
-// ─── Filtering ───
-const filterText = ref('');
-
-const filteredCharacters = computed(() => {
-    if (!filterText.value) return props.items.characters;
-    const s = filterText.value.toLowerCase();
-    return props.items.characters.filter((c) => c.name.toLowerCase().includes(s) || c.faction_label?.toLowerCase().includes(s));
-});
-
-const filteredMiniatures = computed(() => {
-    if (!filterText.value) return props.items.miniatures;
-    const s = filterText.value.toLowerCase();
-    return props.items.miniatures.filter((m) => m.name.toLowerCase().includes(s) || m.character_name?.toLowerCase().includes(s));
-});
-
-const filteredPackages = computed(() => {
-    if (!filterText.value) return props.items.packages;
-    const s = filterText.value.toLowerCase();
-    return props.items.packages.filter((p) => p.name.toLowerCase().includes(s));
-});
-
-const filteredUnits = computed(() => {
-    if (!filterText.value) return props.items.units;
-    const s = filterText.value.toLowerCase();
-    return props.items.units.filter((u) => u.name.toLowerCase().includes(s) || u.allegiance?.toLowerCase().includes(s));
-});
-
-const filteredUnitSculpts = computed(() => {
-    if (!filterText.value) return props.items.unit_sculpts;
-    const s = filterText.value.toLowerCase();
-    return props.items.unit_sculpts.filter((u) => u.name.toLowerCase().includes(s) || u.unit_name.toLowerCase().includes(s));
-});
-
-const totalItems = computed(
-    () =>
-        props.items.characters.length +
-        props.items.miniatures.length +
-        props.items.packages.length +
-        props.items.units.length +
-        props.items.unit_sculpts.length,
-);
-const hasItems = computed(() => totalItems.value > 0);
-
-interface AllItem {
-    item_id: number;
-    id: number;
-    type: 'character' | 'miniature' | 'package' | 'unit' | 'unit_sculpt';
-    name: string;
-    slug: string;
-    faction?: string | null;
-    faction_label?: string | null;
-    faction_logo?: string | null;
-    station_label?: string | null;
-    standard_miniature_id?: number | null;
-    character_name?: string | null;
-    character_slug?: string | null;
-    front_image?: string | null;
-    factions?: Array<{ value: string; label: string; color: string; logo: string }>;
-    allegiance_slug?: string | null;
-    allegiance_label?: string | null;
-    unit_name?: string | null;
-    unit_slug?: string | null;
-    first_sculpt_slug?: string | null;
+async function removePicked() {
+    const ids = [...picked.value];
+    const ok = await confirm({
+        title: `Remove ${ids.length} ${ids.length === 1 ? 'item' : 'items'}?`,
+        message: 'They come off this wishlist. Anything in your collection stays there.',
+        confirmLabel: 'Remove',
+        destructive: true,
+    });
+    if (!ok) return;
+    processing.value = true;
+    router.post(
+        route('wishlists.items.remove_many', props.wishlist.id),
+        { item_ids: ids },
+        {
+            preserveScroll: true,
+            onSuccess: () => toast.success(`Removed ${ids.length} ${ids.length === 1 ? 'item' : 'items'}`),
+            onFinish: () => (processing.value = false),
+        },
+    );
 }
 
-const filteredAll = computed(() => {
-    const items: AllItem[] = [];
-
-    for (const c of filteredCharacters.value) {
-        items.push({
-            item_id: c.item_id,
-            id: c.id,
-            type: 'character',
-            name: c.name,
-            slug: c.slug,
-            faction: c.faction,
-            faction_label: c.faction_label,
-            faction_logo: c.faction_logo,
-            station_label: c.station_label,
-            standard_miniature_id: c.standard_miniature_id,
-            front_image: c.front_image,
-        });
-    }
-    for (const p of filteredPackages.value) {
-        items.push({
-            item_id: p.item_id,
-            id: p.id,
-            type: 'package',
-            name: p.name,
-            slug: p.slug,
-            front_image: p.front_image,
-            factions: p.factions,
-        });
-    }
-    for (const m of filteredMiniatures.value) {
-        items.push({
-            item_id: m.item_id,
-            id: m.id,
-            type: 'miniature',
-            name: m.name,
-            slug: m.slug,
-            character_name: m.character_name,
-            character_slug: m.character_slug,
-            front_image: m.front_image,
-        });
-    }
-    for (const u of filteredUnits.value) {
-        items.push({
-            item_id: u.item_id,
-            id: u.id,
-            type: 'unit',
-            name: u.name,
-            slug: u.slug,
-            allegiance_slug: u.allegiance_slug,
-            allegiance_label: u.allegiance,
-            front_image: u.front_image,
-            first_sculpt_slug: u.first_sculpt_slug,
-        });
-    }
-    for (const s of filteredUnitSculpts.value) {
-        items.push({
-            item_id: s.item_id,
-            id: s.id,
-            type: 'unit_sculpt',
-            name: s.name,
-            slug: s.slug,
-            unit_name: s.unit_name,
-            unit_slug: s.unit_slug,
-            front_image: s.front_image,
-        });
-    }
-
-    return items;
-});
-
-const typeBadgeClass: Record<string, string> = {
-    character: 'bg-blue-100 text-blue-800 dark:bg-blue-900 dark:text-blue-200',
-    package: 'bg-amber-100 text-amber-800 dark:bg-amber-900 dark:text-amber-200',
-    miniature: 'bg-purple-100 text-purple-800 dark:bg-purple-900 dark:text-purple-200',
-    unit: 'bg-emerald-100 text-emerald-800 dark:bg-emerald-900 dark:text-emerald-200',
-    unit_sculpt: 'bg-teal-100 text-teal-800 dark:bg-teal-900 dark:text-teal-200',
-};
-
-function itemHref(item: AllItem): string {
-    if (item.type === 'character' && item.standard_miniature_id) {
-        return route('characters.view', { character: item.slug, miniature: item.standard_miniature_id, slug: item.slug });
-    }
-    if (item.type === 'package') {
-        return route('packages.view', item.slug);
-    }
-    // miniatures don't have a dedicated page — link to their character
-    if (item.type === 'miniature' && item.character_slug) {
-        return route('characters.view', { character: item.character_slug, miniature: item.id, slug: item.slug });
-    }
-    if (item.type === 'unit' && item.first_sculpt_slug) {
-        return route('tos.units.view', item.first_sculpt_slug);
-    }
-    if (item.type === 'unit_sculpt') {
-        return route('tos.units.view', item.slug);
-    }
-    return '#';
+function acquire(ids: number[], label: string) {
+    processing.value = true;
+    router.post(
+        route('wishlists.items.acquire', props.wishlist.id),
+        { item_ids: ids },
+        {
+            preserveScroll: true,
+            onSuccess: () => toast.success(`${label} moved to My Collection`),
+            onFinish: () => (processing.value = false),
+        },
+    );
 }
 
-function characterHref(char: CharacterItem): string {
-    if (char.standard_miniature_id) {
-        return route('characters.view', { character: char.slug, miniature: char.standard_miniature_id, slug: char.slug });
-    }
-    return '#';
+const editing = ref<WishlistItem | null>(null);
+const editNotes = ref('');
+const editPriority = ref('0');
+function openEdit(item: WishlistItem) {
+    editing.value = item;
+    editNotes.value = item.notes ?? '';
+    editPriority.value = String(item.priority);
 }
-
-function miniatureHref(mini: MiniatureItem): string {
-    if (mini.character_slug) {
-        return route('characters.view', { character: mini.character_slug, miniature: mini.id, slug: mini.slug });
-    }
-    return '#';
-}
-
-function unitHref(unit: UnitItem): string {
-    if (unit.first_sculpt_slug) {
-        return route('tos.units.view', unit.first_sculpt_slug);
-    }
-    return '#';
-}
-
-function unitSculptHref(sculpt: UnitSculptItem): string {
-    return route('tos.units.view', sculpt.slug);
+function saveEdit() {
+    const item = editing.value;
+    if (!item) return;
+    processing.value = true;
+    router.patch(
+        route('wishlists.items.update', { wishlist: props.wishlist.id, wishlistItem: item.item_id }),
+        { notes: editNotes.value, priority: Number(editPriority.value) },
+        {
+            preserveScroll: true,
+            onSuccess: () => (editing.value = null),
+            onFinish: () => (processing.value = false),
+        },
+    );
 }
 </script>
 
@@ -412,62 +308,112 @@ function unitSculptHref(sculpt: UnitSculptItem): string {
             <template #subtitle>
                 <div class="flex flex-wrap items-center gap-3 px-2">
                     <span class="text-sm text-muted-foreground">
-                        {{ is_owner ? `${totalItems} items in this wishlist` : `Viewing ${owner_name}'s wishlist` }}
+                        {{
+                            is_owner
+                                ? `${items.length} ${items.length === 1 ? 'item' : 'items'} in this wishlist`
+                                : owner_name
+                                  ? `Viewing ${owner_name}'s wishlist`
+                                  : 'A shared wishlist'
+                        }}
+                        <template v-if="is_owner && ownedCount">· {{ ownedCount }} already in your collection</template>
                     </span>
-                    <div v-if="is_owner" class="flex items-center gap-1.5">
+                    <div v-if="is_owner" class="flex flex-wrap items-center gap-1.5">
                         <Button variant="ghost" size="sm" class="h-7 gap-1 text-xs" @click="editingName = !editingName">
                             <Pencil class="size-3.5" />
                             Rename
+                        </Button>
+                        <Button variant="ghost" size="sm" class="h-7 gap-1 text-xs" @click="duplicate">
+                            <CopyPlus class="size-3.5" />
+                            Duplicate
                         </Button>
                         <Button variant="ghost" size="sm" class="h-7 gap-1 text-xs" @click="togglePublic">
                             <Globe v-if="wishlist.is_public" class="size-3.5" />
                             <Lock v-else class="size-3.5" />
                             {{ wishlist.is_public ? 'Public' : 'Private' }}
                         </Button>
-                        <Button
-                            variant="ghost"
-                            size="sm"
-                            class="h-7 gap-1 text-xs"
-                            :disabled="!wishlist.is_public"
-                            :title="!wishlist.is_public ? 'Make public to share' : 'Copy share link'"
-                            @click="copyShareLink"
-                        >
+                        <Button v-if="wishlist.is_public" variant="ghost" size="sm" class="h-7 gap-1 text-xs" @click="copyShareLink">
                             <Check v-if="copied" class="size-3.5 text-green-700 dark:text-green-400" />
                             <Copy v-else class="size-3.5" />
-                            {{ copied ? 'Copied!' : 'Share' }}
+                            {{ copied ? 'Copied!' : 'Copy share link' }}
                         </Button>
+                        <label v-if="wishlist.is_public" class="flex items-center gap-1.5 text-xs text-muted-foreground">
+                            <input type="checkbox" class="size-3.5" :checked="wishlist.show_owner_name" @change="toggleOwnerName" />
+                            Show my name on the shared page
+                        </label>
+                        <span v-else class="text-xs text-muted-foreground">Make it public to share it</span>
                     </div>
                 </div>
             </template>
         </PageBanner>
 
         <div class="container mx-auto mt-6 sm:px-4 lg:px-6">
-            <!-- Rename inline -->
             <div v-if="editingName && is_owner" class="mb-4 flex items-center gap-2">
-                <Input v-model="editName" class="max-w-sm" @keydown.enter="saveName" @keydown.escape="editingName = false" />
-                <Button size="sm" @click="saveName" :disabled="!editName.trim()">Save</Button>
+                <Input
+                    v-model="editName"
+                    class="max-w-sm"
+                    maxlength="100"
+                    aria-label="Wishlist name"
+                    @keydown.enter="saveName"
+                    @keydown.escape="editingName = false"
+                />
+                <Button size="sm" :disabled="!editName.trim()" @click="saveName">Save</Button>
                 <Button variant="ghost" size="sm" @click="editingName = false">Cancel</Button>
             </div>
 
-            <!-- Add items section -->
+            <!-- Add items -->
             <Card v-if="is_owner" class="mb-6">
                 <CardHeader class="pb-3">
                     <HeadingEyebrow>Add Items</HeadingEyebrow>
                 </CardHeader>
                 <CardContent class="space-y-4">
-                    <!-- Add by keyword -->
                     <div>
-                        <p class="mb-2 text-sm font-medium">Add by Keyword</p>
+                        <p class="mb-2 text-sm font-medium">Add Individual Item</p>
+                        <div class="flex flex-col gap-2 sm:flex-row sm:items-center">
+                            <Select v-model="addType">
+                                <SelectTrigger class="w-full sm:w-36 sm:shrink-0" aria-label="What to search for">
+                                    <SelectValue />
+                                </SelectTrigger>
+                                <SelectContent>
+                                    <SelectItem v-for="(label, k) in KIND_LABEL" :key="k" :value="k">{{ label }}</SelectItem>
+                                </SelectContent>
+                            </Select>
+                            <Input
+                                v-model="addSearch"
+                                :placeholder="`Search ${KIND_LABEL[addType].toLowerCase()}s...`"
+                                class="w-full sm:max-w-sm"
+                                aria-label="Search to add"
+                            />
+                        </div>
+                        <div v-if="addSearch.trim().length >= 2" class="mt-2 max-h-56 overflow-y-auto rounded-md border" aria-live="polite">
+                            <div v-if="searching && !results.length" class="p-3 text-center text-sm text-muted-foreground">Searching…</div>
+                            <div v-else-if="!results.length" class="p-3 text-center text-sm text-muted-foreground">
+                                Nothing to add: no match, or it is already here.
+                            </div>
+                            <button
+                                v-for="r in results"
+                                :key="r.id"
+                                type="button"
+                                class="flex w-full items-center gap-2 px-3 py-2 text-left text-sm transition-colors hover:bg-accent"
+                                :disabled="processing"
+                                @click="addItem(r)"
+                            >
+                                <Plus class="size-3.5 shrink-0 text-muted-foreground" />
+                                <span>{{ r.name }}</span>
+                                <span v-if="r.subtitle" class="text-xs text-muted-foreground">{{ r.subtitle }}</span>
+                            </button>
+                        </div>
+                    </div>
+
+                    <div>
+                        <p class="mb-1 text-sm font-medium">Add by Keyword</p>
                         <p class="mb-2 text-xs text-muted-foreground">Adds all characters in the keyword and their associated packages.</p>
                         <div class="flex flex-col gap-2 sm:flex-row sm:items-center">
                             <Select v-model="selectedKeyword">
-                                <SelectTrigger class="w-full sm:max-w-sm">
+                                <SelectTrigger class="w-full sm:max-w-sm" aria-label="Keyword">
                                     <SelectValue placeholder="Select a keyword..." />
                                 </SelectTrigger>
                                 <SelectContent>
-                                    <SelectItem v-for="kw in keywords" :key="kw.id" :value="String(kw.id)">
-                                        {{ kw.name }}
-                                    </SelectItem>
+                                    <SelectItem v-for="kw in keywords" :key="kw.id" :value="String(kw.id)">{{ kw.name }}</SelectItem>
                                 </SelectContent>
                             </Select>
                             <Button class="shrink-0" :disabled="!selectedKeyword || processing" @click="addKeyword">
@@ -476,326 +422,132 @@ function unitSculptHref(sculpt: UnitSculptItem): string {
                             </Button>
                         </div>
                     </div>
-
-                    <!-- Add individual items -->
-                    <div>
-                        <p class="mb-2 text-sm font-medium">Add Individual Item</p>
-                        <div class="flex flex-col gap-2 sm:flex-row sm:items-center">
-                            <Select v-model="addType">
-                                <SelectTrigger class="w-full sm:w-36 sm:shrink-0">
-                                    <SelectValue />
-                                </SelectTrigger>
-                                <SelectContent>
-                                    <SelectItem value="character">Character</SelectItem>
-                                    <SelectItem value="miniature">Miniature</SelectItem>
-                                    <SelectItem value="package">Package</SelectItem>
-                                    <SelectItem value="unit">TOS Unit</SelectItem>
-                                    <SelectItem value="unit_sculpt">TOS Sculpt</SelectItem>
-                                </SelectContent>
-                            </Select>
-                            <Input v-model="addSearch" :placeholder="`Search ${addType.replace('_', ' ')}s...`" class="w-full sm:max-w-sm" />
-                        </div>
-                        <div v-if="addSearch.length >= 2" class="mt-2 max-h-48 overflow-y-auto rounded-md border">
-                            <div v-if="searchResults.length === 0" class="p-3 text-center text-sm text-muted-foreground">No results found.</div>
-                            <button
-                                v-for="result in searchResults"
-                                :key="result.id"
-                                class="flex w-full items-center gap-2 px-3 py-2 text-left text-sm transition-colors hover:bg-accent"
-                                :disabled="processing"
-                                @click="addItem(addType, result.id)"
-                            >
-                                <Plus class="size-3.5 shrink-0 text-muted-foreground" />
-                                <span>{{ result.name }}</span>
-                                <span v-if="result.faction" class="text-xs text-muted-foreground">{{ result.faction }}</span>
-                            </button>
-                        </div>
-                    </div>
                 </CardContent>
             </Card>
 
-            <!-- Items display -->
             <EmptyState
-                v-if="!hasItems"
+                v-if="!items.length"
                 title="This wishlist is empty"
-                description="Add characters, packages, miniatures, or TOS units to get started."
+                :description="is_owner ? 'Search above to add characters, packages, miniatures, or TOS units.' : 'Nothing has been added to it yet.'"
             />
 
             <template v-else>
-                <!-- Filter -->
-                <div class="mb-4">
-                    <div class="relative max-w-sm">
+                <div class="mb-3 flex flex-col gap-2 sm:flex-row sm:items-center">
+                    <div class="relative w-full sm:max-w-sm">
                         <Search class="absolute left-3 top-1/2 size-4 -translate-y-1/2 text-muted-foreground" />
-                        <Input v-model="filterText" placeholder="Filter items..." class="pl-9 pr-9" />
+                        <Input v-model="filterText" placeholder="Filter items and notes..." class="pl-9 pr-9" aria-label="Filter items" />
                         <button
-                            aria-label="Clear filter"
                             v-if="filterText"
+                            type="button"
+                            aria-label="Clear filter"
                             class="absolute right-3 top-1/2 -translate-y-1/2 text-muted-foreground hover:text-foreground"
                             @click="filterText = ''"
                         >
                             <X class="size-4" />
                         </button>
                     </div>
+                    <Select v-model="sort">
+                        <SelectTrigger class="w-full sm:w-44" aria-label="Sort by">
+                            <SelectValue />
+                        </SelectTrigger>
+                        <SelectContent>
+                            <SelectItem value="priority">Priority</SelectItem>
+                            <SelectItem value="name">Name</SelectItem>
+                            <SelectItem value="newest">Newest first</SelectItem>
+                        </SelectContent>
+                    </Select>
                 </div>
 
-                <Tabs default-value="all">
-                    <TabsList class="mb-4">
-                        <TabsTrigger value="all">
-                            <List class="mr-1.5 size-4" />
-                            All ({{ totalItems }})
-                        </TabsTrigger>
-                        <TabsTrigger value="characters">
-                            <Users class="mr-1.5 size-4" />
-                            Characters ({{ items.characters.length }})
-                        </TabsTrigger>
-                        <TabsTrigger value="packages">
-                            <Package class="mr-1.5 size-4" />
-                            Packages ({{ items.packages.length }})
-                        </TabsTrigger>
-                        <TabsTrigger v-if="items.miniatures.length" value="miniatures"> Miniatures ({{ items.miniatures.length }}) </TabsTrigger>
-                        <TabsTrigger v-if="items.units.length" value="units"> Units ({{ items.units.length }}) </TabsTrigger>
-                        <TabsTrigger v-if="items.unit_sculpts.length" value="unit_sculpts"> Sculpts ({{ items.unit_sculpts.length }}) </TabsTrigger>
-                    </TabsList>
+                <div class="mb-3 flex flex-wrap gap-1.5" role="group" aria-label="Kind of item">
+                    <Button size="sm" :variant="kind === 'all' ? 'default' : 'outline'" class="h-8" @click="kind = 'all'"
+                        >All ({{ items.length }})</Button
+                    >
+                    <Button v-for="k in kinds" :key="k" size="sm" :variant="kind === k ? 'default' : 'outline'" class="h-8" @click="kind = k">
+                        {{ KIND_PLURAL[k] }} ({{ counts[k] }})
+                    </Button>
+                </div>
 
-                    <!-- All -->
-                    <TabsContent value="all">
-                        <div v-if="filteredAll.length === 0" class="py-8 text-center text-sm text-muted-foreground">No items found.</div>
-                        <div v-else class="space-y-1.5">
-                            <div
-                                v-for="item in filteredAll"
-                                :key="`${item.type}-${item.item_id}`"
-                                class="flex items-center gap-3 rounded-lg border bg-card px-4 py-2.5 transition-all duration-200 hover:shadow-md"
-                            >
-                                <img
-                                    v-if="item.front_image"
-                                    :src="`/storage/${item.front_image}`"
-                                    :alt="item.name"
-                                    class="size-10 shrink-0 rounded object-cover"
-                                    loading="lazy"
-                                />
-                                <FactionLogo v-else-if="item.faction" :faction="item.faction" class-name="size-5 shrink-0" />
-                                <AllegianceLogo v-else-if="item.allegiance_slug" :allegiance="item.allegiance_slug" class-name="size-5 shrink-0" />
-                                <Link :href="itemHref(item)" class="min-w-0 flex-1">
-                                    <div class="flex items-center gap-2">
-                                        <span class="truncate text-sm font-medium transition-colors hover:text-primary">{{ item.name }}</span>
-                                        <span
-                                            class="shrink-0 rounded px-1.5 py-0.5 text-2xs font-medium capitalize"
-                                            :class="typeBadgeClass[item.type]"
-                                        >
-                                            {{ item.type.replace('_', ' ') }}
-                                        </span>
-                                    </div>
-                                    <div class="flex items-center gap-2 text-xs text-muted-foreground">
-                                        <span v-if="item.station_label">{{ item.station_label }}</span>
-                                        <span v-if="item.faction_label">{{ item.faction_label }}</span>
-                                        <span v-if="item.character_name">{{ item.character_name }}</span>
-                                        <span v-if="item.allegiance_label">{{ item.allegiance_label }}</span>
-                                        <span v-if="item.unit_name">{{ item.unit_name }}</span>
-                                        <template v-if="item.factions?.length">
-                                            <span v-for="f in item.factions" :key="f.value">{{ f.label }}</span>
-                                        </template>
-                                    </div>
-                                </Link>
-                                <Button
-                                    aria-label="Remove from wishlist"
-                                    v-if="is_owner"
-                                    variant="ghost"
-                                    size="icon"
-                                    class="size-7 shrink-0 text-destructive hover:text-destructive"
-                                    :disabled="processing"
-                                    @click="removeItem(item.item_id)"
-                                >
-                                    <Trash2 class="size-3" />
-                                </Button>
-                            </div>
-                        </div>
-                    </TabsContent>
+                <!-- Picked several -->
+                <div v-if="is_owner" class="mb-2 flex flex-wrap items-center gap-2 text-sm">
+                    <label class="flex items-center gap-2 text-muted-foreground">
+                        <input
+                            type="checkbox"
+                            class="size-4"
+                            :checked="allShownPicked"
+                            :disabled="!shown.length"
+                            @change="pickAllShown(($event.target as HTMLInputElement).checked)"
+                        />
+                        Select all shown
+                    </label>
+                    <template v-if="pickedCount">
+                        <span class="text-muted-foreground">{{ pickedCount }} selected</span>
+                        <Button
+                            size="sm"
+                            variant="outline"
+                            class="h-8 gap-1"
+                            :disabled="processing"
+                            @click="acquire([...picked], `${pickedCount} ${pickedCount === 1 ? 'item' : 'items'}`)"
+                        >
+                            <PackageCheck class="size-3.5" />Got them
+                        </Button>
+                        <Button
+                            size="sm"
+                            variant="outline"
+                            class="h-8 gap-1 text-destructive hover:text-destructive"
+                            :disabled="processing"
+                            @click="removePicked"
+                        >
+                            <Trash2 class="size-3.5" />Remove
+                        </Button>
+                        <Button size="sm" variant="ghost" class="h-8" @click="picked = new Set()">Clear</Button>
+                    </template>
+                </div>
 
-                    <!-- Characters -->
-                    <TabsContent value="characters">
-                        <div v-if="filteredCharacters.length === 0" class="py-8 text-center text-sm text-muted-foreground">No characters found.</div>
-                        <div v-else class="space-y-1.5">
-                            <div
-                                v-for="char in filteredCharacters"
-                                :key="char.item_id"
-                                class="flex items-center gap-3 rounded-lg border bg-card px-4 py-2.5 transition-all duration-200 hover:shadow-md"
-                            >
-                                <img
-                                    v-if="char.front_image"
-                                    :src="`/storage/${char.front_image}`"
-                                    :alt="char.name"
-                                    class="size-10 shrink-0 rounded object-cover"
-                                    loading="lazy"
-                                />
-                                <FactionLogo v-else-if="char.faction" :faction="char.faction" class-name="size-5 shrink-0" />
-                                <Link :href="characterHref(char)" class="min-w-0 flex-1">
-                                    <div class="truncate text-sm font-medium transition-colors hover:text-primary">{{ char.name }}</div>
-                                    <div class="flex items-center gap-2 text-xs text-muted-foreground">
-                                        <span v-if="char.station_label">{{ char.station_label }}</span>
-                                        <span v-if="char.faction_label">{{ char.faction_label }}</span>
-                                    </div>
-                                </Link>
-                                <Button
-                                    aria-label="Remove from wishlist"
-                                    v-if="is_owner"
-                                    variant="ghost"
-                                    size="icon"
-                                    class="size-7 shrink-0 text-destructive hover:text-destructive"
-                                    :disabled="processing"
-                                    @click="removeItem(char.item_id)"
-                                >
-                                    <Trash2 class="size-3" />
-                                </Button>
-                            </div>
-                        </div>
-                    </TabsContent>
-
-                    <!-- Packages -->
-                    <TabsContent value="packages">
-                        <div v-if="filteredPackages.length === 0" class="py-8 text-center text-sm text-muted-foreground">No packages found.</div>
-                        <div v-else class="space-y-1.5">
-                            <div
-                                v-for="pkg in filteredPackages"
-                                :key="pkg.item_id"
-                                class="flex items-center gap-3 rounded-lg border bg-card px-4 py-2.5 transition-all duration-200 hover:shadow-md"
-                            >
-                                <img
-                                    v-if="pkg.front_image"
-                                    :src="`/storage/${pkg.front_image}`"
-                                    :alt="pkg.name"
-                                    class="size-10 shrink-0 rounded object-cover"
-                                    loading="lazy"
-                                />
-                                <Link :href="route('packages.view', pkg.slug)" class="min-w-0 flex-1">
-                                    <div class="truncate text-sm font-medium transition-colors hover:text-primary">{{ pkg.name }}</div>
-                                    <div v-if="pkg.factions?.length" class="flex flex-wrap gap-1">
-                                        <Badge v-for="f in pkg.factions" :key="f.value" variant="secondary" class="gap-1 text-2xs">
-                                            <img :src="f.logo" :alt="f.label" class="size-3" />
-                                            {{ f.label }}
-                                        </Badge>
-                                    </div>
-                                </Link>
-                                <Button
-                                    aria-label="Remove from wishlist"
-                                    v-if="is_owner"
-                                    variant="ghost"
-                                    size="icon"
-                                    class="size-7 shrink-0 text-destructive hover:text-destructive"
-                                    :disabled="processing"
-                                    @click="removeItem(pkg.item_id)"
-                                >
-                                    <Trash2 class="size-3" />
-                                </Button>
-                            </div>
-                        </div>
-                    </TabsContent>
-
-                    <!-- Miniatures -->
-                    <TabsContent value="miniatures">
-                        <div v-if="filteredMiniatures.length === 0" class="py-8 text-center text-sm text-muted-foreground">No miniatures found.</div>
-                        <div v-else class="space-y-1.5">
-                            <div
-                                v-for="mini in filteredMiniatures"
-                                :key="mini.item_id"
-                                class="flex items-center gap-3 rounded-lg border bg-card px-4 py-2.5 transition-all duration-200 hover:shadow-md"
-                            >
-                                <img
-                                    v-if="mini.front_image"
-                                    :src="`/storage/${mini.front_image}`"
-                                    :alt="mini.name"
-                                    class="size-10 shrink-0 rounded object-cover"
-                                    loading="lazy"
-                                />
-                                <Link :href="miniatureHref(mini)" class="min-w-0 flex-1">
-                                    <div class="truncate text-sm font-medium transition-colors hover:text-primary">{{ mini.name }}</div>
-                                    <div v-if="mini.character_name" class="text-xs text-muted-foreground">{{ mini.character_name }}</div>
-                                </Link>
-                                <Button
-                                    aria-label="Remove from wishlist"
-                                    v-if="is_owner"
-                                    variant="ghost"
-                                    size="icon"
-                                    class="size-7 shrink-0 text-destructive hover:text-destructive"
-                                    :disabled="processing"
-                                    @click="removeItem(mini.item_id)"
-                                >
-                                    <Trash2 class="size-3" />
-                                </Button>
-                            </div>
-                        </div>
-                    </TabsContent>
-
-                    <!-- TOS Units -->
-                    <TabsContent value="units">
-                        <div v-if="filteredUnits.length === 0" class="py-8 text-center text-sm text-muted-foreground">No units found.</div>
-                        <div v-else class="space-y-1.5">
-                            <div
-                                v-for="unit in filteredUnits"
-                                :key="unit.item_id"
-                                class="flex items-center gap-3 rounded-lg border bg-card px-4 py-2.5 transition-all duration-200 hover:shadow-md"
-                            >
-                                <img
-                                    v-if="unit.front_image"
-                                    :src="`/storage/${unit.front_image}`"
-                                    :alt="unit.name"
-                                    class="size-10 shrink-0 rounded object-cover"
-                                    loading="lazy"
-                                />
-                                <AllegianceLogo v-else-if="unit.allegiance_slug" :allegiance="unit.allegiance_slug" class-name="size-5 shrink-0" />
-                                <Link :href="unitHref(unit)" class="min-w-0 flex-1">
-                                    <div class="truncate text-sm font-medium transition-colors hover:text-primary">{{ unit.name }}</div>
-                                    <div v-if="unit.allegiance" class="text-xs text-muted-foreground">{{ unit.allegiance }}</div>
-                                </Link>
-                                <Button
-                                    aria-label="Remove from wishlist"
-                                    v-if="is_owner"
-                                    variant="ghost"
-                                    size="icon"
-                                    class="size-7 shrink-0 text-destructive hover:text-destructive"
-                                    :disabled="processing"
-                                    @click="removeItem(unit.item_id)"
-                                >
-                                    <Trash2 class="size-3" />
-                                </Button>
-                            </div>
-                        </div>
-                    </TabsContent>
-
-                    <!-- TOS Sculpts -->
-                    <TabsContent value="unit_sculpts">
-                        <div v-if="filteredUnitSculpts.length === 0" class="py-8 text-center text-sm text-muted-foreground">No sculpts found.</div>
-                        <div v-else class="space-y-1.5">
-                            <div
-                                v-for="sculpt in filteredUnitSculpts"
-                                :key="sculpt.item_id"
-                                class="flex items-center gap-3 rounded-lg border bg-card px-4 py-2.5 transition-all duration-200 hover:shadow-md"
-                            >
-                                <img
-                                    v-if="sculpt.front_image"
-                                    :src="`/storage/${sculpt.front_image}`"
-                                    :alt="sculpt.name"
-                                    class="size-10 shrink-0 rounded object-cover"
-                                    loading="lazy"
-                                />
-                                <Link :href="unitSculptHref(sculpt)" class="min-w-0 flex-1">
-                                    <div class="truncate text-sm font-medium transition-colors hover:text-primary">{{ sculpt.name }}</div>
-                                    <div class="text-xs text-muted-foreground">{{ sculpt.unit_name }}</div>
-                                </Link>
-                                <Button
-                                    aria-label="Remove from wishlist"
-                                    v-if="is_owner"
-                                    variant="ghost"
-                                    size="icon"
-                                    class="size-7 shrink-0 text-destructive hover:text-destructive"
-                                    :disabled="processing"
-                                    @click="removeItem(sculpt.item_id)"
-                                >
-                                    <Trash2 class="size-3" />
-                                </Button>
-                            </div>
-                        </div>
-                    </TabsContent>
-                </Tabs>
+                <div v-if="!shown.length" class="py-8 text-center text-sm text-muted-foreground">No items match.</div>
+                <ul v-else class="space-y-1.5">
+                    <li v-for="item in shown" :key="item.item_id">
+                        <WishlistItemRow
+                            :item="item"
+                            :owner="is_owner"
+                            :selected="picked.has(item.item_id)"
+                            :busy="processing"
+                            @select="(v) => pick(item.item_id, v)"
+                            @acquire="acquire([item.item_id], item.name)"
+                            @edit="openEdit(item)"
+                            @remove="removeItem(item)"
+                        />
+                    </li>
+                </ul>
             </template>
         </div>
     </div>
+
+    <Dialog :open="!!editing" @update:open="(v: boolean) => !v && (editing = null)">
+        <DialogContent>
+            <DialogHeader>
+                <DialogTitle>{{ editing?.name }}</DialogTitle>
+                <DialogDescription>How much you want it, and anything to remember (a price, a seller, which sculpt).</DialogDescription>
+            </DialogHeader>
+            <div class="space-y-3">
+                <div>
+                    <label for="wishlist-priority" class="mb-1 block text-sm font-medium">Priority</label>
+                    <Select v-model="editPriority">
+                        <SelectTrigger id="wishlist-priority" class="w-full"><SelectValue /></SelectTrigger>
+                        <SelectContent>
+                            <SelectItem v-for="p in PRIORITIES" :key="p.value" :value="String(p.value)">{{ p.label }}</SelectItem>
+                        </SelectContent>
+                    </Select>
+                </div>
+                <div>
+                    <label for="wishlist-notes" class="mb-1 block text-sm font-medium">Notes</label>
+                    <Textarea id="wishlist-notes" v-model="editNotes" rows="3" maxlength="500" />
+                    <p class="mt-1 text-right text-xs text-muted-foreground">{{ editNotes.length }} / 500</p>
+                </div>
+            </div>
+            <DialogFooter class="gap-3 sm:gap-x-3">
+                <Button variant="outline" :disabled="processing" @click="editing = null">Cancel</Button>
+                <Button :disabled="processing" @click="saveEdit">Save</Button>
+            </DialogFooter>
+        </DialogContent>
+    </Dialog>
 </template>

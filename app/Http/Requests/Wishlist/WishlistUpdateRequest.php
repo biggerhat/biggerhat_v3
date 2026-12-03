@@ -23,8 +23,8 @@ class WishlistUpdateRequest extends FormRequest
     public function rules(): array
     {
         return [
-            'name' => 'required|string|max:255',
-
+            'name' => 'required_without:show_owner_name|string|max:100',
+            'show_owner_name' => 'sometimes|boolean',
         ];
     }
 }

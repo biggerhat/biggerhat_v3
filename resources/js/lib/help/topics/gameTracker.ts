@@ -118,7 +118,7 @@ const gameTracker: HelpTopic = {
                 },
                 {
                     title: 'Watching and the board',
-                    body: 'Open the Tabletop board for the game from the play screen to see and move the models on a 36 inch table, or open the Fate deck there. Both use the same game, so health and activation are shared. Anyone you invite to watch sees the game without being able to change it.',
+                    body: 'A game you chose to play On the tabletop app opens on the Tabletop board by itself once it reaches the table (deployment, schemes and play), and the whole game can be played from there: End my turn, Choose your scheme, Fix a mistake, Finish the game and Abandon game are on the board. The play screen is one click away from the board (The play screen, at the top), and is still where Bonanza loot, campaign aftermath and the full game summary are. For any other game, open the Tabletop board from the play screen to see and move the models on a 36 inch table, or open the Fate deck there. Both use the same game, so health and activation are shared. Anyone you invite to watch sees the game without being able to change it.',
                 },
             ],
         },

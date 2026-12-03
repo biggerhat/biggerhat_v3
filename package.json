@@ -72,5 +72,10 @@
         "@rollup/rollup-linux-x64-gnu": "4.68.8",
         "@tailwindcss/oxide-linux-x64-gnu": "^4.3.5",
         "lightningcss-linux-x64-gnu": "^1.33.0"
+    },
+    "overrides": {
+        "workbox-build": {
+            "glob": "^14.0.6"
+        }
     }
 }

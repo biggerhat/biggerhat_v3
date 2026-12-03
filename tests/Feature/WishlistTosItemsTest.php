@@ -43,7 +43,7 @@ it('rejects an unknown wishlistable type', function () {
         ->assertSessionHasErrors('type');
 });
 
-it('groups TOS units and sculpts separately when showing a wishlist', function () {
+it('lists TOS units and sculpts as their own kinds when showing a wishlist', function () {
     $unit = Unit::factory()->withSides()->create(['name' => 'Widow']);
     $sculpt = UnitSculpt::factory()->forUnit($unit)->create();
 
@@ -54,9 +54,9 @@ it('groups TOS units and sculpts separately when showing a wishlist', function (
         ->get(route('wishlists.show', $this->wishlist))
         ->assertOk()
         ->assertInertia(fn ($p) => $p->component('Wishlists/Show')
-            ->has('items.units', 1)
-            ->where('items.units.0.name', 'Widow')
-            ->has('items.unit_sculpts', 1)
+            ->has('items', 2)
+            ->where('items', fn ($items) => collect($items)->contains(fn ($i) => $i['type'] === 'unit' && $i['name'] === 'Widow')
+                && collect($items)->contains(fn ($i) => $i['type'] === 'unit_sculpt'))
         );
 });
 

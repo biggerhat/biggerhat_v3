@@ -91,6 +91,8 @@ class GameBoardController extends Controller
                 // Campaign games offer injuries as well as upgrades to attach to a model
                 'is_campaign' => $game->format === GameFormatEnum::Campaign,
                 'status' => $game->status->value,
+                // Beta or Spoiler cards in this game: flagged for everyone at the table
+                'release_status' => $game->releaseStatus()->value,
             ],
             'read_only' => $readOnly,
             'token_options' => TokenCatalogue::options(),

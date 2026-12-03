@@ -13,7 +13,7 @@ class CrewListCheck
 {
     /**
      * @param  string|null  $declaredFaction  the faction the player is competing as (raw slug), if any
-     * @return array{id: int, name: string, share_code: string, master: string|null, faction: string, encounter_size: int, problems: list<string>}|null
+     * @return array{id: int, name: string, share_code: string, master: string|null, faction: string, encounter_size: int, release_status: string, problems: list<string>}|null
      */
     public static function summarize(Tournament $tournament, ?CrewBuild $build, ?string $declaredFaction): ?array
     {
@@ -27,6 +27,9 @@ class CrewListCheck
         }
         if ((int) $build->encounter_size !== (int) $tournament->encounter_size) {
             $problems[] = "Built for {$build->encounter_size}ss; the event is {$tournament->encounter_size}ss.";
+        }
+        if ($objection = $tournament->releaseObjection($build)) {
+            $problems[] = $objection;
         }
         if (! $build->master_id) {
             $problems[] = 'No master chosen.';
@@ -42,6 +45,7 @@ class CrewListCheck
             'master' => data_get($build, 'master.display_name'),
             'faction' => $build->faction->value,
             'encounter_size' => (int) $build->encounter_size,
+            'release_status' => $build->releaseStatus()->value,
             'problems' => $problems,
         ];
     }

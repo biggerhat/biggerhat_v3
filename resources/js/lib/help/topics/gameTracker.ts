@@ -67,6 +67,10 @@ const gameTracker: HelpTopic = {
                     body: 'Pick one of your saved crews for that faction and master, or press Create New Crew to build one in the Crew Builder. A bar there says "Use this crew in game", which sends the crew back here. Crews that are over budget are marked.',
                 },
                 {
+                    title: 'Spoiler and Beta cards',
+                    body: 'A crew with cards that are not out yet carries a tag beside its master on the play screen and the board, for both players: Spoiler for cards that have been revealed but not released (anyone can play them), Beta for cards still in playtest. A Beta crew can only be brought to a game when everyone playing in it has beta access, so you are told if your opponent does not. A game with Beta cards is not shown on public watch pages or in public stats. In a tournament game the organizer decides whether Spoiler cards may be played, and Beta cards never can.',
+                },
+                {
                     title: 'Tracking points only',
                     body: 'Playing from a paper list? Skip the crew: you track victory points, schemes and turns only, with no model health or tokens. You can still Summon a model later if you want one on screen.',
                 },

@@ -6,6 +6,7 @@ use App\Enums\CharacterStationEnum;
 use App\Enums\CrewUpgradeModeEnum;
 use App\Enums\GameFormatEnum;
 use App\Enums\GameStatusEnum;
+use App\Enums\ReleaseStatusEnum;
 use App\Events\GameSetupStepCompleted;
 use App\Events\GameStatusChanged;
 use App\Http\Controllers\Controller;
@@ -207,6 +208,25 @@ class GameSetupController extends Controller
             return response()->json(['error' => 'Not your crew'], 403);
         }
 
+        // A crew with Beta cards is for testers: the person bringing it, and everyone else who plays in this game (they would see its cards).
+        // Spoiler cards need nothing; they are flagged for the table instead.
+        if ($crewBuild->isHiddenFromAudience()) {
+            return response()->json(['error' => 'That crew uses beta content, which you do not have access to.'], 403);
+        }
+        if ($crewBuild->releaseStatus() === ReleaseStatusEnum::Beta) {
+            $noAccess = $game->players()->with('user')->get()
+                ->filter(fn (GamePlayer $p) => $p->user !== null && $p->user_id !== Auth::id() && ! $p->user->canUseBetaContent());
+            if ($noAccess->isNotEmpty()) {
+                return response()->json(['error' => 'That crew uses beta content, and '.$noAccess->map(fn (GamePlayer $p) => $p->user?->name)->implode(', ').' does not have beta access to play against it.'], 422);
+            }
+        }
+
+        // A tracked tournament game follows the event's rule on unreleased cards (Beta never, Spoiler only if the organizer allows it).
+        $tournament = $game->tournamentGame?->round?->tournament;
+        if ($tournament && ($objection = $tournament->releaseObjection($crewBuild))) {
+            return response()->json(['error' => $objection], 422);
+        }
+
         // Campaign-format games: every model in the crew_build must be in the
         // player's campaign arsenal. Master is exempt (always counted as part
         // of the arsenal via the leader CustomCharacter); models picked from
@@ -261,6 +281,9 @@ class GameSetupController extends Controller
             $remaining = $game->encounter_size - $totalSpent;
             $pool = $remaining > 6 ? 6 : max(0, $remaining);
             $player->update(['soulstone_pool' => $pool]);
+
+            // The game is as unreleased as the cards on either crew; players and the opponent's header read it.
+            $game->syncReleaseStatus();
         });
 
         // In solo, opponent crew is optional — check with skip support.

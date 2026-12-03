@@ -5,6 +5,7 @@ namespace App\Models;
 use App\Enums\EncounterTypeEnum;
 use App\Enums\PermissionEnum;
 use App\Enums\PoolSeasonEnum;
+use App\Enums\ReleaseStatusEnum;
 use App\Enums\TournamentStatusEnum;
 use App\Enums\TournamentTiebreakerEnum;
 use App\Tournaments\Rulesets\Ruleset;
@@ -50,6 +51,7 @@ class Tournament extends Model
             'instant_signup' => 'boolean',
             'is_unlisted' => 'boolean',
             'require_crew_lists' => 'boolean',
+            'allow_spoilers' => 'boolean',
             'details' => 'array',
             'discord_webhook_url' => 'encrypted',
             'cut_size' => 'integer',
@@ -73,6 +75,24 @@ class Tournament extends Model
     public function getRouteKeyName(): string
     {
         return 'uuid';
+    }
+
+    /**
+     * Why this crew may not be played here, or null when it may. Beta cards are never allowed (only testers can see them); Spoiler cards (revealed,
+     * not yet released) are allowed only when the organizer ticked "Allow spoiler content".
+     */
+    public function releaseObjection(CrewBuild $build): ?string
+    {
+        $status = $build->releaseStatus();
+        if ($status === ReleaseStatusEnum::Released || ($status === ReleaseStatusEnum::Spoiler && $this->allow_spoilers)) {
+            return null;
+        }
+
+        $cards = implode(', ', array_slice($build->unreleasedCardNames(), 0, 3));
+
+        return $status === ReleaseStatusEnum::Beta
+            ? "This crew uses beta cards ({$cards}), which cannot be played in a tournament."
+            : "This crew uses cards that are not released yet ({$cards}). The organizer has not allowed spoiler content in this event.";
     }
 
     /** The format this tournament is run under (unknown/missing keys fall back to the default ruleset). */

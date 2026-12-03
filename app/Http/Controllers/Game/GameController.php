@@ -1407,7 +1407,8 @@ class GameController extends Controller
 
     public function observe(Game $game): Response|ResponseFactory
     {
-        if (! $game->is_observable) {
+        // A game with Beta cards is not for the public to watch.
+        if (! $game->is_observable || $game->isHiddenFromAudience()) {
             abort(404);
         }
 
@@ -1468,7 +1469,7 @@ class GameController extends Controller
 
     public function summary(Game $game): Response|ResponseFactory
     {
-        if (! in_array($game->status, [GameStatusEnum::Completed, GameStatusEnum::Abandoned])) {
+        if (! in_array($game->status, [GameStatusEnum::Completed, GameStatusEnum::Abandoned]) || $game->isHiddenFromAudience()) {
             abort(404);
         }
 

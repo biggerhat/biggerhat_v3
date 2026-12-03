@@ -166,6 +166,7 @@ class TournamentController extends Controller
                     'is_unlisted' => (bool) $source->is_unlisted,
                     'timezone' => $source->timezone,
                     'require_crew_lists' => (bool) $source->require_crew_lists,
+                    'allow_spoilers' => (bool) $source->allow_spoilers,
                     'scoring_config' => $source->scoring_config,
                 ];
             }

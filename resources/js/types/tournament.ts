@@ -24,6 +24,7 @@ export interface CrewListSummary {
     master: string | null;
     faction: string;
     encounter_size: number;
+    release_status?: string;
     problems: string[];
 }
 

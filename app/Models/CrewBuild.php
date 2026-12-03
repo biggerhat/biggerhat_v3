@@ -113,6 +113,32 @@ class CrewBuild extends Model
         });
     }
 
+    /**
+     * The cards that make this crew Beta or Spoiler (a master, totem, hire or crew upgrade that is not Released), as a list of "Name (Beta)".
+     * Read with no audience restriction, so an organizer or a message can name them.
+     *
+     * @return list<string>
+     */
+    public function unreleasedCardNames(): array
+    {
+        return app(ReleaseAudience::class)->unrestricted(function () {
+            $totemId = $this->master_id ? Character::query()->whereKey($this->master_id)->value('has_totem_id') : null;
+            $ids = array_values(array_unique(array_map('intval', array_filter([$this->master_id, $totemId, ...($this->crew_data ?? [])], 'is_numeric'))));
+
+            $names = Character::query()->whereIn('id', $ids)->where('release_status', '!=', ReleaseStatusEnum::Released->value)->get(['display_name', 'release_status'])
+                ->map(fn (Character $c) => $c->display_name.' ('.$c->releaseStatus()->label().')')->all();
+
+            if ($this->crew_upgrade_id) {
+                $upgrade = Upgrade::query()->whereKey($this->crew_upgrade_id)->where('release_status', '!=', ReleaseStatusEnum::Released->value)->first(['name', 'release_status']);
+                if ($upgrade) {
+                    $names[] = $upgrade->name.' ('.$upgrade->releaseStatus()->label().')';
+                }
+            }
+
+            return array_values($names);
+        });
+    }
+
     /** Crews this audience may see: no Beta crew for anyone without beta access, and no Spoiler crew for a public API caller who did not ask. */
     public function scopeVisibleToAudience(Builder $query): Builder
     {

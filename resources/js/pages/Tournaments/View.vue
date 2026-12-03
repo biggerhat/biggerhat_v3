@@ -168,6 +168,7 @@ const props = defineProps<{
         timezone?: string | null;
         round_time_limit: number;
         allow_self_report?: boolean;
+        allow_spoilers?: boolean;
         max_players?: number | null;
         registration_closes_at?: string | null;
         /** Signing up adds the person to the player list straight away while seats are free. */
@@ -202,7 +203,16 @@ const props = defineProps<{
         open: boolean;
         selected_id: number | null;
         declared_faction: string | null;
-        builds: { id: number; name: string; faction: string; faction_label: string; master: string | null; encounter_size: number }[];
+        builds: {
+            id: number;
+            name: string;
+            faction: string;
+            faction_label: string;
+            master: string | null;
+            encounter_size: number;
+            release_status?: string;
+            objection?: string | null;
+        }[];
     } | null;
     scheme_stats: { most_scored: { id: number; name: string; total_points: number; scoring_turns: number } } | null;
 }>();
@@ -526,6 +536,9 @@ const openCard = (title: string, image?: string | null, description?: string | n
                                 : 'Draft'
                     }}</Badge>
                     <span v-if="currentRoundNumber !== null">Round {{ currentRoundNumber }} of {{ tournament.planned_rounds }}</span>
+                    <Badge v-if="tournament.allow_spoilers" variant="outline" class="border-violet-500/60 text-violet-800 dark:text-violet-300"
+                        >Spoilers allowed</Badge
+                    >
                     <span v-if="ruleset.uses_season">{{ tournament.season_label }}</span>
                     <span
                         >{{ formatGameSize(ruleset, tournament.encounter_size)

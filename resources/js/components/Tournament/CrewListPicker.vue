@@ -1,4 +1,5 @@
 <script setup lang="ts">
+import ReleaseStatusBadge from '@/components/ReleaseStatusBadge.vue';
 import { Button } from '@/components/ui/button';
 import { Card, CardContent } from '@/components/ui/card';
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from '@/components/ui/select';
@@ -14,7 +15,16 @@ interface CrewListProps {
     open: boolean;
     selected_id: number | null;
     declared_faction: string | null;
-    builds: { id: number; name: string; faction: string; faction_label: string; master: string | null; encounter_size: number }[];
+    builds: {
+        id: number;
+        name: string;
+        faction: string;
+        faction_label: string;
+        master: string | null;
+        encounter_size: number;
+        release_status?: string;
+        objection?: string | null;
+    }[];
 }
 
 const props = defineProps<{ tournamentUuid: string; eventSize: number; crewLists: CrewListProps }>();
@@ -51,6 +61,7 @@ const label = (b: CrewListProps['builds'][number]) => `${b.name}${b.master ? ` â
             <p v-if="selected" class="text-sm">
                 Bringing: <span class="font-medium">{{ selected.name }}</span>
                 <span v-if="selected.master" class="text-muted-foreground"> â€” {{ selected.master }}</span>
+                <ReleaseStatusBadge :status="selected.release_status" class="ml-1" />
                 <span v-if="selected.encounter_size !== eventSize" class="text-amber-700 dark:text-amber-400">
                     (built for {{ selected.encounter_size }}ss; this event is {{ eventSize }}ss)
                 </span>
@@ -68,7 +79,14 @@ const label = (b: CrewListProps['builds'][number]) => `${b.name}${b.master ? ` â
                     <Select v-model="choice">
                         <SelectTrigger class="h-9 w-full text-sm sm:max-w-md"><SelectValue placeholder="Choose one of your crewsâ€¦" /></SelectTrigger>
                         <SelectContent>
-                            <SelectItem v-for="b in options" :key="b.id" :value="String(b.id)">{{ label(b) }}</SelectItem>
+                            <SelectItem v-for="b in options" :key="b.id" :value="String(b.id)" :disabled="!!b.objection"
+                                >{{ label(b)
+                                }}{{
+                                    b.release_status && b.release_status !== 'released'
+                                        ? ` [${b.release_status === 'beta' ? 'Beta' : 'Spoiler'}]`
+                                        : ''
+                                }}</SelectItem
+                            >
                         </SelectContent>
                     </Select>
                     <div class="flex gap-2">
@@ -89,6 +107,9 @@ const label = (b: CrewListProps['builds'][number]) => `${b.name}${b.master ? ` â
                 This game has a result, so its crew is locked. Ask the organizer if something needs to change.
             </p>
 
+            <p v-if="crewLists.open && options.some((b) => b.objection)" class="text-xs text-muted-foreground">
+                Crews marked [Beta] or [Spoiler] cannot be chosen here: {{ options.find((b) => b.objection)?.objection }}
+            </p>
             <p v-if="error" class="text-xs text-destructive" role="alert">{{ error }}</p>
         </CardContent>
     </Card>

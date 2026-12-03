@@ -23,12 +23,15 @@ class ReleaseAudience
 
     private ?bool $seesBeta = null;
 
+    private bool $seesSpoilers = true;
+
     /** Restrict to what this viewer may see. A null user is the public. $adminArea lets admins reach Beta rows on admin routes. */
-    public function restrictTo(?User $user, bool $adminArea = false): void
+    public function restrictTo(?User $user, bool $adminArea = false, bool $spoilers = true): void
     {
         $this->restricted = true;
         $this->user = $user;
         $this->adminArea = $adminArea;
+        $this->seesSpoilers = $spoilers;
         $this->seesBeta = null;
     }
 
@@ -38,6 +41,7 @@ class ReleaseAudience
         $this->restricted = false;
         $this->user = null;
         $this->adminArea = false;
+        $this->seesSpoilers = true;
         $this->seesBeta = null;
     }
 
@@ -53,6 +57,15 @@ class ReleaseAudience
         }
 
         return $this->seesBeta ??= $this->resolveSeesBeta();
+    }
+
+    /**
+     * Whether Spoiler content is shown. Always on the site (it is public, just flagged); the public API leaves it out unless the caller asks
+     * for it with `include=spoiler`, so a Discord bot never posts one by accident.
+     */
+    public function canSeeSpoiler(): bool
+    {
+        return ! $this->restricted || $this->seesSpoilers;
     }
 
     private function resolveSeesBeta(): bool

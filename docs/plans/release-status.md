@@ -1,6 +1,6 @@
 # Release status: Spoiler and Beta content
 
-Status: **PR 1 (foundation, #371) and PR 2 (admin) built**; PRs 3-6 not started (2026-12-03).
+Status: **PR 1 (foundation, #371), PR 2 (admin) and PR 3 (public) built**; PRs 4-6 not started (2026-12-03).
 
 ## Goal
 
@@ -95,6 +95,8 @@ About 178 files query these nine models, so per-call-site `->visible()` would le
 Alternative considered: explicit `->visible()` everywhere. Rejected for the leak risk above.
 
 ## Where each rule applies
+
+**Built in PR 3:** the public API (`/api/v1`) shows Released only unless the caller passes `?include=spoiler` (Beta never); each API and page payload carries `release_status`; Beta/Spoiler badges on the character page, character cards, ability/action/trigger/upgrade cards and the keyword, marker and token pages; `is:beta` / `is:spoiler` in search; the sitemap lists Released only; the command palette is built without Beta (it is cached for everyone) and labels Spoilers. Not built: click-to-reveal on spoiler art, a `status:` search key beyond `is:`, a badge on every list that uses selected columns (a payload that does not select `release_status` shows no badge).
 
 **Public browse** (`Database\*Controller`, search, random character, sitemap, API v1): Released always; Spoiler with a badge and an
 (optional) click-to-reveal for the card art/text; Beta only for testers (badge `Beta`). Sitemap and OG/social previews list Released only.

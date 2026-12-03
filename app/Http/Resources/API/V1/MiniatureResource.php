@@ -20,6 +20,7 @@ class MiniatureResource extends JsonResource
 
         return [
             'id' => $this->id,
+            'release_status' => $this->releaseStatus()->value,
             'name' => $this->name,
             'title' => $this->title,
             'display_name' => $this->display_name,

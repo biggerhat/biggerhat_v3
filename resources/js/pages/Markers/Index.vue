@@ -1,4 +1,5 @@
 <script setup lang="ts">
+import ReleaseStatusBadge from '@/components/ReleaseStatusBadge.vue';
 import EmptyState from '@/components/EmptyState.vue';
 import GameText from '@/components/GameText.vue';
 import PageBanner from '@/components/PageBanner.vue';
@@ -24,6 +25,7 @@ interface MarkerData {
     slug: string;
     description: string;
     base: string | null;
+    release_status?: string | null;
 }
 
 const columns: ColumnDef<MarkerData>[] = [
@@ -158,6 +160,7 @@ const { delays } = useStaggeredEntry(filteredCount);
                             <CardHeader class="pb-2">
                                 <CardTitle class="flex items-center gap-2 text-base">
                                     {{ marker.name }}
+                                    <ReleaseStatusBadge :status="marker.release_status" />
                                     <Badge v-if="marker.base" variant="outline" class="text-xs font-normal">{{ marker.base }}mm</Badge>
                                 </CardTitle>
                             </CardHeader>

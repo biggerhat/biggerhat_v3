@@ -1,4 +1,5 @@
 <script setup lang="ts">
+import ReleaseStatusBadge from '@/components/ReleaseStatusBadge.vue';
 import GameIcon from '@/components/GameIcon.vue';
 import GameText from '@/components/GameText.vue';
 import { Badge } from '@/components/ui/badge';
@@ -28,6 +29,7 @@ interface ActionUpgrade {
 
 interface ActionData {
     name: string;
+    release_status?: string | null;
     action_type?: string;
     type?: string;
     is_signature?: boolean;
@@ -89,6 +91,7 @@ const formatActionType = (type?: string) => {
                     :class-name="forLootCard ? 'text-[10px] inline-block shrink-0' : 'h-4 inline-block shrink-0'"
                 />
                 <span class="font-semibold">{{ action.name }}</span>
+                <ReleaseStatusBadge :status="action.release_status" />
             </div>
             <span :class="['text-center', forLootCard ? 'w-5 text-[10px]' : 'w-10 text-sm']">
                 <span class="inline-flex items-center justify-center gap-0.5">

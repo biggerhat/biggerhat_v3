@@ -9,7 +9,7 @@ use Symfony\Component\HttpFoundation\Response;
 
 /**
  * Tells the release-status scope who is asking. It must run before route model binding (see bootstrap/app.php), so a Beta row is a 404
- * for anyone who may not see it. Pass `public` (`SetReleaseAudience::class.':public'`) for routes that never have a signed-in user.
+ * for anyone who may not see it. Pass `public` (`SetReleaseAudience::class.':public'`) for routes that never have a signed-in user (the public API: Released only, plus Spoiler with `?include=spoiler`, never Beta).
  * The audience is cleared again in terminate() so nothing leaks into later work in the same process (queue, tests). The first request to
  * set it wins, so an internal sub-request cannot change who is asking.
  */
@@ -26,7 +26,10 @@ class SetReleaseAudience
         }
 
         $user = $mode === 'public' ? null : $request->user();
-        $this->audience->restrictTo($user, $request->is('admin', 'admin/*'));
+        // The public API shows Released content only unless the caller opts in to Spoilers (`?include=spoiler`).
+        $spoilers = $mode !== 'public' || in_array('spoiler', array_map('trim', explode(',', (string) $request->query('include', ''))), true);
+
+        $this->audience->restrictTo($user, $request->is('admin', 'admin/*'), $spoilers);
 
         return $next($request);
     }

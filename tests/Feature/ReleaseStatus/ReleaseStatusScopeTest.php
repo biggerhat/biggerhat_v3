@@ -46,15 +46,6 @@ function releaseStatusRows(string $model): array
     ];
 }
 
-function betaTester(): User
-{
-    Permission::firstOrCreate(['name' => PermissionEnum::UseBetaContent->value]);
-    $user = User::factory()->create();
-    $user->givePermissionTo(PermissionEnum::UseBetaContent->value);
-
-    return $user;
-}
-
 function audience(): ReleaseAudience
 {
     return app(ReleaseAudience::class);
@@ -176,12 +167,13 @@ it('keeps seeing nothing extra after a request has finished', function () {
     expect(Keyword::find($beta->id))->not->toBeNull();
 });
 
-it('404s a Beta character on the public API for the public and a user without the permission', function () {
+it('404s a Beta character on the public API, and a Spoiler one unless it is asked for', function () {
     $beta = Character::factory()->beta()->create(['is_hidden' => false]);
     $spoiler = Character::factory()->spoiler()->create(['is_hidden' => false]);
 
     $this->getJson("/api/v1/characters/{$beta->slug}")->assertNotFound();
-    $this->getJson("/api/v1/characters/{$spoiler->slug}")->assertOk();
+    $this->getJson("/api/v1/characters/{$spoiler->slug}")->assertNotFound();
+    $this->getJson("/api/v1/characters/{$spoiler->slug}?include=spoiler")->assertOk();
 });
 
 it('404s a Beta character page for the public and shows it to a tester', function () {

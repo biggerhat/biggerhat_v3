@@ -48,6 +48,13 @@ fit a single `/tos <kind> <name>` command. The bot's `docs/api-coverage.md` trac
   paginators); characters use `display_name`, `slug`, `nicknames`, `miniatures[]`; transmissions use `title`, `url`,
   `transmission_type_label`; crews return `share_code`, `url`, `master`, and on show `members[]`, `crew_upgrades[]`. Renaming or removing
   one breaks a command without any test here failing, so tell the bot repo (or add a field instead of renaming it).
+- **Release status.** Game content can be Released, Spoiler (revealed, not out yet) or Beta (testers only). The public API returns **Released only**
+  by default, so a spoiler never shows up in a channel by accident. A caller opts in with `?include=spoiler` (on `characters`, `miniatures`,
+  `keywords`, `upgrades`, `actions`, `abilities`, `triggers`, `markers`, `tokens`), which adds Spoiler items; Beta is never returned, whoever asks. Every item
+  carries `release_status` (`released`, `spoiler`), and `characters` still has a derived `is_beta` (always `false` here) until the bot stops reading it.
+  A planned `/spoiler` command would call with `include=spoiler` and keep only the items whose `release_status` is `spoiler`, wrapping the reply in
+  Discord spoiler tags. See [docs/plans/release-status.md](../plans/release-status.md). `api.json` was not regenerated for `include` (Scramble needs the
+  MySQL database): run `php artisan scramble:export` where it is available.
 - `model_count` on `crews` is the whole crew: the master, its totem(s), the hires and custom models.
 - A new public resource should get an `api.json` entry (the `@queryParam` doc blocks) and a line in the bot's `docs/api-coverage.md`.
 - The `per_page` cap differs by endpoint (100 for most, 50 for `crews` and `games`). The bot asks for 100 and follows `last_page`, so a

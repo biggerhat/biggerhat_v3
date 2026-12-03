@@ -1,6 +1,6 @@
 # Release status: Spoiler and Beta content
 
-Status: **PR 1 (foundation, #371), PR 2 (admin) and PR 3 (public) built**; PRs 4-6 not started (2026-12-03).
+Status: **PR 1 (foundation, #371), PR 2 (admin), PR 3 (public) and PR 4 (crews) built**; PRs 5-6 not started (2026-12-03).
 
 ## Goal
 
@@ -104,6 +104,8 @@ The existing `is:beta` search filter becomes `status:beta` (keep `is:beta` as an
 
 **Crew Builder / Tabletop search / Collection / Wishlist / Random character**: pickers use the ordinary scope: everyone can pick Spoiler content
 (badged in the list and on the card), testers also see Beta. Beta items cannot be added to a collection or wishlist by non-testers (they cannot see them).
+
+**Built in PR 4** (see `docs/features/crew-builder.md`): the stored label and its recompute, the Beta share gate, hidden Beta crews in browse and the API, `VisibleReleaseContent` on save, badges in the builder, browse, share page and the tabletop picker, and a help item. `REFERENCES_VERSION` did not need a bump. Collection and Wishlist were not touched: a Beta card is already invisible to non-testers there through the scope, and Spoiler cards show their badge where the shared card components do.
 
 **Crew label**: `crew_builds.release_status` (stored) = the least-released status among master, hires, crew upgrade (Beta < Spoiler < Released).
 Recomputed on save and by a queued job when any of its members changes status, so a promote relabels crews. Shown as a `Beta` / `Spoiler` badge next to the

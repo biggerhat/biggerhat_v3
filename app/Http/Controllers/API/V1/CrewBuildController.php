@@ -23,6 +23,7 @@ class CrewBuildController extends Controller
     public function index(Request $request): JsonResponse
     {
         $query = CrewBuild::where('is_public', true)
+            ->visibleToAudience()
             ->with('user:id,name', 'master:id,display_name,faction,count,has_totem_id', 'master.totem:id,count');
 
         if ($request->filled('search')) {
@@ -40,6 +41,7 @@ class CrewBuildController extends Controller
             'id' => $b->id,
             'name' => $b->name,
             'share_code' => $b->share_code,
+            'release_status' => $b->releaseStatus()->value,
             'faction' => $b->getRawOriginal('faction'),
             'master' => $b->master?->display_name,
             'encounter_size' => $b->encounter_size,
@@ -57,6 +59,7 @@ class CrewBuildController extends Controller
     {
         $crew = CrewBuild::where('share_code', $shareCode)
             ->where('is_public', true)
+            ->visibleToAudience()
             ->with('user:id,name', 'master.keywords', 'master.miniatures', 'master.crewUpgrades')
             ->firstOrFail();
 
@@ -83,6 +86,7 @@ class CrewBuildController extends Controller
         return response()->json([
             'name' => $crew->name,
             'share_code' => $crew->share_code,
+            'release_status' => $crew->releaseStatus()->value,
             'faction' => $crew->getRawOriginal('faction'),
             'master' => $master->display_name,
             'encounter_size' => $crew->encounter_size,

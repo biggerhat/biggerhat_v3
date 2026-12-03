@@ -1,4 +1,5 @@
 <script setup lang="ts">
+import ReleaseStatusBadge from '@/components/ReleaseStatusBadge.vue';
 import { Button } from '@/components/ui/button';
 import type { HandEffect } from '@/lib/fate/fate';
 import type { CardEffects } from '@/lib/tabletop/geometry';
@@ -8,6 +9,7 @@ import { onUnmounted, ref, watch } from 'vue';
 export interface CharacterOption {
     id: number;
     name: string;
+    release_status?: string;
     faction: string;
     base_mm: number;
     sz: number;
@@ -93,7 +95,7 @@ onUnmounted(() => {
             <li v-for="c in results" :key="c.id" class="flex items-center gap-2 px-2 py-1.5" data-testid="character-result">
                 <User class="size-4 shrink-0 text-muted-foreground" />
                 <span class="min-w-0 flex-1">
-                    <span class="block truncate">{{ c.name }}</span>
+                    <span class="block truncate">{{ c.name }} <ReleaseStatusBadge :status="c.release_status" /></span>
                     <span class="block text-xs text-muted-foreground" data-testid="character-stats"
                         >{{ c.faction }} · {{ c.base_mm }} mm · Sz {{ c.sz }} · Sp {{ c.sp }} · Wd {{ c.health }}</span
                     >

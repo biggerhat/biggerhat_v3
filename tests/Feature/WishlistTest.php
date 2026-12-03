@@ -14,9 +14,15 @@ beforeEach(function () {
     $this->user = User::factory()->create();
     $this->other = User::factory()->create();
     $this->wishlist = $this->user->wishlists()->create(['name' => 'Buy next']);
-    $this->character = Character::factory()->create(['name' => 'Zoraida']);
+    $this->character = named('Zoraida');
     $this->mini = Miniature::factory()->create(['character_id' => $this->character->id]);
 });
+
+/** A character with exactly this name (the factory gives one in twenty a random title, which would change display_name). */
+function named(string $name, array $extra = []): Character
+{
+    return Character::factory()->create(['name' => $name, 'display_name' => $name, 'title' => null, 'slug' => \Illuminate\Support\Str::slug($name), ...$extra]);
+}
 
 function wish(Wishlist $wishlist, $model, array $extra = []): WishlistItem
 {
@@ -141,7 +147,7 @@ it('lets a visitor who is not signed in see a public wishlist', function () {
 });
 
 it('lists the highest priority first', function () {
-    $second = Character::factory()->create(['name' => 'Aaron']);
+    $second = named('Aaron');
     wish($this->wishlist, $second);
     wish($this->wishlist, $this->character, ['priority' => 3]);
 
@@ -200,8 +206,8 @@ it('adds a keyword’s characters and their packages', function () {
 // ─── Search ───
 
 it('searches the catalogue for the owner, leaving out what is already on the list', function () {
-    Character::factory()->create(['name' => 'Zorro']);
-    Character::factory()->create(['name' => 'Hidden Zora', 'is_hidden' => true]);
+    named('Zorro');
+    named('Hidden Zora', ['is_hidden' => true]);
     wish($this->wishlist, $this->character);
 
     $this->actingAs($this->user)->getJson(route('wishlists.search', $this->wishlist).'?type=character&q=zor')

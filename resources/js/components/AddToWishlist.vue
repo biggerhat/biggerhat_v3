@@ -6,7 +6,7 @@ import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from '@
 import { useToast } from '@/composables/useToast';
 import { csrfToken } from '@/lib/utils';
 import { type SharedData } from '@/types';
-import { usePage } from '@inertiajs/vue3';
+import { Link, usePage } from '@inertiajs/vue3';
 import { Check, Heart, Plus } from 'lucide-vue-next';
 import { computed, ref } from 'vue';
 
@@ -79,7 +79,8 @@ const wishlistedOn = computed(() => {
     for (const wl of wishlists.value) {
         const bucket = wishlistItems.value[wl.id];
         if (!bucket) continue;
-        if (bucket[key].includes(props.id)) {
+        const sub = subType.value ? BUCKET_KEYS[subType.value] : null;
+        if (bucket[key].includes(props.id) || (sub && props.miniatures.some((m) => bucket[sub].includes(m.id)))) {
             result.push(wl.name);
         }
     }
@@ -161,10 +162,10 @@ async function addToWishlist() {
             </div>
             <div v-if="wishlists.length === 0" class="text-center text-sm text-muted-foreground">
                 <p>No wishlists yet.</p>
-                <a :href="route('wishlists.index')" class="mt-1 inline-flex items-center gap-1 text-primary hover:underline">
+                <Link :href="route('wishlists.index')" class="mt-1 inline-flex items-center gap-1 text-primary hover:underline">
                     <Plus class="size-3" />
                     Create one
-                </a>
+                </Link>
             </div>
             <div v-else class="flex flex-col gap-2">
                 <Select v-model="selectedWishlist">

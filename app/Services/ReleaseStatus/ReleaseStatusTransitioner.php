@@ -7,7 +7,6 @@ use App\Events\ReleaseStatusChanged;
 use App\Models\Contracts\ReleaseStatusContent;
 use App\Models\User;
 use App\Support\ReleaseStatus\ReleaseContent;
-use Illuminate\Database\Eloquent\Model;
 use Illuminate\Support\Facades\DB;
 
 /**

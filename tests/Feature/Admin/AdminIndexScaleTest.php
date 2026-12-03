@@ -206,7 +206,7 @@ it('ships only the columns the admin index tables render', function () {
         ->get(route('admin.miniatures.index'))
         ->assertInertia(fn (Assert $page) => $page
             ->has('miniatures.0', fn (Assert $row) => $row
-                ->hasAll(['id', 'display_name', 'slug', 'character_name', 'front_image', 'back_image', 'version'])
+                ->hasAll(['id', 'display_name', 'slug', 'character_name', 'front_image', 'back_image', 'version', 'release_status'])
                 ->missing('character'))
         );
 });

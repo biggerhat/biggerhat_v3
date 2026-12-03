@@ -41,11 +41,11 @@ is the only code that changes a status: it locks the row, re-checks after the lo
 
 ## Where it shows
 
-- **Admin**: `/admin/release-status` lists everything not yet released, with filters and bulk promote; every admin form for the nine types has a
+- **Admin**: every admin index page has a Status column and filter (`releaseStatusColumn()`, `ReleaseStatusFilter`); `/admin/release-status` lists everything not yet released, with filters and bulk promote; every admin form for the nine types has a
   `ReleaseStatusField` (starting status on create; the allowed moves and a withdraw for super admins on edit). Promoting a Character or Action can bring
   what it needs (`ReleaseDependencies`). Controller: `Admin\ReleaseStatusAdminController`.
-- **Public**: `ReleaseStatusBadge` on the character page and cards, ability / action / trigger / upgrade cards, keyword, marker and token pages. Search:
-  `is:beta`, `is:spoiler`. The sitemap lists Released only.
+- **Public**: `ReleaseStatusBadge` on the character page and cards, ability / action / trigger / upgrade cards, keyword, marker and token pages; `SpoilerVeil`
+  blurs Spoiler card art on browse grids until clicked. Search: `is:beta`, `is:spoiler`. The sitemap lists Released only.
 - **Crews**: `crew_builds.release_status` is the least released card in the crew; badges in the builder, browse, share page and tabletop picker; Beta
   crews are hidden from, and gated for, people without beta access. See [crew-builder.md](crew-builder.md).
 - **Games and tournaments**: `games.release_status`, the Beta-needs-everyone rule, and `tournaments.allow_spoilers`. See [game-tracker.md](game-tracker.md)
@@ -66,13 +66,10 @@ promotion (with the `sync` driver it runs inline).
 
 ## Not built (candidates for later)
 
-- A status column or filter on each admin index page (the Release Status screen covers the not-yet-released list).
-- Click-to-reveal on Spoiler card art.
-- A `status:` search key (`is:beta` / `is:spoiler` do the job).
-- Badges on every list that selects only some columns (a payload without `release_status` shows no badge); the main browse pages are covered.
-- Dropping `is_beta` from `CharacterResource`: it is derived (always `false` on the public API) and stays until the Discord bot stops reading it.
-- The bot's `/spoiler` command (lives in `hat_golem`; the API opt-in it needs is done) and regenerating `api.json` for `?include=spoiler`
-  (`php artisan scramble:export` needs the MySQL database).
+- Badges on every list that selects only some columns (a payload without `release_status` shows no badge); the main browse pages and every admin index are covered.
+- Spoiler click-to-reveal is on browse grids only (the faction page and the upgrade lists, `veil-spoilers` on `CharacterCardView` / `UpgradeCardView`); the
+  character page, builder and tracker show the art straight away, flagged. Move or remove the prop to change where it applies.
+- The bot's `/spoiler` command lives in `hat_golem` (see its repo).
 
 ## Tests
 

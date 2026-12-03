@@ -1976,8 +1976,9 @@ onUnmounted(() => {
                     <div class="space-y-1.5">
                         <p class="font-semibold">Boolean Filters</p>
                         <div class="grid grid-cols-2 gap-x-4 gap-y-1 text-xs">
-                            <code>is:versatile</code><span>Versatile models</span> <code>is:totem</code><span>Totems</span> <code>has:demise</code
-                            ><span>Has Demise ability</span> <code>sf:arcanists</code><span>Second faction</span>
+                            <code>is:versatile</code><span>Versatile models</span> <code>is:totem</code><span>Totems</span> <code>is:spoiler</code
+                            ><span>Revealed, not released yet</span> <code>has:demise</code><span>Has Demise ability</span> <code>sf:arcanists</code
+                            ><span>Second faction</span>
                         </div>
                     </div>
                     <div class="space-y-1.5">

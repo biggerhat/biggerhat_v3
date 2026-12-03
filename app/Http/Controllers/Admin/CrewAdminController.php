@@ -29,7 +29,7 @@ class CrewAdminController extends Controller
     {
         return inertia('Admin/Upgrades/Crews/Index', [
             'upgrades' => Upgrade::forCrews()
-                ->select(['id', 'name', 'slug', 'front_image', 'back_image', 'game_mode_type'])
+                ->select(['id', 'name', 'slug', 'front_image', 'back_image', 'game_mode_type', 'release_status'])
                 ->with('characters:id,display_name,faction')
                 ->orderBy('name', 'ASC')
                 ->get(),

@@ -1,5 +1,6 @@
 <script setup lang="ts">
-import { sortableHeader } from '@/lib/adminTable';
+import { sortableHeader, releaseStatusColumn } from '@/lib/adminTable';
+import ReleaseStatusFilter from '@/components/ReleaseStatusFilter.vue';
 import AdminActions from '@/components/AdminActions.vue';
 import PageBanner from '@/components/PageBanner.vue';
 import { Button } from '@/components/ui/button';
@@ -48,6 +49,7 @@ const columns: ColumnDef<TableRow>[] = [
             return h('div', {}, row.getValue('back_image') ? h(Check) : h(Ban));
         },
     },
+    releaseStatusColumn(),
     {
         id: 'actions',
         enableHiding: false,
@@ -117,6 +119,7 @@ watch(gameModeFilter, (val) => {
                     :model-value="table.getColumn('name')?.getFilterValue() as string"
                     @update:model-value="table.getColumn('name')?.setFilterValue($event)"
                 />
+                <ReleaseStatusFilter :table="table" />
                 <Select v-model="gameModeFilter">
                     <SelectTrigger class="w-[160px]">
                         <SelectValue placeholder="Game Mode" />

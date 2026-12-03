@@ -155,7 +155,7 @@ const { delays } = useStaggeredEntry(filteredCount);
                             :class="['animate-fade-in-up opacity-0', CARD_HOVER]"
                             :style="delays[index]"
                         >
-                            <UpgradeCardView :upgrade="upgrade" />
+                            <UpgradeCardView :upgrade="upgrade" veil-spoilers />
                         </div>
                     </div>
                     <EmptyState v-else title="No upgrades found" description="Try adjusting your search or filters." />

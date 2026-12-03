@@ -22,7 +22,7 @@ class ActionAdminController extends Controller
     {
         return inertia('Admin/Actions/Index', [
             // Only the columns the table renders — the full rows (rules text, JSON) made this payload ~320KB.
-            'actions' => Action::select(['id', 'name', 'slug', 'type', 'is_signature', 'game_mode_type', 'internal_notes'])->orderBy('name', 'ASC')->get(),
+            'actions' => Action::select(['id', 'name', 'slug', 'type', 'is_signature', 'game_mode_type', 'internal_notes', 'release_status'])->orderBy('name', 'ASC')->get(),
         ]);
     }
 

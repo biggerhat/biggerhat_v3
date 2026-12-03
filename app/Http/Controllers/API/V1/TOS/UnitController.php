@@ -49,11 +49,14 @@ class UnitController extends Controller
 
         // When searching, rank exact name matches first, then prefix matches, then substring (as Malifaux characters do).
         if ($search = $request->query('search')) {
-            $query->orderBy(DB::raw('CASE
+            // Escape LIKE wildcards in the user's text so `_` and `%` match literally.
+            $prefix = str_replace(['!', '%', '_'], ['!!', '!%', '!_'], $search).'%';
+
+            $query->orderBy(DB::raw("CASE
                 WHEN LOWER(name) = LOWER(?) THEN 0
-                WHEN LOWER(name) LIKE LOWER(?) THEN 1
+                WHEN LOWER(name) LIKE LOWER(?) ESCAPE '!' THEN 1
                 ELSE 2
-            END'))->addBinding([$search, $search.'%'], 'order');
+            END"))->addBinding([$search, $prefix], 'order');
         }
 
         $query->orderBy('scrip')->orderBy('name');

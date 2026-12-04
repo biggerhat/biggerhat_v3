@@ -241,6 +241,12 @@ export function buildMainNav(ctx: MainNavContext): NavGroup[] {
                     icon: Bot,
                     keywords: 'hat gamin bot chat assistant ai',
                 },
+                {
+                    title: 'HoneyBot',
+                    href: route('tools.honeybot'),
+                    icon: Bot,
+                    keywords: 'honeybot honeypot casino trivia discord bot soulstones',
+                },
             ],
         },
         {

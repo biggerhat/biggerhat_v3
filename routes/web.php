@@ -36,6 +36,8 @@ use App\Http\Controllers\Game\GamePlayController;
 use App\Http\Controllers\Game\GameSetupController;
 use App\Http\Controllers\Game\LoggedGameController;
 use App\Http\Controllers\HatGaminController;
+use App\Http\Controllers\HatManController;
+use App\Http\Controllers\HoneyBotController;
 use App\Http\Controllers\MetaController;
 use App\Http\Controllers\NotificationController;
 use App\Http\Controllers\PDFController;
@@ -337,6 +339,8 @@ Route::prefix('strategies')->name('strategies.')->group(function () {
 
 Route::prefix('tools')->name('tools.')->group(function () {
     Route::get('/hat_gamin', HatGaminController::class)->name('hat_gamin');
+    Route::get('/hat_man', HatManController::class)->name('hat_man');
+    Route::get('/honeybot', HoneyBotController::class)->name('honeybot');
     Route::prefix('pdf')->name('pdf.')->group(function () {
         Route::get('/', [PDFController::class, 'index'])->name('index');
         Route::get('/download', [PDFController::class, 'download'])->name('download');

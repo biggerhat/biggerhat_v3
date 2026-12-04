@@ -27,6 +27,10 @@ Public prefixes → `Database\*Controller`:
 - `FactionEnum`, `CharacterStationEnum` (Master, Henchman, Enforcer, Minion…),
   `PoolSeasonEnum` (scheme/strategy season pools).
 
+## Release status
+The nine content types (characters, miniatures, keywords, abilities, actions, triggers, upgrades, tokens, markers) carry a Beta / Spoiler / Released status and
+a global scope hides Beta from people without beta access: read [release-status.md](release-status.md) before adding queries or caches over them.
+
 ## Frontend
 `pages/Characters/`, `Factions/`, `Abilities/`, `Actions/`, `Triggers/`,
 `Upgrades/`, `Keywords/`, `Schemes/` (under Seasons), `Markers/`, `Tokens/`,

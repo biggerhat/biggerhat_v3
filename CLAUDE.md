@@ -19,6 +19,7 @@ file locations, models/enums, conventions, and gotchas (saves re-discovery):
 - [wishlist.md](docs/features/wishlist.md) — shopping lists with priority and notes, "Got it" into the collection, public share links
 - [crew-builder.md](docs/features/crew-builder.md) — `CrewBuild` + references payload
 - [custom-card-creator.md](docs/features/custom-card-creator.md) — homebrew cards, client-side render
+- [release-status.md](docs/features/release-status.md) — Beta / Spoiler content: the status enum, the global scope that hides Beta, who sees what, **the rule for queries and caches**
 - [battle-reports.md](docs/features/battle-reports.md) — player write-ups of games, moderation, where they are linked from
 - [campaign-mode.md](docs/features/campaign-mode.md) — feature-flagged multi-week campaign
 - [cooperative-mode.md](docs/features/cooperative-mode.md) — NP classes + encounters reference data (play tracker not built yet)

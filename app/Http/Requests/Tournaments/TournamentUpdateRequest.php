@@ -57,6 +57,8 @@ class TournamentUpdateRequest extends FormRequest
             'timezone' => ['sometimes', 'nullable', 'timezone:all'],
             // Players attach a Crew Builder list before the event starts (faction-declaring rulesets, individual play).
             'require_crew_lists' => ['sometimes', 'boolean'],
+            // Crews with revealed-but-unreleased (Spoiler) cards may play. Beta cards never may.
+            'allow_spoilers' => ['sometimes', 'boolean'],
             // 1 = individuals; 2–4 = teams of that size (the ruleset must support teams).
             'team_size' => ['sometimes', 'integer', 'min:1', 'max:4'],
             ...$this->customizationRules(),

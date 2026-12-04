@@ -37,6 +37,7 @@ const props = defineProps<{
         team_size?: number;
         max_players?: number | null;
         require_crew_lists?: boolean;
+        allow_spoilers?: boolean;
         registration_closes_at?: string | null;
         instant_signup?: boolean;
         scoring_config?: Record<string, unknown> | null;
@@ -69,6 +70,7 @@ const editByeDiff = ref(props.ruleset.scoring.bye_diff);
 const editByeVp = ref(props.ruleset.scoring.bye_vp);
 const editAllowSelfReport = ref(!!props.tournament.allow_self_report);
 const editRequireCrewLists = ref(!!props.tournament.require_crew_lists);
+const editAllowSpoilers = ref(!!props.tournament.allow_spoilers);
 const editTeamSize = ref(props.tournament.team_size ?? 1);
 // <input type=datetime-local> wants local "YYYY-MM-DDTHH:mm"; the server speaks UTC ISO strings.
 const toLocalInput = (iso?: string | null) => {
@@ -109,6 +111,7 @@ const saveSettings = async () => {
         variants: editVariants.value,
         allow_self_report: editAllowSelfReport.value,
         require_crew_lists: editRequireCrewLists.value,
+        allow_spoilers: editAllowSpoilers.value,
         max_players: editMaxPlayers.value.trim() === '' ? null : Number(editMaxPlayers.value),
         registration_closes_at: editClosesAt.value ? new Date(editClosesAt.value).toISOString() : null,
         instant_signup: editInstantSignup.value,
@@ -245,6 +248,15 @@ const saveSettings = async () => {
                         <span class="block text-2xs text-muted-foreground">
                             Signing up adds people to the player list right away (up to the limit, then a waitlist) instead of waiting for you to
                             confirm each one.
+                        </span>
+                    </span>
+                </label>
+                <label class="flex items-start gap-2 text-sm">
+                    <input v-model="editAllowSpoilers" type="checkbox" class="mt-1 size-3.5" />
+                    <span>
+                        <span class="font-medium">Allow spoiler content</span>
+                        <span class="block text-2xs text-muted-foreground">
+                            Cards that are revealed but not released yet. Players' crews will show a Spoiler badge. Beta cards are never allowed.
                         </span>
                     </span>
                 </label>

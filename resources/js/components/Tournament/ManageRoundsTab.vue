@@ -1,4 +1,5 @@
 <script setup lang="ts">
+import ReleaseStatusBadge from '@/components/ReleaseStatusBadge.vue';
 import FactionLogo from '@/components/FactionLogo.vue';
 import RoundClock from '@/components/Tournament/RoundClock.vue';
 import { Badge } from '@/components/ui/badge';
@@ -1014,6 +1015,7 @@ defineExpose({
                                             >{{ side[1].display_name }}: {{ game[side[0]]!.master ?? game[side[0]]!.name }} ·
                                             {{ game[side[0]]!.encounter_size }}ss</a
                                         >
+                                        <ReleaseStatusBadge v-if="game[side[0]]" :status="game[side[0]]!.release_status" class="ml-1" />
                                         <span v-else class="text-amber-700 dark:text-amber-400">{{ side[1].display_name }}: no crew picked</span>
                                         <span
                                             v-for="problem in game[side[0]]?.problems ?? []"

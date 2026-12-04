@@ -55,6 +55,10 @@ class TournamentGameCrewController extends Controller
             return back()->withErrors(['crew' => 'Pick one of your own crews.']);
         }
 
+        if ($objection = $tournament->releaseObjection($build)) {
+            return back()->withErrors(['crew' => $objection]);
+        }
+
         $player = $game->{$side === 'one' ? 'playerOne' : 'playerTwo'};
         $declared = $player?->getRawOriginal('faction') ?? $game->{"player_{$side}_faction"};
         if ($declared !== null && $declared !== $build->faction->value) {

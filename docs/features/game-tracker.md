@@ -56,6 +56,10 @@ A game with `play_mode = tabletop` has a `GameStatusEnum::Deployment` step betwe
 
 Health ring: past 12 wounds it is a path arc (`smoothHealth`), not a dashed `pathLength` circle, which left a gap at full health in Chrome. Remains: the marker is made before the model is removed (CRG p.41), so "Place it for me" and a tap on the base put it **touching** the model's base (`contactSpots` / `constrainToContact`), never under it; the rule itself is still "within 1 inch". Sight guidelines end with `G`, `Esc` (with no model chosen) or a double click/tap; pressing the table now focuses it (its mouse-down default is cancelled), so the board's shortcuts work after a click. The Fate hand is a fan (`FatePanel` `handStep`, `FateCardFace` `corner`), not a scroller. Browser flow `flows41`.
 
+## Release status (Beta / Spoiler)
+
+`games.release_status` is the least released card on either crew (`Game::syncReleaseStatus()`, called when a crew is submitted; `Game::relabelAll()` from the queued `RelabelCrewsOnReleaseChange` when a character is promoted). `GameSetupController::submitCrew` refuses a Beta crew unless the submitter **and every other human in the game** holds `use_beta_content`, and applies the tournament's rule (below) to a tracked tournament game. A Beta game is a 404 for observe / summary / the public API for anyone without beta access, and `PlayedGames::records()` leaves it out of what other people see (the players still see it). `AllowBetaForGameParticipants` (web middleware, any route with a `{game}`) lets the creator and players of a Beta game load its Beta cards even after losing access, so the game does not break under them. The badge is `game.release_status` (header, board) and `player.crew_build.release_status` (each player's card). Plan: [docs/plans/release-status.md](../plans/release-status.md).
+
 ## Tests
 
 `tests/Feature/Games/*` (e.g. `BonanzaBrawlTest.php`, `GameModeTypeTest.php`).

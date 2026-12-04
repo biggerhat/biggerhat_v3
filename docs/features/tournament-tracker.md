@@ -251,3 +251,7 @@ An organizer can attach one of their saved Tabletop layouts to a table (`tournam
 - **Share**: the public page has `SeoHead`, Event JSON-LD and a Share menu (copy link, QR code); the league page has `SeoHead`.
 - Standings fold players with no games played under "Did not play" once play has started.
 - Not built yet from `docs/plans/tournament-audit-2.md`: lazy finished rounds (P1), push/email notifications (J2), offline scoring (J7), round-robin pools (J9), organizer insights (J10), following an event (J11), invite accept/decline and muting (S2).
+
+## Spoiler content (`allow_spoilers`)
+
+`tournaments.allow_spoilers` (default off; settings form and create form, locked once the event starts like the other settings) lets crews with revealed-but-unreleased (Spoiler) cards play. `Tournament::releaseObjection(CrewBuild)` is the one rule: **Beta cards never**, Spoiler only when the box is ticked; the message names the cards (`CrewBuild::unreleasedCardNames()`). It is checked when a player attaches a crew (`TournamentGameCrewController`), when a tracked tournament game takes a crew (`GameSetupController::submitCrew`), and shown to the organizer as a crew problem (`CrewListCheck`) and to the player in the crew picker (`crew_lists.builds[].objection`). The event page shows a "Spoilers allowed" badge. Plan: [docs/plans/release-status.md](../plans/release-status.md).

@@ -235,16 +235,23 @@ export function buildMainNav(ctx: MainNavContext): NavGroup[] {
                     badge: 'Beta',
                     keywords: 'custom card creator homebrew character upgrade design',
                 },
+            ],
+        },
+        {
+            title: 'Discord Bots',
+            collapsible: true,
+            collapsed: false,
+            items: [
                 {
-                    title: 'Hat Gamin Bot',
+                    title: 'Hat Gamin',
                     href: route('tools.hat_gamin'),
                     icon: Bot,
-                    keywords: 'hat gamin bot chat assistant ai',
+                    keywords: 'hat gamin bot discord lookup cards database',
                 },
                 {
                     title: 'HoneyBot',
                     href: route('tools.honeybot'),
-                    icon: Bot,
+                    icon: Coins,
                     keywords: 'honeybot honeypot casino trivia discord bot soulstones',
                 },
             ],

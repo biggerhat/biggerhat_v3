@@ -9,8 +9,8 @@ return new class extends Migration
     private const TITLE = 'HoneyBot: a Malifaux Fate-deck casino for your Discord server';
 
     /**
-     * Adds the HoneyBot announcement to Site News as a DRAFT, so an editor can read it, add the bot's invite
-     * link and publish it from the news editor. The body is TipTap/ProseMirror JSON, the same shape the editor
+     * Adds the HoneyBot announcement to Site News as a DRAFT, so an editor can read it, add an image
+     * and publish it from the news editor. The body is TipTap/ProseMirror JSON, the same shape the editor
      * saves, and only uses nodes the editor and BlogContent.vue support. Safe to run twice: it does nothing if
      * the post (by slug) already exists, and nothing at all on a database with no users yet.
      */
@@ -93,6 +93,8 @@ return new class extends Migration
         return ['type' => 'doc', 'content' => [
             $p($text('HoneyBot is a Discord bot that turns your server into the '), $bold('Honeypot Casino'), $text('. Every game is played with the Malifaux Fate deck (four suits numbered 1 to 13, plus the Red and Black Jokers) and paid in '), $bold('Soulstones'), $text(': one wallet per server, shared by every game, the trivia and the shop.')),
             $p($bold('Soulstones are play money.'), $text(' They cannot be bought and they cannot be cashed out. It is all for fun.')),
+
+            $p($bold('Add it to your server: '), $link('invite HoneyBot', 'https://discord.com/oauth2/authorize?client_id=879072686196817934&permissions=274878254080&integration_type=0&scope=bot+applications.commands'), $text('. It only asks for the basics: seeing channels, sending messages, embeds, emoji and message history.')),
 
             $h2('Getting started'),
             $ul(

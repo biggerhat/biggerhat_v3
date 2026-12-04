@@ -1,5 +1,6 @@
 <script setup lang="ts">
-import { sortableHeader } from '@/lib/adminTable';
+import { sortableHeader, releaseStatusColumn } from '@/lib/adminTable';
+import ReleaseStatusFilter from '@/components/ReleaseStatusFilter.vue';
 import AdminActions from '@/components/AdminActions.vue';
 import PageBanner from '@/components/PageBanner.vue';
 import { Button } from '@/components/ui/button';
@@ -60,6 +61,7 @@ const columns: ColumnDef<TableRow>[] = [
             return h('div', {}, row.getValue('version'));
         },
     },
+    releaseStatusColumn(),
     {
         id: 'actions',
         enableHiding: false,
@@ -124,6 +126,7 @@ const table = useVueTable({
                 :model-value="table.getColumn('display_name')?.getFilterValue() as string"
                 @update:model-value="table.getColumn('display_name')?.setFilterValue($event)"
             />
+            <ReleaseStatusFilter :table="table" />
             <div>Total {{ props.miniatures.length }}</div>
         </div>
         <div class="rounded-md border">

@@ -1,4 +1,5 @@
 <script setup lang="ts">
+import SpoilerVeil from '@/components/SpoilerVeil.vue';
 import ReleaseStatusBadge from '@/components/ReleaseStatusBadge.vue';
 import { leastReleased } from '@/lib/releaseStatus';
 import CardFullscreenDialog from '@/components/CardFullscreenDialog.vue';
@@ -18,6 +19,11 @@ const flip = () => {
 };
 
 const props = defineProps({
+    /** Blur the card art until clicked when the card is a Spoiler (browse grids; not the tracker or builder). */
+    veilSpoilers: {
+        type: Boolean,
+        default: false,
+    },
     /** The character's own release status, when the page has it (the miniature carries its own). */
     characterStatus: {
         type: String,
@@ -131,41 +137,43 @@ const backImageUrl = computed(() =>
         <p class="mb-1 text-xs text-muted-foreground">
             {{ miniature.display_name }} <ReleaseStatusBadge :status="leastReleased(characterStatus, miniature.release_status)" />
         </p>
-        <div class="relative mx-auto w-fit">
-            <div @click="flip" @keydown.enter="flip" role="button" tabindex="0" class="cursor-pointer" style="perspective: 1000px">
-                <div
-                    class="card-flip-inner relative w-full"
-                    :class="{ 'card-flipped': flipped }"
-                    style="transition: transform 0.5s; transform-style: preserve-3d"
-                >
-                    <div class="card-face" style="backface-visibility: hidden">
-                        <img
-                            :src="frontImageUrl ?? '/storage/' + miniature.front_image"
-                            :alt="miniature.display_name"
-                            loading="lazy"
-                            decoding="async"
-                            class="aspect-[550/950] h-full w-full rounded-lg object-cover"
-                        />
-                    </div>
-                    <div class="card-face absolute inset-0" style="backface-visibility: hidden; transform: rotateY(180deg)">
-                        <img
-                            :src="backImageUrl ?? '/storage/' + miniature.back_image"
-                            :alt="miniature.display_name"
-                            loading="lazy"
-                            decoding="async"
-                            class="aspect-[550/950] h-full w-full rounded-lg object-cover"
-                        />
+        <SpoilerVeil :active="veilSpoilers && leastReleased(characterStatus, miniature.release_status) === 'spoiler'" class="mx-auto w-fit">
+            <div class="relative mx-auto w-fit">
+                <div @click="flip" @keydown.enter="flip" role="button" tabindex="0" class="cursor-pointer" style="perspective: 1000px">
+                    <div
+                        class="card-flip-inner relative w-full"
+                        :class="{ 'card-flipped': flipped }"
+                        style="transition: transform 0.5s; transform-style: preserve-3d"
+                    >
+                        <div class="card-face" style="backface-visibility: hidden">
+                            <img
+                                :src="frontImageUrl ?? '/storage/' + miniature.front_image"
+                                :alt="miniature.display_name"
+                                loading="lazy"
+                                decoding="async"
+                                class="aspect-[550/950] h-full w-full rounded-lg object-cover"
+                            />
+                        </div>
+                        <div class="card-face absolute inset-0" style="backface-visibility: hidden; transform: rotateY(180deg)">
+                            <img
+                                :src="backImageUrl ?? '/storage/' + miniature.back_image"
+                                :alt="miniature.display_name"
+                                loading="lazy"
+                                decoding="async"
+                                class="aspect-[550/950] h-full w-full rounded-lg object-cover"
+                            />
+                        </div>
                     </div>
                 </div>
+                <button
+                    @click.stop="fullscreenOpen = true"
+                    class="absolute bottom-3 right-2 rounded-full bg-black/40 p-1.5 text-white/70 backdrop-blur-sm transition-all hover:bg-black/70 hover:text-white"
+                    title="View fullscreen"
+                >
+                    <Maximize2 class="size-3.5" />
+                </button>
             </div>
-            <button
-                @click.stop="fullscreenOpen = true"
-                class="absolute bottom-3 right-2 rounded-full bg-black/40 p-1.5 text-white/70 backdrop-blur-sm transition-all hover:bg-black/70 hover:text-white"
-                title="View fullscreen"
-            >
-                <Maximize2 class="size-3.5" />
-            </button>
-        </div>
+        </SpoilerVeil>
         <div v-if="props.showCollection && (inCollection || onWishlist)" class="mt-1 flex items-center justify-center gap-2">
             <span v-if="inCollection" class="flex items-center gap-1 text-2xs" style="color: #059669">
                 <BookMarked class="size-3" />

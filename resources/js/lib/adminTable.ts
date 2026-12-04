@@ -1,5 +1,6 @@
+import ReleaseStatusBadge from '@/components/ReleaseStatusBadge.vue';
 import { Button } from '@/components/ui/button';
-import type { Column } from '@tanstack/vue-table';
+import type { Column, ColumnDef } from '@tanstack/vue-table';
 import { ArrowDown, ArrowUp, ArrowUpDown } from 'lucide-vue-next';
 import { h } from 'vue';
 
@@ -29,4 +30,14 @@ export function sortableHeader(label: string) {
             () => [label, h(Icon, { class: ['ml-1.5 size-3.5', sorted ? 'text-foreground' : 'opacity-50'] })],
         );
     };
+}
+
+/** A "Status" column showing the Beta / Spoiler flag (nothing for released content); pair it with `<ReleaseStatusFilter :table="table" />`. */
+export function releaseStatusColumn<T>(): ColumnDef<T> {
+    return {
+        accessorKey: 'release_status',
+        header: sortableHeader('Status'),
+        cell: ({ row }) => h(ReleaseStatusBadge, { status: row.getValue('release_status') as string }),
+        filterFn: 'equalsString',
+    } as ColumnDef<T>;
 }

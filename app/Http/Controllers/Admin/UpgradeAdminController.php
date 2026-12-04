@@ -26,7 +26,7 @@ class UpgradeAdminController extends Controller
     public function index(Request $request)
     {
         return inertia('Admin/Upgrades/Characters/Index', [
-            'upgrades' => Upgrade::forCharacters()->select(['id', 'name', 'slug', 'front_image', 'back_image', 'game_mode_type'])->orderBy('name', 'ASC')->get(),
+            'upgrades' => Upgrade::forCharacters()->select(['id', 'name', 'slug', 'front_image', 'back_image', 'game_mode_type', 'release_status'])->orderBy('name', 'ASC')->get(),
         ]);
     }
 

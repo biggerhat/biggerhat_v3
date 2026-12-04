@@ -44,8 +44,6 @@ class CharacterResource extends JsonResource
             'generates_stone' => $this->generates_stone,
             'is_unhirable' => $this->is_unhirable,
             'release_status' => $this->releaseStatus()->value,
-            // Kept for the Discord bot until it reads release_status. Beta rows never reach the public API, so this is false there.
-            'is_beta' => $this->isBetaRelease(),
             'has_totem_id' => $this->has_totem_id,
             'totem_slug' => $this->when($this->relationLoaded('totem'), fn () => $this->totem?->slug),
             'miniatures' => MiniatureResource::collection($this->whenLoaded('miniatures')),

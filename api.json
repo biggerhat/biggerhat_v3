@@ -35,6 +35,15 @@
                         "schema": {
                             "type": "string"
                         }
+                    },
+                    {
+                        "name": "include",
+                        "in": "query",
+                        "description": "Pass `spoiler` to also get content that is revealed but not released yet; each item has a `release_status`. Left out, only released content is returned. Beta content is never returned.",
+                        "schema": {
+                            "type": "string"
+                        },
+                        "example": "spoiler"
                     }
                 ],
                 "responses": {
@@ -217,6 +226,15 @@
                         "schema": {
                             "type": "string"
                         }
+                    },
+                    {
+                        "name": "include",
+                        "in": "query",
+                        "description": "Pass `spoiler` to also get content that is revealed but not released yet; each item has a `release_status`. Left out, only released content is returned. Beta content is never returned.",
+                        "schema": {
+                            "type": "string"
+                        },
+                        "example": "spoiler"
                     }
                 ],
                 "responses": {
@@ -294,6 +312,15 @@
                         "schema": {
                             "type": "string"
                         }
+                    },
+                    {
+                        "name": "include",
+                        "in": "query",
+                        "description": "Pass `spoiler` to also get content that is revealed but not released yet; each item has a `release_status`. Left out, only released content is returned. Beta content is never returned.",
+                        "schema": {
+                            "type": "string"
+                        },
+                        "example": "spoiler"
                     }
                 ],
                 "responses": {
@@ -476,6 +503,15 @@
                         "schema": {
                             "type": "string"
                         }
+                    },
+                    {
+                        "name": "include",
+                        "in": "query",
+                        "description": "Pass `spoiler` to also get content that is revealed but not released yet; each item has a `release_status`. Left out, only released content is returned. Beta content is never returned.",
+                        "schema": {
+                            "type": "string"
+                        },
+                        "example": "spoiler"
                     }
                 ],
                 "responses": {
@@ -1332,6 +1368,15 @@
                         "schema": {
                             "type": "string"
                         }
+                    },
+                    {
+                        "name": "include",
+                        "in": "query",
+                        "description": "Pass `spoiler` to also get content that is revealed but not released yet; each item has a `release_status`. Left out, only released content is returned. Beta content is never returned.",
+                        "schema": {
+                            "type": "string"
+                        },
+                        "example": "spoiler"
                     }
                 ],
                 "responses": {
@@ -1526,6 +1571,15 @@
                         "schema": {
                             "type": "string"
                         }
+                    },
+                    {
+                        "name": "include",
+                        "in": "query",
+                        "description": "Pass `spoiler` to also get content that is revealed but not released yet; each item has a `release_status`. Left out, only released content is returned. Beta content is never returned.",
+                        "schema": {
+                            "type": "string"
+                        },
+                        "example": "spoiler"
                     }
                 ],
                 "responses": {
@@ -1599,6 +1653,15 @@
                 ],
                 "parameters": [
                     {
+                        "name": "include",
+                        "in": "query",
+                        "description": "Pass `spoiler` to also get content that is revealed but not released yet; each item has a `release_status`. Left out, only released content is returned. Beta content is never returned.",
+                        "schema": {
+                            "type": "string"
+                        },
+                        "example": "spoiler"
+                    },
+                    {
                         "name": "search",
                         "in": "query",
                         "schema": {
@@ -1662,6 +1725,15 @@
                         "schema": {
                             "type": "string"
                         }
+                    },
+                    {
+                        "name": "include",
+                        "in": "query",
+                        "description": "Pass `spoiler` to also get content that is revealed but not released yet; each item has a `release_status`. Left out, only released content is returned. Beta content is never returned.",
+                        "schema": {
+                            "type": "string"
+                        },
+                        "example": "spoiler"
                     }
                 ],
                 "responses": {
@@ -1677,6 +1749,14 @@
                                         },
                                         "share_code": {
                                             "type": "string"
+                                        },
+                                        "release_status": {
+                                            "type": "string",
+                                            "enum": [
+                                                "released",
+                                                "spoiler",
+                                                "beta"
+                                            ]
                                         },
                                         "faction": {
                                             "type": "string"
@@ -1753,6 +1833,7 @@
                                     "required": [
                                         "name",
                                         "share_code",
+                                        "release_status",
                                         "faction",
                                         "master",
                                         "encounter_size",
@@ -1974,6 +2055,15 @@
                 ],
                 "parameters": [
                     {
+                        "name": "include",
+                        "in": "query",
+                        "description": "Pass `spoiler` to also get content that is revealed but not released yet; each item has a `release_status`. Left out, only released content is returned. Beta content is never returned.",
+                        "schema": {
+                            "type": "string"
+                        },
+                        "example": "spoiler"
+                    },
+                    {
                         "name": "faction",
                         "in": "query",
                         "schema": {
@@ -2031,6 +2121,15 @@
                         "schema": {
                             "type": "string"
                         }
+                    },
+                    {
+                        "name": "include",
+                        "in": "query",
+                        "description": "Pass `spoiler` to also get content that is revealed but not released yet; each item has a `release_status`. Left out, only released content is returned. Beta content is never returned.",
+                        "schema": {
+                            "type": "string"
+                        },
+                        "example": "spoiler"
                     }
                 ],
                 "responses": {
@@ -2258,6 +2357,15 @@
                         "schema": {
                             "type": "string"
                         }
+                    },
+                    {
+                        "name": "include",
+                        "in": "query",
+                        "description": "Pass `spoiler` to also get content that is revealed but not released yet; each item has a `release_status`. Left out, only released content is returned. Beta content is never returned.",
+                        "schema": {
+                            "type": "string"
+                        },
+                        "example": "spoiler"
                     }
                 ],
                 "responses": {
@@ -2440,6 +2548,15 @@
                         "schema": {
                             "type": "string"
                         }
+                    },
+                    {
+                        "name": "include",
+                        "in": "query",
+                        "description": "Pass `spoiler` to also get content that is revealed but not released yet; each item has a `release_status`. Left out, only released content is returned. Beta content is never returned.",
+                        "schema": {
+                            "type": "string"
+                        },
+                        "example": "spoiler"
                     }
                 ],
                 "responses": {
@@ -3056,6 +3173,15 @@
                         "schema": {
                             "type": "string"
                         }
+                    },
+                    {
+                        "name": "include",
+                        "in": "query",
+                        "description": "Pass `spoiler` to also get content that is revealed but not released yet; each item has a `release_status`. Left out, only released content is returned. Beta content is never returned.",
+                        "schema": {
+                            "type": "string"
+                        },
+                        "example": "spoiler"
                     }
                 ],
                 "responses": {
@@ -3238,6 +3364,15 @@
                         "schema": {
                             "type": "string"
                         }
+                    },
+                    {
+                        "name": "include",
+                        "in": "query",
+                        "description": "Pass `spoiler` to also get content that is revealed but not released yet; each item has a `release_status`. Left out, only released content is returned. Beta content is never returned.",
+                        "schema": {
+                            "type": "string"
+                        },
+                        "example": "spoiler"
                     }
                 ],
                 "responses": {
@@ -3324,6 +3459,15 @@
                         "schema": {
                             "type": "string"
                         }
+                    },
+                    {
+                        "name": "include",
+                        "in": "query",
+                        "description": "Pass `spoiler` to also get content that is revealed but not released yet; each item has a `release_status`. Left out, only released content is returned. Beta content is never returned.",
+                        "schema": {
+                            "type": "string"
+                        },
+                        "example": "spoiler"
                     }
                 ],
                 "responses": {
@@ -3506,6 +3650,15 @@
                         "schema": {
                             "type": "integer"
                         }
+                    },
+                    {
+                        "name": "include",
+                        "in": "query",
+                        "description": "Pass `spoiler` to also get content that is revealed but not released yet; each item has a `release_status`. Left out, only released content is returned. Beta content is never returned.",
+                        "schema": {
+                            "type": "string"
+                        },
+                        "example": "spoiler"
                     }
                 ],
                 "responses": {
@@ -8274,6 +8427,15 @@
                         "schema": {
                             "type": "string"
                         }
+                    },
+                    {
+                        "name": "include",
+                        "in": "query",
+                        "description": "Pass `spoiler` to also get content that is revealed but not released yet; each item has a `release_status`. Left out, only released content is returned. Beta content is never returned.",
+                        "schema": {
+                            "type": "string"
+                        },
+                        "example": "spoiler"
                     }
                 ],
                 "responses": {
@@ -8456,6 +8618,15 @@
                         "schema": {
                             "type": "string"
                         }
+                    },
+                    {
+                        "name": "include",
+                        "in": "query",
+                        "description": "Pass `spoiler` to also get content that is revealed but not released yet; each item has a `release_status`. Left out, only released content is returned. Beta content is never returned.",
+                        "schema": {
+                            "type": "string"
+                        },
+                        "example": "spoiler"
                     }
                 ],
                 "responses": {
@@ -8828,6 +8999,15 @@
                         "schema": {
                             "type": "string"
                         }
+                    },
+                    {
+                        "name": "include",
+                        "in": "query",
+                        "description": "Pass `spoiler` to also get content that is revealed but not released yet; each item has a `release_status`. Left out, only released content is returned. Beta content is never returned.",
+                        "schema": {
+                            "type": "string"
+                        },
+                        "example": "spoiler"
                     }
                 ],
                 "responses": {
@@ -9010,6 +9190,15 @@
                         "schema": {
                             "type": "string"
                         }
+                    },
+                    {
+                        "name": "include",
+                        "in": "query",
+                        "description": "Pass `spoiler` to also get content that is revealed but not released yet; each item has a `release_status`. Left out, only released content is returned. Beta content is never returned.",
+                        "schema": {
+                            "type": "string"
+                        },
+                        "example": "spoiler"
                     }
                 ],
                 "responses": {
@@ -9111,6 +9300,15 @@
                         "schema": {
                             "type": "string"
                         }
+                    },
+                    {
+                        "name": "include",
+                        "in": "query",
+                        "description": "Pass `spoiler` to also get content that is revealed but not released yet; each item has a `release_status`. Left out, only released content is returned. Beta content is never returned.",
+                        "schema": {
+                            "type": "string"
+                        },
+                        "example": "spoiler"
                     }
                 ],
                 "responses": {
@@ -9293,6 +9491,15 @@
                         "schema": {
                             "type": "string"
                         }
+                    },
+                    {
+                        "name": "include",
+                        "in": "query",
+                        "description": "Pass `spoiler` to also get content that is revealed but not released yet; each item has a `release_status`. Left out, only released content is returned. Beta content is never returned.",
+                        "schema": {
+                            "type": "string"
+                        },
+                        "example": "spoiler"
                     }
                 ],
                 "responses": {
@@ -9364,6 +9571,14 @@
                     "id": {
                         "type": "integer"
                     },
+                    "release_status": {
+                        "type": "string",
+                        "enum": [
+                            "released",
+                            "spoiler",
+                            "beta"
+                        ]
+                    },
                     "game_mode_type": {
                         "type": "string",
                         "enum": [
@@ -9410,6 +9625,7 @@
                 },
                 "required": [
                     "id",
+                    "release_status",
                     "game_mode_type",
                     "game_mode_type_label",
                     "name",
@@ -9427,6 +9643,14 @@
                 "properties": {
                     "id": {
                         "type": "integer"
+                    },
+                    "release_status": {
+                        "type": "string",
+                        "enum": [
+                            "released",
+                            "spoiler",
+                            "beta"
+                        ]
                     },
                     "game_mode_type": {
                         "type": "string",
@@ -9546,6 +9770,7 @@
                 },
                 "required": [
                     "id",
+                    "release_status",
                     "game_mode_type",
                     "game_mode_type_label",
                     "name",
@@ -10468,8 +10693,13 @@
                     "is_unhirable": {
                         "type": "boolean"
                     },
-                    "is_beta": {
-                        "type": "boolean"
+                    "release_status": {
+                        "type": "string",
+                        "enum": [
+                            "released",
+                            "spoiler",
+                            "beta"
+                        ]
                     },
                     "has_totem_id": {
                         "type": [
@@ -10561,7 +10791,7 @@
                     "summon_target_number",
                     "generates_stone",
                     "is_unhirable",
-                    "is_beta",
+                    "release_status",
                     "has_totem_id"
                 ],
                 "title": "CharacterResource"
@@ -10645,6 +10875,14 @@
                     "id": {
                         "type": "integer"
                     },
+                    "release_status": {
+                        "type": "string",
+                        "enum": [
+                            "released",
+                            "spoiler",
+                            "beta"
+                        ]
+                    },
                     "game_mode_type": {
                         "type": "string",
                         "enum": [
@@ -10679,6 +10917,7 @@
                 },
                 "required": [
                     "id",
+                    "release_status",
                     "game_mode_type",
                     "game_mode_type_label",
                     "name",
@@ -10916,6 +11155,14 @@
                     "id": {
                         "type": "integer"
                     },
+                    "release_status": {
+                        "type": "string",
+                        "enum": [
+                            "released",
+                            "spoiler",
+                            "beta"
+                        ]
+                    },
                     "name": {
                         "type": "string"
                     },
@@ -10952,6 +11199,7 @@
                 },
                 "required": [
                     "id",
+                    "release_status",
                     "name",
                     "slug",
                     "description",
@@ -10966,6 +11214,14 @@
                 "properties": {
                     "id": {
                         "type": "integer"
+                    },
+                    "release_status": {
+                        "type": "string",
+                        "enum": [
+                            "released",
+                            "spoiler",
+                            "beta"
+                        ]
                     },
                     "name": {
                         "type": [
@@ -11006,6 +11262,7 @@
                 },
                 "required": [
                     "id",
+                    "release_status",
                     "name",
                     "title",
                     "display_name",
@@ -11500,6 +11757,14 @@
                     "id": {
                         "type": "integer"
                     },
+                    "release_status": {
+                        "type": "string",
+                        "enum": [
+                            "released",
+                            "spoiler",
+                            "beta"
+                        ]
+                    },
                     "name": {
                         "type": "string"
                     },
@@ -11515,6 +11780,7 @@
                 },
                 "required": [
                     "id",
+                    "release_status",
                     "name",
                     "slug",
                     "description"
@@ -11615,6 +11881,14 @@
                     "id": {
                         "type": "integer"
                     },
+                    "release_status": {
+                        "type": "string",
+                        "enum": [
+                            "released",
+                            "spoiler",
+                            "beta"
+                        ]
+                    },
                     "name": {
                         "type": "string"
                     },
@@ -11648,6 +11922,7 @@
                 },
                 "required": [
                     "id",
+                    "release_status",
                     "name",
                     "slug",
                     "suits",
@@ -11908,6 +12183,14 @@
                     "id": {
                         "type": "integer"
                     },
+                    "release_status": {
+                        "type": "string",
+                        "enum": [
+                            "released",
+                            "spoiler",
+                            "beta"
+                        ]
+                    },
                     "game_mode_type": {
                         "type": "string",
                         "enum": [
@@ -12075,6 +12358,7 @@
                 },
                 "required": [
                     "id",
+                    "release_status",
                     "game_mode_type",
                     "game_mode_type_label",
                     "name",

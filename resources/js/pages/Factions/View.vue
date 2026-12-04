@@ -580,6 +580,7 @@ onMounted(() => {
                                         :miniature="character.standard_miniatures[0]"
                                         :character-slug="character.slug"
                                         :character-status="character.release_status"
+                                        veil-spoilers
                                         :all-miniature-ids="character.standard_miniatures.map((m: any) => m.id)"
                                     />
                                 </div>

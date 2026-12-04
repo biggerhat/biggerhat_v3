@@ -1,6 +1,6 @@
 # Release status: Spoiler and Beta content
 
-Status: **PR 1 (foundation) built on branch `release-status-foundation`**; PRs 2-6 not started (2026-12-03).
+Status: **PR 1 (foundation, #371) and PR 2 (admin) built**; PRs 3-6 not started (2026-12-03).
 
 ## Goal
 
@@ -130,6 +130,8 @@ the scope off). Public stats, leaderboards and logged-game aggregates exclude ga
 **Campaign mode**: out of scope. It has its own catalogs and access flag.
 
 ## Promotion in admin
+
+**Built in PR 2** as one generic controller rather than per-resource routes: `ReleaseStatusAdminController` at `/admin/release-status` (a list of everything not yet released with filters and bulk promote; `POST /{type}/{id}` for one item; `GET /{type}/{id}/dependencies`). `ReleaseStatusTransitioner` does the locked, logged change and fires `ReleaseStatusChanged`; `ReleaseDependencies` finds what a Character or Action brings along; `ReleaseContent` is the registry of the nine types. Each admin form carries `ReleaseStatusField.vue`: a starting-status select on create, and the status with its allowed moves (and withdraw for super admins) on edit. Creating as Beta or Spoiler needs `manage_release_status`; without it, new items are Released as before, so **grant `manage_release_status` to the content-editor role** when deploying. The status column on each admin index page was not added.
 
 - Admin forms for the nine resources show a read-only status badge and a **Release status** panel (current status, allowed next steps, `released_at`). Status is
   **not** in the normal update FormRequest, so a plain edit cannot change it.

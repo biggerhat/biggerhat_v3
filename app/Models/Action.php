@@ -4,6 +4,7 @@ namespace App\Models;
 
 use App\Enums\GameModeTypeEnum;
 use App\Models\Concerns\HasReleaseStatus;
+use App\Models\Contracts\ReleaseStatusContent;
 use App\Traits\HasEffects;
 use App\Traits\HasGameModeType;
 use App\Traits\UsesSelectOptionsScope;
@@ -17,7 +18,7 @@ use Illuminate\Support\Str;
 /**
  * @mixin IdeHelperAction
  */
-class Action extends Model
+class Action extends Model implements ReleaseStatusContent
 {
     use HasEffects;
 

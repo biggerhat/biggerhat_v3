@@ -6,6 +6,7 @@ use App\Enums\Campaign\CrewCardBorrowExclusionEnum;
 use App\Enums\CrewUpgradeRestrictionEnum;
 use App\Enums\FactionEnum;
 use App\Enums\GameModeTypeEnum;
+use App\Http\Requests\Admin\Concerns\AcceptsInitialReleaseStatus;
 use App\Models\Character;
 use App\Models\Keyword;
 use App\Models\Marker;
@@ -16,6 +17,8 @@ use Illuminate\Validation\Rule;
 
 class CrewRequest extends FormRequest
 {
+    use AcceptsInitialReleaseStatus;
+
     /**
      * Route middleware (permission:edit_*) gates access; this request only validates.
      */
@@ -30,6 +33,7 @@ class CrewRequest extends FormRequest
     public function rules(): array
     {
         return [
+            ...$this->initialReleaseStatusRules(),
             'name' => ['nullable', 'string', 'max:255'],
             'game_mode_type' => ['required', 'string', Rule::enum(GameModeTypeEnum::class)],
             'faction' => ['nullable', 'string', Rule::enum(FactionEnum::class)],

@@ -102,6 +102,7 @@ class AdminNav
                     ['key' => 'game_data_markers', 'title' => 'Markers', 'href' => route('admin.markers.index'), 'icon' => 'Radius', 'permission' => 'view_marker', 'external' => false, 'count' => null],
                     ['key' => 'game_data_schemes', 'title' => 'Schemes', 'href' => route('admin.schemes.index'), 'icon' => 'BookOpen', 'permission' => 'view_scheme', 'external' => false, 'count' => null],
                     ['key' => 'game_data_strategies', 'title' => 'Strategies', 'href' => route('admin.strategies.index'), 'icon' => 'BookOpen', 'permission' => 'view_strategy', 'external' => false, 'count' => null],
+                    ['key' => 'game_data_release_status', 'title' => 'Release Status', 'href' => route('admin.release_status.index'), 'icon' => 'ArrowUpCircle', 'permission' => 'manage_release_status', 'external' => false, 'count' => null],
                     ['key' => 'game_data_bonanza_loot_cards', 'title' => 'Bonanza Loot Cards', 'href' => route('admin.loot_cards.index'), 'icon' => 'Coins', 'permission' => 'super_admin', 'external' => false, 'count' => null],
                 ],
             ],

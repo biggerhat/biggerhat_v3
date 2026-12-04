@@ -3,12 +3,15 @@
 namespace App\Http\Requests\Admin;
 
 use App\Enums\SculptVersionEnum;
+use App\Http\Requests\Admin\Concerns\AcceptsInitialReleaseStatus;
 use App\Models\Character;
 use Illuminate\Foundation\Http\FormRequest;
 use Illuminate\Validation\Rule;
 
 class MiniatureRequest extends FormRequest
 {
+    use AcceptsInitialReleaseStatus;
+
     /**
      * Route middleware (permission:edit_*) gates access; this request only validates.
      */
@@ -23,6 +26,7 @@ class MiniatureRequest extends FormRequest
     public function rules(): array
     {
         return [
+            ...$this->initialReleaseStatusRules(),
             'name' => ['nullable', 'string', 'max:255'],
             'title' => ['nullable', 'string', 'max:255'],
             'character_id' => ['required', 'integer', Rule::exists(Character::class, 'id')],

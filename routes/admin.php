@@ -45,6 +45,7 @@ use App\Http\Controllers\Admin\NewsCategoryAdminController;
 use App\Http\Controllers\Admin\NewsPostAdminController;
 use App\Http\Controllers\Admin\PackageAdminController;
 use App\Http\Controllers\Admin\PodLinkAdminController;
+use App\Http\Controllers\Admin\ReleaseStatusAdminController;
 use App\Http\Controllers\Admin\RoleAdminController;
 use App\Http\Controllers\Admin\ScheduleAdminController;
 use App\Http\Controllers\Admin\SchemeAdminController;
@@ -71,6 +72,7 @@ use App\Http\Controllers\TOS\Admin\StratagemAdminController as TosStratagemAdmin
 use App\Http\Controllers\TOS\Admin\TriggerAdminController as TosTriggerAdminController;
 use App\Http\Controllers\TOS\Admin\UnitAdminController as TosUnitAdminController;
 use App\Http\Middleware\WrapAdminWritesInTransaction;
+use App\Support\ReleaseStatus\ReleaseContent;
 use Illuminate\Support\Facades\Route;
 
 Route::prefix('admin')->middleware(['auth', 'verified', 'admin.any', WrapAdminWritesInTransaction::class])->name('admin.')->group(function () {
@@ -197,6 +199,14 @@ Route::prefix('admin')->middleware(['auth', 'verified', 'admin.any', WrapAdminWr
             Route::delete('/{announcement}', 'destroy')->name('delete');
         });
     });
+
+    Route::controller(ReleaseStatusAdminController::class)->prefix('release-status')->name('release_status.')
+        ->middleware('permission:manage_release_status')->group(function () {
+            Route::get('/', 'index')->name('index');
+            Route::post('/bulk', 'bulk')->name('bulk');
+            Route::get('/{type}/{id}/dependencies', 'dependencies')->name('dependencies')->whereNumber('id')->where('type', implode('|', ReleaseContent::keys()));
+            Route::post('/{type}/{id}', 'update')->name('update')->whereNumber('id')->where('type', implode('|', ReleaseContent::keys()));
+        });
 
     Route::controller(KeywordAdminController::class)->prefix('keywords')->name('keywords.')->group(function () {
         Route::get('/', 'index')->name('index')->middleware('permission:view_keyword');

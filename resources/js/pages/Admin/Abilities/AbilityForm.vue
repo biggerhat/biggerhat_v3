@@ -1,4 +1,5 @@
 <script setup lang="ts">
+import ReleaseStatusField from '@/components/ReleaseStatusField.vue';
 import InputError from '@/components/InputError.vue';
 import SearchableMultiselect from '@/components/SearchableMultiselect.vue';
 import { Button } from '@/components/ui/button';
@@ -58,6 +59,7 @@ const props = defineProps({
 });
 
 const formInfo = ref({
+    release_status: 'released',
     effects: [] as any[],
     game_mode_type: 'standard',
     name: null,
@@ -98,6 +100,7 @@ onMounted(() => {
             <CardContent>
                 <form>
                     <div class="grid w-full items-center gap-4">
+                        <ReleaseStatusField v-model="formInfo.release_status" type="ability" :item="ability" />
                         <div class="flex flex-col space-y-1.5">
                             <Label for="game_mode_type">Game Mode</Label>
                             <Select id="game_mode_type" v-model="formInfo.game_mode_type">

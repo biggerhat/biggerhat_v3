@@ -6,6 +6,7 @@ use App\Enums\FactionEnum;
 use App\Enums\GameModeTypeEnum;
 use App\Enums\UpgradeLimitationEnum;
 use App\Enums\UpgradeTypeEnum;
+use App\Http\Requests\Admin\Concerns\AcceptsInitialReleaseStatus;
 use App\Models\Ability;
 use App\Models\Action;
 use App\Models\Character;
@@ -19,6 +20,8 @@ use Illuminate\Validation\Rule;
 
 class UpgradeRequest extends FormRequest
 {
+    use AcceptsInitialReleaseStatus;
+
     /**
      * Route middleware (permission:edit_*) gates access; this request only validates.
      */
@@ -33,6 +36,7 @@ class UpgradeRequest extends FormRequest
     public function rules(): array
     {
         return [
+            ...$this->initialReleaseStatusRules(),
             'name' => ['nullable', 'string', 'max:255'],
             'game_mode_type' => ['required', 'string', Rule::enum(GameModeTypeEnum::class)],
             'faction' => ['nullable', 'string', Rule::enum(FactionEnum::class)],

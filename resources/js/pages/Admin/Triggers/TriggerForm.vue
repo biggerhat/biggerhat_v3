@@ -1,4 +1,5 @@
 <script setup lang="ts">
+import ReleaseStatusField from '@/components/ReleaseStatusField.vue';
 import InputError from '@/components/InputError.vue';
 import { Button } from '@/components/ui/button';
 import { Card, CardContent, CardDescription, CardFooter, CardHeader, CardTitle } from '@/components/ui/card';
@@ -42,6 +43,7 @@ const props = defineProps({
 });
 
 const formInfo = ref({
+    release_status: 'released',
     effects: [] as any[],
     name: null,
     suits: null,
@@ -75,6 +77,7 @@ onMounted(() => {
             <CardContent>
                 <form>
                     <div class="grid w-full items-center gap-4">
+                        <ReleaseStatusField v-model="formInfo.release_status" type="trigger" :item="trigger" />
                         <div class="flex flex-col space-y-1.5">
                             <Label for="game_mode_type">Game Mode</Label>
                             <Select id="game_mode_type" v-model="formInfo.game_mode_type">

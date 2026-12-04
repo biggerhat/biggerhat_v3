@@ -1,4 +1,5 @@
 <script setup lang="ts">
+import ReleaseStatusField from '@/components/ReleaseStatusField.vue';
 import InputError from '@/components/InputError.vue';
 import { Button } from '@/components/ui/button';
 import { Card, CardContent, CardDescription, CardFooter, CardHeader, CardTitle } from '@/components/ui/card';
@@ -34,6 +35,7 @@ const props = defineProps({
 });
 
 const formInfo = ref({
+    release_status: 'released',
     name: null,
     title: null,
     character_id: null,
@@ -67,6 +69,7 @@ onMounted(() => {
             <CardContent>
                 <form>
                     <div class="grid w-full items-center gap-4">
+                        <ReleaseStatusField v-model="formInfo.release_status" type="miniature" :item="miniature" />
                         <div class="flex flex-col space-y-1.5">
                             <Label for="name">Name (Optional)</Label>
                             <span class="text-xs text-red-700 dark:text-red-400">Leave Blank If Normal Sculpt Or No Alternate Name</span>

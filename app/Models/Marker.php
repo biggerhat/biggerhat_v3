@@ -3,6 +3,7 @@
 namespace App\Models;
 
 use App\Models\Concerns\HasReleaseStatus;
+use App\Models\Contracts\ReleaseStatusContent;
 use App\Traits\UsesCharacters;
 use App\Traits\UsesSelectOptionsScope;
 use App\Traits\UsesSlugName;
@@ -15,7 +16,7 @@ use Illuminate\Database\Eloquent\Relations\BelongsToMany;
 /**
  * @mixin IdeHelperMarker
  */
-class Marker extends Model
+class Marker extends Model implements ReleaseStatusContent
 {
     /** @use HasFactory<\Database\Factories\MarkerFactory> */
     use HasFactory;

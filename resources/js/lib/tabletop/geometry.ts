@@ -111,6 +111,8 @@ export interface Token {
     under?: boolean;
     /** A Strategy marker (p.46): a model may move through it but may not end a move on it. */
     strategy?: boolean;
+    /** What each side has counted on a Strategy marker (Voting): side A, then side B. */
+    counts?: [number, number];
     /** Terrain traits this model is unaffected by (p.57): blocking, concealing and dense are about the sight lines it draws; hazardous, severe and impassable about how it moves. */
     ignores?: string[];
     /** What its card lets the board offer: terrain ignored for one action, and areas it creates (resolved on the server when the model is added). */
@@ -977,7 +979,21 @@ export interface MarkerOption {
     base_mm: number;
     /** A Strategy marker (p.46). */
     strategy?: boolean;
+    /** Not held to five of a kind: Strategy markers and Scheme markers. */
+    unlimited?: boolean;
 }
+
+/**
+ * Where a marker comes in the list when nothing has been typed: the ones a game calls for first (the strategy's, schemes, Remains), then the
+ * rest. Typing a search puts names that start with it first instead.
+ */
+const markerRank = (o: MarkerOption): number => {
+    if (o.strategy) return 0;
+    const name = o.name.toLowerCase();
+    if (name.includes('scheme')) return 1;
+    if (name.includes('remains')) return 2;
+    return 3;
+};
 
 /** Search the marker list: every word typed must appear in the name, in any order, ignoring case. Names starting with the text come first. */
 export function searchMarkers(options: MarkerOption[], query: string, limit = 12): MarkerOption[] {
@@ -985,7 +1001,7 @@ export function searchMarkers(options: MarkerOption[], query: string, limit = 12
     const hits = options.filter((o) => words.every((w) => o.name.toLowerCase().includes(w)));
     const first = query.trim().toLowerCase();
     return hits
-        .map((o) => ({ o, rank: o.name.toLowerCase().startsWith(first) ? 0 : 1 }))
+        .map((o) => ({ o, rank: first ? (o.name.toLowerCase().startsWith(first) ? 0 : 1) : markerRank(o) }))
         .sort((a, b) => a.rank - b.rank || a.o.name.localeCompare(b.o.name))
         .slice(0, limit)
         .map((x) => x.o);

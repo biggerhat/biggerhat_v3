@@ -45,10 +45,12 @@ import { computed, onMounted, onUnmounted, ref, watch } from 'vue';
 interface PlacedMarker {
     id: string;
     marker_id: number;
-    /** The slot of the player who placed it: only they move or pick it up. */
+    /** The slot of the player who placed it: only they move or pick it up. 0 is neutral: a Strategy marker nobody has taken yet. */
     owner: number;
     x: number;
     y: number;
+    /** A Strategy marker: what each player has counted on it (Voting), slot 1 then slot 2. */
+    counts?: [number, number];
 }
 
 /** An aura a player has shown to the other player, as saved with the game. */
@@ -919,14 +921,20 @@ const markerTokens = computed<Token[]>(() =>
         return {
             id: pm.id,
             name: option?.name ?? 'Marker',
-            side: pm.owner === 2 ? 'b' : 'a',
+            side: pm.owner === 2 ? 'b' : pm.owner === 1 ? 'a' : 'n',
             baseMm: option?.base_mm ?? 30,
             x: pm.x,
             y: pm.y,
             marker: true,
             markerId: pm.marker_id,
             strategy: option?.strategy || undefined,
-            locked: props.read_only || viewing.value || !playerFor(pm.owner)?.mine,
+            counts: option?.strategy ? (pm.counts ?? [0, 0]) : undefined,
+            // a Strategy marker is shared: either player may move or turn it over
+            locked:
+                props.read_only ||
+                viewing.value ||
+                (!option?.strategy && !playerFor(pm.owner)?.mine) ||
+                (!!option?.strategy && !props.players.some((p) => p.mine)),
         };
     }),
 );
@@ -1060,7 +1068,10 @@ function terrainChanged(pieces: TerrainPiece[]) {
 }
 
 /** One request per change: upsert some markers and/or remove some. The server merges, so the other player's edits are kept. */
-function saveMarkers(change: { upsert?: { id: string; marker_id: number; owner: number; x: number; y: number }[]; remove?: string[] }) {
+function saveMarkers(change: {
+    upsert?: { id: string; marker_id: number; owner: number; x: number; y: number; counts?: [number, number] }[];
+    remove?: string[];
+}) {
     router.put(route('games.board.markers', props.game.uuid), JSON.parse(JSON.stringify(change)), {
         preserveScroll: true,
         preserveState: true,
@@ -1069,8 +1080,8 @@ function saveMarkers(change: { upsert?: { id: string; marker_id: number; owner: 
     });
 }
 
-function addMarker(m: { markerId: number; side: 'a' | 'b'; x: number; y: number }) {
-    const owner = m.side === 'a' ? 1 : 2;
+function addMarker(m: { markerId: number; side: 'a' | 'b' | 'n'; x: number; y: number }) {
+    const owner = m.side === 'a' ? 1 : m.side === 'b' ? 2 : 0;
     const id = `m${Date.now().toString(36)}${Math.floor(Math.random() * 1296).toString(36)}`;
     placed.value = [...placed.value, { id, marker_id: m.markerId, owner, x: m.x, y: m.y }];
     saveMarkers({ upsert: [{ id, marker_id: m.markerId, owner, x: m.x, y: m.y }] });
@@ -1109,6 +1120,20 @@ function removeToken(id: string) {
  */
 const pendingMoves = new Map<string, Token>();
 let movesTimer: ReturnType<typeof setTimeout> | null = null;
+/** A Strategy marker turned over or counted on: saved at once, for both players. */
+function markerChanged(id: string, change: { side?: 'a' | 'b' | 'n'; counts?: [number, number] }) {
+    const pm = placed.value.find((m) => m.id === id);
+    if (!pm) return;
+    const next: PlacedMarker = {
+        ...pm,
+        ...(change.side ? { owner: change.side === 'a' ? 1 : change.side === 'b' ? 2 : 0 } : {}),
+        ...(change.counts ? { counts: change.counts } : {}),
+    };
+    placed.value = placed.value.map((m) => (m.id === id ? next : m));
+    saveMarkers({
+        upsert: [{ id, marker_id: pm.marker_id, owner: next.owner, x: next.x, y: next.y, ...(next.counts ? { counts: next.counts } : {}) }],
+    });
+}
 function moved(t: Token) {
     pendingMoves.set(t.id, { ...t });
     if (!movesTimer) movesTimer = setTimeout(flushMoves, 40);
@@ -1124,7 +1149,16 @@ function flushMoves() {
             const t = markers.find((m) => m.id === pm.id);
             return t ? { ...pm, x: t.x, y: t.y } : pm;
         });
-        saveMarkers({ upsert: markers.map((t) => ({ id: t.id, marker_id: t.markerId!, owner: t.side === 'b' ? 2 : 1, x: t.x, y: t.y })) });
+        saveMarkers({
+            upsert: markers.map((t) => ({
+                id: t.id,
+                marker_id: t.markerId!,
+                owner: t.side === 'b' ? 2 : t.side === 'a' ? 1 : 0,
+                x: t.x,
+                y: t.y,
+                ...(t.counts ? { counts: t.counts } : {}),
+            })),
+        });
     }
     if (!models.length) return;
     router.put(
@@ -1311,6 +1345,7 @@ onUnmounted(() => {
             :terrain-images="terrain_images"
             @table-image-changed="tableImageChanged"
             @add-marker="addMarker"
+            @marker-change="markerChanged"
             @remove="removeToken"
             @terrain-changed="terrainChanged"
             :storage-key="game.uuid"

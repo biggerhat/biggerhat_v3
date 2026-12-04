@@ -227,7 +227,9 @@ const props = withDefaults(
 const emit = defineEmits<{
     moved: [token: Token];
     add: [token: Omit<Token, 'id'>];
-    addMarker: [marker: { markerId: number; name: string; baseMm: number; side: 'a' | 'b'; x: number; y: number }];
+    addMarker: [marker: { markerId: number; name: string; baseMm: number; side: 'a' | 'b' | 'n'; x: number; y: number }];
+    /** A Strategy marker turned over to a side (or back to neutral), or its counts changed. */
+    markerChange: [id: string, change: { side?: 'a' | 'b' | 'n'; counts?: [number, number] }];
     remove: [id: string];
     reset: [];
     terrainChanged: [pieces: TerrainPiece[]];
@@ -2671,13 +2673,30 @@ const markersUsed = computed(() => {
 });
 const markersOut = (side: 'a' | 'b') => props.tokens.filter((t) => t.marker && t.side === side).length;
 function placeMarker(m: MarkerOption) {
-    if ((markersUsed.value[m.id] ?? 0) >= MARKERS_PER_KIND) return;
+    if (!m.unlimited && (markersUsed.value[m.id] ?? 0) >= MARKERS_PER_KIND) return;
     // Fan new markers out a little so several added in a row do not sit exactly on top of each other.
     const nudge = (tokens.value.filter((t) => t.marker).length % 6) * 1.2;
     const at = clampToTable({ baseMm: m.base_mm, x: view.value.x + view.value.w / 2 + nudge, y: view.value.y + view.value.w / 2 + nudge });
-    emit('addMarker', { markerId: m.id, name: m.name, baseMm: m.base_mm, side: markerSide.value, ...at });
+    // a Strategy marker belongs to neither side until one takes it
+    emit('addMarker', { markerId: m.id, name: m.name, baseMm: m.base_mm, side: m.strategy ? 'n' : markerSide.value, ...at });
     note.value = `${m.name} added (${m.base_mm} mm base). Drag it into place.`;
     markerDialog.value = false;
+}
+/** Turn a Strategy marker over to a side, or count on it. The sandbox applies it here; a game saves it and sends it back. */
+function changeMarker(t: Token, change: { side?: 'a' | 'b' | 'n'; counts?: [number, number] }) {
+    const token = tokens.value.find((x) => x.id === t.id);
+    if (!token || !token.marker || props.readOnly) return;
+    if (change.side) token.side = change.side;
+    if (change.counts) token.counts = change.counts;
+    emit('markerChange', token.id, change);
+    note.value = change.side
+        ? `${token.name} is now ${change.side === 'n' ? 'neutral' : `${sideColourName(change.side)} (${props.sideNames[change.side]})`}.`
+        : `${token.name}: ${token.counts?.[0] ?? 0} for ${props.sideNames.a}, ${token.counts?.[1] ?? 0} for ${props.sideNames.b}.`;
+}
+function countMarker(t: Token, index: 0 | 1 | number, by: number) {
+    const now: [number, number] = [t.counts?.[0] ?? 0, t.counts?.[1] ?? 0];
+    now[index] = Math.min(99, Math.max(0, now[index] + by));
+    changeMarker(t, { counts: now });
 }
 function removeSelected() {
     if (selectedId.value) emit('remove', selectedId.value);
@@ -2708,7 +2727,7 @@ const fmt = (n: number) => (Math.round(n * 10) / 10).toString();
 
 <template>
     <div class="grid grid-cols-[minmax(0,1fr)] gap-4 lg:grid-cols-[minmax(0,1fr)_20rem] xl:grid-cols-[minmax(0,1fr)_22rem]">
-        <!-- on a wide screen the table stays in view while the side column scrolls, so the list and the options never leave it behind -->
+        <!-- on a wide screen the table stays in view while the page scrolls, and the side column has a scroll of its own -->
         <div class="group/board lg:sticky lg:top-4 lg:self-start" data-testid="board-column">
             <div class="mb-2 flex flex-wrap items-center gap-2 rounded-md border p-2" role="toolbar" aria-label="Board tools" data-testid="board-bar">
                 <template v-if="activeTab === 'move'">
@@ -3319,6 +3338,38 @@ const fmt = (n: number) => (Math.round(n * 10) / 10).toString();
                         >
                             {{ tokenLabel(t) }}{{ elevationOf(t) > 0 ? `+${elevationOf(t)}` : '' }}
                         </text>
+                        <g v-if="t.marker && t.counts && (t.counts[0] || t.counts[1])" pointer-events="none" :data-testid="`counts-${t.id}`">
+                            <rect
+                                :x="t.x - 1.05"
+                                :y="t.y + baseRadius(t.baseMm) + 0.1"
+                                width="2.1"
+                                height="0.95"
+                                rx="0.25"
+                                fill="hsl(var(--background))"
+                                stroke="hsl(var(--foreground) / 0.6)"
+                                stroke-width="0.06"
+                            />
+                            <text
+                                :x="t.x - 0.5"
+                                :y="t.y + baseRadius(t.baseMm) + 0.82"
+                                text-anchor="middle"
+                                font-size="0.62"
+                                font-weight="700"
+                                :fill="sideColour('a')"
+                            >
+                                {{ t.counts[0] }}
+                            </text>
+                            <text
+                                :x="t.x + 0.5"
+                                :y="t.y + baseRadius(t.baseMm) + 0.82"
+                                text-anchor="middle"
+                                font-size="0.62"
+                                font-weight="700"
+                                :fill="sideColour('b')"
+                            >
+                                {{ t.counts[1] }}
+                            </text>
+                        </g>
                         <text
                             v-if="healthNumber(t) !== null"
                             :x="t.x"
@@ -3661,8 +3712,9 @@ const fmt = (n: number) => (Math.round(n * 10) / 10).toString();
             </div>
         </div>
 
+        <!-- on a wide screen the column scrolls by itself, like the menu on the left, so the page does not jump when a model is chosen and its row can be brought into view -->
         <div
-            class="space-y-4 max-lg:pb-24 max-lg:[&_button]:min-h-11 max-lg:[&_input:not([type=checkbox])]:min-h-11 max-lg:[&_select]:min-h-11"
+            class="space-y-4 max-lg:pb-24 lg:sticky lg:top-4 lg:max-h-[calc(100dvh-2rem)] lg:self-start lg:overflow-y-auto lg:overscroll-contain lg:pr-1 max-lg:[&_button]:min-h-11 max-lg:[&_input:not([type=checkbox])]:min-h-11 max-lg:[&_select]:min-h-11"
             data-testid="side-column"
         >
             <a
@@ -4448,8 +4500,56 @@ const fmt = (n: number) => (Math.round(n * 10) / 10).toString();
                                 </p>
                             </div>
                             <p v-if="selected.marker && selected.strategy" class="mt-1 text-xs text-muted-foreground" data-testid="strategy-note">
-                                Strategy marker: neutral to every crew. A model may move through it but not end a move on it.
+                                Strategy marker: it starts neutral and either player can turn it over. A model may move through it but not end a move
+                                on it.
                             </p>
+                            <div v-if="selected.marker && selected.strategy && !readOnly" class="mt-2 space-y-2" data-testid="strategy-controls">
+                                <div class="flex flex-wrap items-center gap-1" role="group" aria-label="Who the marker is aligned to">
+                                    <span class="mr-1 text-xs text-muted-foreground">Aligned to</span>
+                                    <Button
+                                        v-for="o in [
+                                            { side: 'n' as const, label: 'Neutral' },
+                                            { side: 'a' as const, label: `${sideColourName('a')} (${sideNames.a})` },
+                                            { side: 'b' as const, label: `${sideColourName('b')} (${sideNames.b})` },
+                                        ]"
+                                        :key="o.side"
+                                        size="sm"
+                                        :variant="selected.side === o.side ? 'default' : 'outline'"
+                                        :aria-pressed="selected.side === o.side"
+                                        :data-testid="`strategy-align-${o.side}`"
+                                        @click="changeMarker(selected, { side: o.side })"
+                                    >
+                                        {{ o.label }}
+                                    </Button>
+                                </div>
+                                <div class="space-y-1" data-testid="strategy-counts">
+                                    <div v-for="(side, i) in ['a', 'b'] as const" :key="side" class="flex items-center gap-2 text-sm">
+                                        <span class="min-w-0 flex-1 truncate">{{ sideColourName(side) }} ({{ sideNames[side] }})</span>
+                                        <Button
+                                            size="icon"
+                                            variant="outline"
+                                            class="size-8"
+                                            :aria-label="`One less for ${sideNames[side]}`"
+                                            :disabled="(selected.counts?.[i] ?? 0) <= 0"
+                                            :data-testid="`strategy-count-down-${side}`"
+                                            @click="countMarker(selected, i, -1)"
+                                            ><Minus class="size-4"
+                                        /></Button>
+                                        <span class="w-6 text-center font-semibold tabular-nums" :data-testid="`strategy-count-${side}`">{{
+                                            selected.counts?.[i] ?? 0
+                                        }}</span>
+                                        <Button
+                                            size="icon"
+                                            variant="outline"
+                                            class="size-8"
+                                            :aria-label="`One more for ${sideNames[side]}`"
+                                            :data-testid="`strategy-count-up-${side}`"
+                                            @click="countMarker(selected, i, 1)"
+                                            ><Plus class="size-4"
+                                        /></Button>
+                                    </div>
+                                </div>
+                            </div>
                             <p
                                 v-if="!selected.marker || (schemeSlot(selected) !== null && !selected.locked)"
                                 class="mt-3 text-2xs font-semibold uppercase tracking-wide text-muted-foreground"
@@ -4929,7 +5029,7 @@ const fmt = (n: number) => (Math.round(n * 10) / 10).toString();
                 @remove="removeModelToken"
             />
             <Dialog v-if="characterSearchUrl" v-model:open="characterDialog">
-                <DialogContent class="max-w-md" data-testid="character-dialog">
+                <DialogContent class="max-h-[90dvh] max-w-md overflow-y-auto" data-testid="character-dialog">
                     <DialogHeader>
                         <DialogTitle>{{ replacing ? 'Replace with another character' : 'Add a character' }}</DialogTitle>
                         <DialogDescription>Puts the card on the table at its real base size, with its Sz and Sp.</DialogDescription>
@@ -4946,7 +5046,7 @@ const fmt = (n: number) => (Math.round(n * 10) / 10).toString();
                 </DialogContent>
             </Dialog>
             <Dialog v-model:open="markerDialog">
-                <DialogContent class="max-w-md" data-testid="marker-dialog">
+                <DialogContent class="max-h-[90dvh] max-w-md overflow-y-auto" data-testid="marker-dialog">
                     <DialogHeader>
                         <DialogTitle>Add a marker</DialogTitle>
                         <DialogDescription>

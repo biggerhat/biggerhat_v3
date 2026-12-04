@@ -1098,6 +1098,22 @@ test('a walk across severe, hazardous and impassable terrain says what it met an
     assert.ok(Math.abs(path.severe - 2 * across.severe) < 0.3);
 });
 
+test('the marker list opens with what a game calls for: strategy, scheme and remains first', () => {
+    const list = [
+        { id: 1, name: 'Blast', base_mm: 30 },
+        { id: 2, name: 'Scheme Marker', base_mm: 30 },
+        { id: 3, name: 'Remains', base_mm: 30 },
+        { id: 4, name: 'Turf War Marker', base_mm: 50, strategy: true },
+        { id: 5, name: 'Corpse', base_mm: 30 },
+    ];
+    assert.deepEqual(
+        searchMarkers(list, '', 10).map((o) => o.id),
+        [4, 2, 3, 1, 5],
+    );
+    // a search still ranks by the text typed
+    assert.equal(searchMarkers(list, 'bl')[0].id, 1);
+});
+
 test('the nearest legal spot leaves a little room, and can be held to a zone', () => {
     const r = mmToInches(30) / 2;
     const a = man('a', 'a', 10, 10, 2);

@@ -22,6 +22,8 @@ import { useToast } from '@/composables/useToast';
 import {
     TABLE_SIZE,
     baseInsideZone,
+    nearestLegalSpot,
+    overlapProblems,
     baseRadius,
     deploymentZones,
     type Aura,
@@ -43,10 +45,12 @@ import { computed, onMounted, onUnmounted, ref, watch } from 'vue';
 interface PlacedMarker {
     id: string;
     marker_id: number;
-    /** The slot of the player who placed it: only they move or pick it up. */
+    /** The slot of the player who placed it: only they move or pick it up. 0 is neutral: a Strategy marker nobody has taken yet. */
     owner: number;
     x: number;
     y: number;
+    /** A Strategy marker: what each player has counted on it (Voting), slot 1 then slot 2. */
+    counts?: [number, number];
 }
 
 /** An aura a player has shown to the other player, as saved with the game. */
@@ -146,6 +150,8 @@ const props = defineProps<{
     placed_markers: PlacedMarker[];
     shared_auras: SharedAura[];
     token_options: { id: number; name: string }[];
+    /** Tokens to offer first: those on the two crew cards and the strategy's. */
+    reference_token_ids?: number[];
     deployment_variant: number;
     /** The deployment step (a tabletop game between crew and scheme): whose turn, what is being placed; null at any other time. */
     deploy?: DeployState | null;
@@ -917,14 +923,20 @@ const markerTokens = computed<Token[]>(() =>
         return {
             id: pm.id,
             name: option?.name ?? 'Marker',
-            side: pm.owner === 2 ? 'b' : 'a',
+            side: pm.owner === 2 ? 'b' : pm.owner === 1 ? 'a' : 'n',
             baseMm: option?.base_mm ?? 30,
             x: pm.x,
             y: pm.y,
             marker: true,
             markerId: pm.marker_id,
             strategy: option?.strategy || undefined,
-            locked: props.read_only || viewing.value || !playerFor(pm.owner)?.mine,
+            counts: option?.strategy ? (pm.counts ?? [0, 0]) : undefined,
+            // a Strategy marker is shared: either player may move or turn it over
+            locked:
+                props.read_only ||
+                viewing.value ||
+                (!option?.strategy && !playerFor(pm.owner)?.mine) ||
+                (!!option?.strategy && !props.players.some((p) => p.mine)),
         };
     }),
 );
@@ -997,6 +1009,41 @@ const outsideIds = computed<number[]>(() => {
         .filter((t) => !baseInsideZone(t.side === 'a' ? zones.a : zones.b, t.x, t.y, t.baseMm))
         .map((t) => Number(t.id));
 });
+/** The models being placed that stand on another model's base: not a legal deployment (p.20), and named in the panel with a way out. */
+const overlappingIds = computed<number[]>(() => {
+    const d = deployState.value;
+    if (!d || !isPlacing.value) return [];
+    return tokens.value
+        .filter((t) => !t.marker && d.placing.includes(Number(t.id)) && overlapProblems(t, tokens.value).length > 0)
+        .map((t) => Number(t.id));
+});
+/** Move each overlapping model to the nearest spot that is clear of the others, and still inside its zone while the zone allows it. */
+function fixOverlaps() {
+    const zones = deployZones.value;
+    const moves: Token[] = [];
+    let stuck = 0;
+    for (const id of overlappingIds.value) {
+        const t = tokens.value.find((x) => x.id === String(id));
+        if (!t) continue;
+        const zone = zones ? (t.side === 'a' ? zones.a : zones.b) : null;
+        const others = tokens.value.map((x) => moves.find((m) => m.id === x.id) ?? x);
+        const spot =
+            nearestLegalSpot(t, others, liveTerrain.value, 14, 0.25, null, zone ? (x, y) => baseInsideZone(zone, x, y, t.baseMm) : undefined) ??
+            nearestLegalSpot(t, others, liveTerrain.value);
+        if (!spot) {
+            stuck++;
+            continue;
+        }
+        const next = { ...t, x: spot.x, y: spot.y };
+        moves.push(next);
+        live.value = { ...live.value, [t.id]: { ...(live.value[t.id] ?? {}), x: spot.x, y: spot.y } };
+        moved(next);
+    }
+    if (stuck) toast.error(stuck === 1 ? 'There is no clear spot near that model.' : `There is no clear spot near ${stuck} of the models.`);
+}
+/** Models the panel is pointing at (ticked, or the group being looked at), and while a group is being placed, that group. */
+const panelSpot = ref<number[]>([]);
+const spotlightIds = computed(() => (isPlacing.value ? deployState.value!.placing : panelSpot.value).map(String));
 const deployModels = computed(() => liveModels.value.map((m) => ({ id: m.id, name: m.name, slot: m.slot })));
 const splitCrew = (later: number[]) => deployPost('games.deploy.split', { later });
 const chooseFirst = (first: 'now' | 'later') => deployPost('games.deploy.choose', { first });
@@ -1023,16 +1070,20 @@ function terrainChanged(pieces: TerrainPiece[]) {
 }
 
 /** One request per change: upsert some markers and/or remove some. The server merges, so the other player's edits are kept. */
-function saveMarkers(change: { upsert?: { id: string; marker_id: number; owner: number; x: number; y: number }[]; remove?: string[] }) {
+function saveMarkers(change: {
+    upsert?: { id: string; marker_id: number; owner: number; x: number; y: number; counts?: [number, number] }[];
+    remove?: string[];
+}) {
     router.put(route('games.board.markers', props.game.uuid), JSON.parse(JSON.stringify(change)), {
         preserveScroll: true,
         preserveState: true,
+        async: true,
         only: ['placed_markers'],
     });
 }
 
-function addMarker(m: { markerId: number; side: 'a' | 'b'; x: number; y: number }) {
-    const owner = m.side === 'a' ? 1 : 2;
+function addMarker(m: { markerId: number; side: 'a' | 'b' | 'n'; x: number; y: number }) {
+    const owner = m.side === 'a' ? 1 : m.side === 'b' ? 2 : 0;
     const id = `m${Date.now().toString(36)}${Math.floor(Math.random() * 1296).toString(36)}`;
     placed.value = [...placed.value, { id, marker_id: m.markerId, owner, x: m.x, y: m.y }];
     saveMarkers({ upsert: [{ id, marker_id: m.markerId, owner, x: m.x, y: m.y }] });
@@ -1065,18 +1116,72 @@ function removeToken(id: string) {
     saveMarkers({ remove: [id] });
 }
 
+/**
+ * Moves wait a moment and go out together: a group dropped at once is one request, not one per model (a new request cancels the one before
+ * it, so separate ones could lose all but the last), and a tap on one model costs one round trip.
+ */
+const pendingMoves = new Map<string, Token>();
+let movesTimer: ReturnType<typeof setTimeout> | null = null;
+/** A Strategy marker turned over or counted on: saved at once, for both players. */
+function markerChanged(id: string, change: { side?: 'a' | 'b' | 'n'; counts?: [number, number] }) {
+    const pm = placed.value.find((m) => m.id === id);
+    if (!pm) return;
+    const next: PlacedMarker = {
+        ...pm,
+        ...(change.side ? { owner: change.side === 'a' ? 1 : change.side === 'b' ? 2 : 0 } : {}),
+        ...(change.counts ? { counts: change.counts } : {}),
+    };
+    placed.value = placed.value.map((m) => (m.id === id ? next : m));
+    saveMarkers({
+        upsert: [{ id, marker_id: pm.marker_id, owner: next.owner, x: next.x, y: next.y, ...(next.counts ? { counts: next.counts } : {}) }],
+    });
+}
 function moved(t: Token) {
-    if (t.marker && t.markerId !== undefined) {
-        placed.value = placed.value.map((pm) => (pm.id === t.id ? { ...pm, x: t.x, y: t.y } : pm));
-        saveMarkers({ upsert: [{ id: t.id, marker_id: t.markerId, owner: t.side === 'b' ? 2 : 1, x: t.x, y: t.y }] });
-        return;
+    pendingMoves.set(t.id, { ...t });
+    if (!movesTimer) movesTimer = setTimeout(flushMoves, 40);
+}
+function flushMoves() {
+    movesTimer = null;
+    const batch = [...pendingMoves.values()];
+    pendingMoves.clear();
+    const markers = batch.filter((t) => t.marker && t.markerId !== undefined);
+    const models = batch.filter((t) => !(t.marker && t.markerId !== undefined));
+    if (markers.length) {
+        placed.value = placed.value.map((pm) => {
+            const t = markers.find((m) => m.id === pm.id);
+            return t ? { ...pm, x: t.x, y: t.y } : pm;
+        });
+        saveMarkers({
+            upsert: markers.map((t) => ({
+                id: t.id,
+                marker_id: t.markerId!,
+                owner: t.side === 'b' ? 2 : t.side === 'a' ? 1 : 0,
+                x: t.x,
+                y: t.y,
+                ...(t.counts ? { counts: t.counts } : {}),
+            })),
+        });
     }
+    if (!models.length) return;
     router.put(
         route('games.board.update', props.game.uuid),
-        { positions: { [t.id]: { x: t.x, y: t.y, ...(t.under ? { under: true } : {}), ...(t.ignores?.length ? { ignores: t.ignores } : {}) } } },
-        { preserveScroll: true, preserveState: true, only: ['positions'] },
+        {
+            positions: Object.fromEntries(
+                models.map((t) => [
+                    t.id,
+                    { x: t.x, y: t.y, ...(t.under ? { under: true } : {}), ...(t.ignores?.length ? { ignores: t.ignores } : {}) },
+                ]),
+            ),
+        },
+        { preserveScroll: true, preserveState: true, async: true, only: ['positions'] },
     );
 }
+onUnmounted(() => {
+    if (movesTimer) {
+        clearTimeout(movesTimer);
+        flushMoves();
+    }
+});
 </script>
 
 <template>
@@ -1144,6 +1249,7 @@ function moved(t: Token) {
             :players="players"
             :models="deployModels"
             :outside="outsideIds"
+            :overlapping="overlappingIds"
             :busy="deployBusy"
             :game-uuid="game.uuid"
             @split="splitCrew"
@@ -1151,6 +1257,8 @@ function moved(t: Token) {
             @done="finishPlacing"
             @skip="skipDeployment"
             @rotate="variantChanged((variant + 1) % 4)"
+            @fix-overlaps="fixOverlaps"
+            @spotlight="(ids: number[]) => (panelSpot = ids)"
             @type="chooseType"
         />
         <!-- a new turn: the start phase asks what to discard, then draws -->
@@ -1239,11 +1347,14 @@ function moved(t: Token) {
             :terrain-images="terrain_images"
             @table-image-changed="tableImageChanged"
             @add-marker="addMarker"
+            @marker-change="markerChanged"
+            :reference-token-ids="reference_token_ids"
             @remove="removeToken"
             @terrain-changed="terrainChanged"
             :storage-key="game.uuid"
             :deployment="deploymentType ?? undefined"
             :side-names="sideNames"
+            :spotlight="spotlightIds"
             :side-roles="sideRoles"
             @moved="moved"
         >

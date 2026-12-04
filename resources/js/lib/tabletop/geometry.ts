@@ -111,6 +111,8 @@ export interface Token {
     under?: boolean;
     /** A Strategy marker (p.46): a model may move through it but may not end a move on it. */
     strategy?: boolean;
+    /** What each side has counted on a Strategy marker (Voting): side A, then side B. */
+    counts?: [number, number];
     /** Terrain traits this model is unaffected by (p.57): blocking, concealing and dense are about the sight lines it draws; hazardous, severe and impassable about how it moves. */
     ignores?: string[];
     /** What its card lets the board offer: terrain ignored for one action, and areas it creates (resolved on the server when the model is added). */
@@ -977,7 +979,21 @@ export interface MarkerOption {
     base_mm: number;
     /** A Strategy marker (p.46). */
     strategy?: boolean;
+    /** Not held to five of a kind: Strategy markers and Scheme markers. */
+    unlimited?: boolean;
 }
+
+/**
+ * Where a marker comes in the list when nothing has been typed: the ones a game calls for first (the strategy's, schemes, Remains), then the
+ * rest. Typing a search puts names that start with it first instead.
+ */
+const markerRank = (o: MarkerOption): number => {
+    if (o.strategy) return 0;
+    const name = o.name.toLowerCase();
+    if (name.includes('scheme')) return 1;
+    if (name.includes('remains')) return 2;
+    return 3;
+};
 
 /** Search the marker list: every word typed must appear in the name, in any order, ignoring case. Names starting with the text come first. */
 export function searchMarkers(options: MarkerOption[], query: string, limit = 12): MarkerOption[] {
@@ -985,7 +1001,7 @@ export function searchMarkers(options: MarkerOption[], query: string, limit = 12
     const hits = options.filter((o) => words.every((w) => o.name.toLowerCase().includes(w)));
     const first = query.trim().toLowerCase();
     return hits
-        .map((o) => ({ o, rank: o.name.toLowerCase().startsWith(first) ? 0 : 1 }))
+        .map((o) => ({ o, rank: first ? (o.name.toLowerCase().startsWith(first) ? 0 : 1) : markerRank(o) }))
         .sort((a, b) => a.rank - b.rank || a.o.name.localeCompare(b.o.name))
         .slice(0, limit)
         .map((x) => x.o);
@@ -1309,11 +1325,26 @@ export interface PlacementProblem {
  * from play do not count.
  */
 export function placementProblems(token: Token, tokens: Token[], pieces: TerrainPiece[], reach?: UnreachableAreas | null): PlacementProblem[] {
-    if (token.killed) return [];
-    const problems: PlacementProblem[] = [];
+    const ground = groundProblems(token, pieces, reach);
+    return [...ground.reach, ...overlapProblems(token, tokens), ...ground.terrain];
+}
+
+/**
+ * The part of placementProblems that depends only on the model and the terrain, not on the other models: an unreachable spot, and what the
+ * terrain under the base does. It is the costly part (it clips the base against every piece), so a caller that moves one model at a time can
+ * keep it for the models that did not move.
+ */
+export function groundProblems(
+    token: Token,
+    pieces: TerrainPiece[],
+    reach?: UnreachableAreas | null,
+): { reach: PlacementProblem[]; terrain: PlacementProblem[] } {
+    const out = { reach: [] as PlacementProblem[], terrain: [] as PlacementProblem[] };
+    if (token.killed) return out;
     // Neither a model nor a marker may be placed in an unreachable area (Gaining Grounds One, Adjusted Rules).
     if (reach?.at(token.x, token.y))
-        problems.push({ kind: 'unreachable', text: 'is in an unreachable area, where nothing may be placed or moved (Gaining Grounds)' });
+        out.reach.push({ kind: 'unreachable', text: 'is in an unreachable area, where nothing may be placed or moved (Gaining Grounds)' });
+    const problems = out.terrain;
     // A marker may overlap models and other markers, but may not be made on impassable terrain (p.45).
     if (token.marker) {
         for (const piece of pieces) {
@@ -1323,19 +1354,7 @@ export function placementProblems(token: Token, tokens: Token[], pieces: Terrain
                     text: `is on ${piece.name}, which is impassable (a marker may not be put on impassable terrain)`,
                 });
         }
-        return problems;
-    }
-    for (const other of tokens) {
-        if (other.id === token.id || other.killed) continue;
-        // Models usually move through and overlap markers, but a Strategy marker may be moved through, not ended on (p.46).
-        if (other.marker && !other.strategy) continue;
-        if (Math.hypot(token.x - other.x, token.y - other.y) < baseRadius(token.baseMm) + baseRadius(other.baseMm) - 1e-6)
-            problems.push({
-                kind: 'overlap',
-                text: other.marker
-                    ? `ends on the ${other.name}: a model may move through a Strategy marker but not end a move on it`
-                    : `overlaps ${other.name}'s base`,
-            });
+        return out;
     }
     for (const piece of pieces) {
         const touches = piece.surfaces.some((s) => supportFraction(token, s.shape) > 0);
@@ -1361,6 +1380,25 @@ export function placementProblems(token: Token, tokens: Token[], pieces: Terrain
             if (piece.traits.includes('severe') && !token.ignores?.includes('severe'))
                 problems.push({ kind: 'severe', text: `is in severe terrain (${piece.name}), where movement costs double` });
         }
+    }
+    return out;
+}
+
+/** The other half of placementProblems: bases this model stands on (a Strategy marker too: it may be moved through, not ended on, p.46). */
+export function overlapProblems(token: Token, tokens: Token[]): PlacementProblem[] {
+    if (token.killed || token.marker) return [];
+    const problems: PlacementProblem[] = [];
+    for (const other of tokens) {
+        if (other.id === token.id || other.killed) continue;
+        // Models usually move through and overlap markers, but a Strategy marker may be moved through, not ended on (p.46).
+        if (other.marker && !other.strategy) continue;
+        if (Math.hypot(token.x - other.x, token.y - other.y) < baseRadius(token.baseMm) + baseRadius(other.baseMm) - 1e-6)
+            problems.push({
+                kind: 'overlap',
+                text: other.marker
+                    ? `ends on the ${other.name}: a model may move through a Strategy marker but not end a move on it`
+                    : `overlaps ${other.name}'s base`,
+            });
     }
     return problems;
 }
@@ -1758,22 +1796,31 @@ export function nearestLegalSpot(
     maxRadius = 14,
     step = 0.25,
     reach?: UnreachableAreas | null,
+    /** Another condition a spot must meet (the deployment zone, say). */
+    accept?: (x: number, y: number) => boolean,
 ): { x: number; y: number } | null {
     const legal = (x: number, y: number) =>
         !placementProblems({ ...token, x, y }, tokens, pieces, reach).some(
             (p) => p.kind === 'overlap' || p.kind === 'impassable' || p.kind === 'unreachable',
-        );
+        ) && (accept ? accept(x, y) : true);
+    // Base to base is legal, but it reads as an overlap by eye and by a pixel of rounding, so a spot is looked for with a little room first.
+    const clear = (x: number, y: number) =>
+        legal(x, y) && overlapProblems({ ...token, x, y, baseMm: token.baseMm + NEAREST_SPOT_ROOM_MM }, tokens).length === 0;
     if (legal(token.x, token.y)) return null;
-    for (let r = step; r <= maxRadius + 1e-9; r += step) {
-        const around = Math.max(8, Math.ceil((2 * Math.PI * r) / step));
-        for (let i = 0; i < around; i++) {
-            const a = (i / around) * 2 * Math.PI;
-            const spot = clampToTable({ ...token, x: token.x + r * Math.cos(a), y: token.y + r * Math.sin(a) });
-            if (legal(spot.x, spot.y)) return spot;
+    for (const fits of [clear, legal]) {
+        for (let r = step; r <= maxRadius + 1e-9; r += step) {
+            const around = Math.max(8, Math.ceil((2 * Math.PI * r) / step));
+            for (let i = 0; i < around; i++) {
+                const a = (i / around) * 2 * Math.PI;
+                const spot = clampToTable({ ...token, x: token.x + r * Math.cos(a), y: token.y + r * Math.sin(a) });
+                if (fits(spot.x, spot.y)) return spot;
+            }
         }
     }
     return null;
 }
+/** The room left between two bases when a model is moved off another one: 3 mm across, about 1/16" of gap. */
+const NEAREST_SPOT_ROOM_MM = 3;
 
 // ---- where a base is on the table (Table Edge, Half, Corner and Quarter, p.60) -----------------------------------------------------
 

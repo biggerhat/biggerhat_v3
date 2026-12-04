@@ -65,7 +65,7 @@ async function pick(crew: SavedCrew) {
         <p v-else-if="!crews.length" class="text-xs text-muted-foreground">
             You have no saved crews yet. Build one in the Crew Builder and it shows up here.
         </p>
-        <ul v-else class="max-h-52 space-y-1 overflow-y-auto" data-testid="saved-crew-list">
+        <ul v-else class="max-h-[26dvh] space-y-1 overflow-y-auto" data-testid="saved-crew-list">
             <li v-for="c in crews" :key="c.id" class="flex items-center gap-2 rounded-md border px-2 py-1.5 text-sm">
                 <span class="min-w-0 flex-1">
                     <span class="block truncate font-medium">{{ c.name }}</span>

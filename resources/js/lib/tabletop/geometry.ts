@@ -1309,11 +1309,26 @@ export interface PlacementProblem {
  * from play do not count.
  */
 export function placementProblems(token: Token, tokens: Token[], pieces: TerrainPiece[], reach?: UnreachableAreas | null): PlacementProblem[] {
-    if (token.killed) return [];
-    const problems: PlacementProblem[] = [];
+    const ground = groundProblems(token, pieces, reach);
+    return [...ground.reach, ...overlapProblems(token, tokens), ...ground.terrain];
+}
+
+/**
+ * The part of placementProblems that depends only on the model and the terrain, not on the other models: an unreachable spot, and what the
+ * terrain under the base does. It is the costly part (it clips the base against every piece), so a caller that moves one model at a time can
+ * keep it for the models that did not move.
+ */
+export function groundProblems(
+    token: Token,
+    pieces: TerrainPiece[],
+    reach?: UnreachableAreas | null,
+): { reach: PlacementProblem[]; terrain: PlacementProblem[] } {
+    const out = { reach: [] as PlacementProblem[], terrain: [] as PlacementProblem[] };
+    if (token.killed) return out;
     // Neither a model nor a marker may be placed in an unreachable area (Gaining Grounds One, Adjusted Rules).
     if (reach?.at(token.x, token.y))
-        problems.push({ kind: 'unreachable', text: 'is in an unreachable area, where nothing may be placed or moved (Gaining Grounds)' });
+        out.reach.push({ kind: 'unreachable', text: 'is in an unreachable area, where nothing may be placed or moved (Gaining Grounds)' });
+    const problems = out.terrain;
     // A marker may overlap models and other markers, but may not be made on impassable terrain (p.45).
     if (token.marker) {
         for (const piece of pieces) {
@@ -1323,19 +1338,7 @@ export function placementProblems(token: Token, tokens: Token[], pieces: Terrain
                     text: `is on ${piece.name}, which is impassable (a marker may not be put on impassable terrain)`,
                 });
         }
-        return problems;
-    }
-    for (const other of tokens) {
-        if (other.id === token.id || other.killed) continue;
-        // Models usually move through and overlap markers, but a Strategy marker may be moved through, not ended on (p.46).
-        if (other.marker && !other.strategy) continue;
-        if (Math.hypot(token.x - other.x, token.y - other.y) < baseRadius(token.baseMm) + baseRadius(other.baseMm) - 1e-6)
-            problems.push({
-                kind: 'overlap',
-                text: other.marker
-                    ? `ends on the ${other.name}: a model may move through a Strategy marker but not end a move on it`
-                    : `overlaps ${other.name}'s base`,
-            });
+        return out;
     }
     for (const piece of pieces) {
         const touches = piece.surfaces.some((s) => supportFraction(token, s.shape) > 0);
@@ -1361,6 +1364,25 @@ export function placementProblems(token: Token, tokens: Token[], pieces: Terrain
             if (piece.traits.includes('severe') && !token.ignores?.includes('severe'))
                 problems.push({ kind: 'severe', text: `is in severe terrain (${piece.name}), where movement costs double` });
         }
+    }
+    return out;
+}
+
+/** The other half of placementProblems: bases this model stands on (a Strategy marker too: it may be moved through, not ended on, p.46). */
+export function overlapProblems(token: Token, tokens: Token[]): PlacementProblem[] {
+    if (token.killed || token.marker) return [];
+    const problems: PlacementProblem[] = [];
+    for (const other of tokens) {
+        if (other.id === token.id || other.killed) continue;
+        // Models usually move through and overlap markers, but a Strategy marker may be moved through, not ended on (p.46).
+        if (other.marker && !other.strategy) continue;
+        if (Math.hypot(token.x - other.x, token.y - other.y) < baseRadius(token.baseMm) + baseRadius(other.baseMm) - 1e-6)
+            problems.push({
+                kind: 'overlap',
+                text: other.marker
+                    ? `ends on the ${other.name}: a model may move through a Strategy marker but not end a move on it`
+                    : `overlaps ${other.name}'s base`,
+            });
     }
     return problems;
 }

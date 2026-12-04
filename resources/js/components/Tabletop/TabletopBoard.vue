@@ -47,6 +47,8 @@ import {
     jumpCheck,
     nearestLegalSpot,
     pieceBounds,
+    groundProblems,
+    overlapProblems,
     placementProblems,
     unreachableAreas,
     type UnreachableAreas,
@@ -837,7 +839,34 @@ function describeSide(l: (typeof sideLines.value)[number]): string {
 const ruler = ref<{ from: Point; to: Point; fromToken: string | null; toToken: string | null } | null>(null);
 
 const levels = computed(() => [0, ...new Set(terrain.value.flatMap((p) => p.surfaces.map((s) => s.top)))].sort((a, b) => a - b));
-const supports = computed(() => new Map(tokens.value.map((t) => [t.id, restingSupport(t, terrain.value)])));
+/**
+ * Per-model results that clip a base against the terrain are kept for a model that has not moved, so dragging one model, or a group, works out
+ * only the ones that changed rather than the whole table on every frame.
+ */
+const terrainIds = new WeakMap<object, number>();
+let terrainIdSeq = 0;
+const idOfTerrain = (pieces: object | null | undefined): number => {
+    if (!pieces) return 0;
+    let id = terrainIds.get(pieces);
+    if (!id) terrainIds.set(pieces, (id = ++terrainIdSeq));
+    return id;
+};
+function perToken<T>(compute: (t: Token) => T, key: (t: Token) => string): (t: Token) => T {
+    const cache = new Map<string, { key: string; value: T }>();
+    return (t) => {
+        const k = key(t);
+        const hit = cache.get(t.id);
+        if (hit && hit.key === k) return hit.value;
+        const value = compute(t);
+        cache.set(t.id, { key: k, value });
+        return value;
+    };
+}
+const supportMemo = perToken(
+    (x: Token) => restingSupport(x, terrain.value),
+    (x) => `${idOfTerrain(terrain.value)}|${x.x}|${x.y}|${x.baseMm}|${x.under ? 1 : 0}`,
+);
+const supports = computed(() => new Map(tokens.value.map((t) => [t.id, supportMemo(t)])));
 const elevationOf = (t: Token) => supports.value.get(t.id)?.elevation ?? 0;
 /**
  * Who is engaged with whom: within 1" of an enemy, edge to edge, unless the lower model's effective Sz is below the higher model's
@@ -985,7 +1014,20 @@ watch(terrain, () => {
     if (reachTimer) clearTimeout(reachTimer);
     reachTimer = setTimeout(() => (reach.value = unreachableAreas(terrain.value)), 150);
 });
-const problems = computed(() => new Map(tokens.value.map((t) => [t.id, placementProblems(t, tokens.value, worldTerrain.value, reach.value)])));
+const groundMemo = perToken(
+    (t: Token) => groundProblems(t, worldTerrain.value, reach.value),
+    (t) =>
+        `${idOfTerrain(worldTerrain.value)}|${idOfTerrain(reach.value)}|${t.x}|${t.y}|${t.baseMm}|${t.under ? 1 : 0}|${t.killed ? 1 : 0}|${t.marker ? 1 : 0}|${(t.ignores ?? []).join(',')}|${t.sz ?? ''}`,
+);
+const problems = computed(
+    () =>
+        new Map(
+            tokens.value.map((t) => {
+                const ground = groundMemo(t);
+                return [t.id, [...ground.reach, ...overlapProblems(t, tokens.value), ...ground.terrain]];
+            }),
+        ),
+);
 // Status chips on a base: tokens grouped by name, a short label with a count, at most three chips (the rest fold into "+n"). Cached per info
 // object, which keeps its identity while a model is dragged, so a drag frame does not rebuild them.
 type Chip = { label: string; colour: string };
@@ -1830,29 +1872,42 @@ function cancelMove() {
     trail.value = null;
 }
 /** Where models were before each drop, newest last, so Undo (or Ctrl+Z) can put the last moves back, like Vassal. Kept for this visit only. */
-const moveHistory = ref<{ id: string; x: number; y: number; under?: boolean }[]>([]);
-function rememberMove(t: Token, before: { x: number; y: number; under?: boolean }) {
-    moveHistory.value = [...moveHistory.value.slice(-49), { id: t.id, ...before }];
+const moveHistory = ref<{ id: string; x: number; y: number; under?: boolean; batch?: number }[]>([]);
+let moveBatch = 0;
+/** `batch` ties the models of one group move together, so Undo takes the whole group back at once. */
+function rememberMove(t: Token, before: { x: number; y: number; under?: boolean }, batch?: number) {
+    moveHistory.value = [...moveHistory.value.slice(-49), { id: t.id, ...before, batch }];
 }
-/** Put the last moved model back where it was. A model that has since been removed is skipped. */
+/** Put the last moved model back where it was, or the whole group when it was moved as one. A model that has since been removed is skipped. */
 function undoMove() {
+    const live = (id: string) => tokens.value.some((x) => x.id === id && !x.locked);
     let last = moveHistory.value.at(-1);
-    while (last && !tokens.value.some((x) => x.id === last!.id && !x.locked)) {
+    while (last && !live(last.id)) {
         moveHistory.value = moveHistory.value.slice(0, -1);
         last = moveHistory.value.at(-1);
     }
     if (!last) return;
-    moveHistory.value = moveHistory.value.slice(0, -1);
-    const t = tokens.value.find((x) => x.id === last!.id);
-    if (!t) return;
-    t.x = last.x;
-    t.y = last.y;
-    if (last.under) t.under = true;
-    else delete t.under;
+    const undone = last.batch === undefined ? [last] : moveHistory.value.filter((h) => h.batch === last!.batch);
+    moveHistory.value = moveHistory.value.filter((h) => !undone.includes(h));
+    let restored: Token | undefined;
+    for (const entry of undone) {
+        const t = tokens.value.find((x) => x.id === entry.id && !x.locked);
+        if (!t) continue;
+        t.x = entry.x;
+        t.y = entry.y;
+        if (entry.under) t.under = true;
+        else delete t.under;
+        emit('moved', { ...t });
+        restored = t;
+    }
     trail.value = null;
-    emit('moved', { ...t });
-    selectedId.value = t.id;
-    note.value = `${t.name} is back where it was.`;
+    if (!restored) return;
+    if (undone.length > 1) {
+        note.value = `${undone.length} models are back where they were.`;
+        return;
+    }
+    selectedId.value = restored.id;
+    note.value = `${restored.name} is back where it was.`;
 }
 /** Ctrl+Z (Cmd+Z) anywhere on the page except while typing: takes back the last move, or the last terrain change in the Terrain tab. */
 useEventListener(window, 'keydown', (e: KeyboardEvent) => {
@@ -2340,12 +2395,13 @@ function onUp(e: PointerEvent) {
     legActive.value = false;
     if (drag?.kind === 'group') {
         let moved = 0;
+        const batch = ++moveBatch;
         for (const t of tokens.value) {
             const start = drag.starts.get(t.id);
             if (!start) continue;
             emit('moved', { ...t });
             if (Math.hypot(t.x - start.x, t.y - start.y) >= 0.05) {
-                rememberMove(t, start);
+                rememberMove(t, start, batch);
                 moved++;
             }
         }

@@ -1027,6 +1027,7 @@ function saveMarkers(change: { upsert?: { id: string; marker_id: number; owner: 
     router.put(route('games.board.markers', props.game.uuid), JSON.parse(JSON.stringify(change)), {
         preserveScroll: true,
         preserveState: true,
+        async: true,
         only: ['placed_markers'],
     });
 }
@@ -1065,18 +1066,49 @@ function removeToken(id: string) {
     saveMarkers({ remove: [id] });
 }
 
+/**
+ * Moves wait a moment and go out together: a group dropped at once is one request, not one per model (a new request cancels the one before
+ * it, so separate ones could lose all but the last), and a tap on one model costs one round trip.
+ */
+const pendingMoves = new Map<string, Token>();
+let movesTimer: ReturnType<typeof setTimeout> | null = null;
 function moved(t: Token) {
-    if (t.marker && t.markerId !== undefined) {
-        placed.value = placed.value.map((pm) => (pm.id === t.id ? { ...pm, x: t.x, y: t.y } : pm));
-        saveMarkers({ upsert: [{ id: t.id, marker_id: t.markerId, owner: t.side === 'b' ? 2 : 1, x: t.x, y: t.y }] });
-        return;
+    pendingMoves.set(t.id, { ...t });
+    if (!movesTimer) movesTimer = setTimeout(flushMoves, 40);
+}
+function flushMoves() {
+    movesTimer = null;
+    const batch = [...pendingMoves.values()];
+    pendingMoves.clear();
+    const markers = batch.filter((t) => t.marker && t.markerId !== undefined);
+    const models = batch.filter((t) => !(t.marker && t.markerId !== undefined));
+    if (markers.length) {
+        placed.value = placed.value.map((pm) => {
+            const t = markers.find((m) => m.id === pm.id);
+            return t ? { ...pm, x: t.x, y: t.y } : pm;
+        });
+        saveMarkers({ upsert: markers.map((t) => ({ id: t.id, marker_id: t.markerId!, owner: t.side === 'b' ? 2 : 1, x: t.x, y: t.y })) });
     }
+    if (!models.length) return;
     router.put(
         route('games.board.update', props.game.uuid),
-        { positions: { [t.id]: { x: t.x, y: t.y, ...(t.under ? { under: true } : {}), ...(t.ignores?.length ? { ignores: t.ignores } : {}) } } },
-        { preserveScroll: true, preserveState: true, only: ['positions'] },
+        {
+            positions: Object.fromEntries(
+                models.map((t) => [
+                    t.id,
+                    { x: t.x, y: t.y, ...(t.under ? { under: true } : {}), ...(t.ignores?.length ? { ignores: t.ignores } : {}) },
+                ]),
+            ),
+        },
+        { preserveScroll: true, preserveState: true, async: true, only: ['positions'] },
     );
 }
+onUnmounted(() => {
+    if (movesTimer) {
+        clearTimeout(movesTimer);
+        flushMoves();
+    }
+});
 </script>
 
 <template>

@@ -22,6 +22,8 @@ import { useToast } from '@/composables/useToast';
 import {
     TABLE_SIZE,
     baseInsideZone,
+    nearestLegalSpot,
+    overlapProblems,
     baseRadius,
     deploymentZones,
     type Aura,
@@ -997,6 +999,38 @@ const outsideIds = computed<number[]>(() => {
         .filter((t) => !baseInsideZone(t.side === 'a' ? zones.a : zones.b, t.x, t.y, t.baseMm))
         .map((t) => Number(t.id));
 });
+/** The models being placed that stand on another model's base: not a legal deployment (p.20), and named in the panel with a way out. */
+const overlappingIds = computed<number[]>(() => {
+    const d = deployState.value;
+    if (!d || !isPlacing.value) return [];
+    return tokens.value
+        .filter((t) => !t.marker && d.placing.includes(Number(t.id)) && overlapProblems(t, tokens.value).length > 0)
+        .map((t) => Number(t.id));
+});
+/** Move each overlapping model to the nearest spot that is clear of the others, and still inside its zone while the zone allows it. */
+function fixOverlaps() {
+    const zones = deployZones.value;
+    const moves: Token[] = [];
+    let stuck = 0;
+    for (const id of overlappingIds.value) {
+        const t = tokens.value.find((x) => x.id === String(id));
+        if (!t) continue;
+        const zone = zones ? (t.side === 'a' ? zones.a : zones.b) : null;
+        const others = tokens.value.map((x) => moves.find((m) => m.id === x.id) ?? x);
+        const spot =
+            nearestLegalSpot(t, others, liveTerrain.value, 14, 0.25, null, zone ? (x, y) => baseInsideZone(zone, x, y, t.baseMm) : undefined) ??
+            nearestLegalSpot(t, others, liveTerrain.value);
+        if (!spot) {
+            stuck++;
+            continue;
+        }
+        const next = { ...t, x: spot.x, y: spot.y };
+        moves.push(next);
+        live.value = { ...live.value, [t.id]: { ...(live.value[t.id] ?? {}), x: spot.x, y: spot.y } };
+        moved(next);
+    }
+    if (stuck) toast.error(stuck === 1 ? 'There is no clear spot near that model.' : `There is no clear spot near ${stuck} of the models.`);
+}
 const deployModels = computed(() => liveModels.value.map((m) => ({ id: m.id, name: m.name, slot: m.slot })));
 const splitCrew = (later: number[]) => deployPost('games.deploy.split', { later });
 const chooseFirst = (first: 'now' | 'later') => deployPost('games.deploy.choose', { first });
@@ -1176,6 +1210,7 @@ onUnmounted(() => {
             :players="players"
             :models="deployModels"
             :outside="outsideIds"
+            :overlapping="overlappingIds"
             :busy="deployBusy"
             :game-uuid="game.uuid"
             @split="splitCrew"
@@ -1183,6 +1218,7 @@ onUnmounted(() => {
             @done="finishPlacing"
             @skip="skipDeployment"
             @rotate="variantChanged((variant + 1) % 4)"
+            @fix-overlaps="fixOverlaps"
             @type="chooseType"
         />
         <!-- a new turn: the start phase asks what to discard, then draws -->

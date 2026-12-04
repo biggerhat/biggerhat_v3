@@ -17,6 +17,8 @@ const props = defineProps<{
     models: { id: number; name: string; slot: number }[];
     /** The models of this phase that are not completely inside their zone yet. */
     outside: number[];
+    /** Models being placed that stand on another model's base. */
+    overlapping: number[];
     busy: boolean;
     gameUuid: string;
 }>();
@@ -27,6 +29,7 @@ const emit = defineEmits<{
     (e: 'done'): void;
     (e: 'skip'): void;
     (e: 'rotate'): void;
+    (e: 'fixOverlaps'): void;
     (e: 'type', deployment: string): void;
 }>();
 
@@ -60,6 +63,7 @@ const names = (ids: number[]) => ids.map(nameOf).join(', ');
 
 const placingPhase = computed(() => ['first', 'attacker', 'second'].includes(props.state.phase));
 const outsideNames = computed(() => names(props.outside));
+const overlappingNames = computed(() => names(props.overlapping));
 </script>
 
 <template>
@@ -152,14 +156,31 @@ const outsideNames = computed(() => names(props.outside));
         <div v-else-if="placingPhase" class="mt-3" data-testid="deploy-placing">
             <p class="truncate text-xs text-muted-foreground">Placing: {{ names(state.placing) }}</p>
             <template v-if="words.yourTurn">
-                <!-- one fixed line, so the board does not move while a model is dragged -->
+                <!-- what is wrong, in red; green when nothing is -->
                 <p
-                    class="mt-1 h-5 truncate text-xs"
-                    :class="outside.length ? 'text-red-600 dark:text-red-400' : 'text-green-700 dark:text-green-400'"
+                    class="mt-1 h-9 overflow-hidden text-xs"
+                    :class="outside.length || overlapping.length ? 'text-red-600 dark:text-red-400' : 'text-green-700 dark:text-green-400'"
                     data-testid="deploy-zone-note"
                 >
-                    {{ outside.length ? `Not completely inside your zone: ${outsideNames}` : 'Every model is completely inside your zone.' }}
+                    <template v-if="outside.length || overlapping.length">
+                        <span v-if="outside.length" class="block truncate">Not completely inside your zone: {{ outsideNames }}</span>
+                        <span v-if="overlapping.length" class="block truncate" data-testid="deploy-overlap-note"
+                            >On top of another model: {{ overlappingNames }}</span
+                        >
+                    </template>
+                    <template v-else>Every model is completely inside your zone.</template>
                 </p>
+                <Button
+                    v-if="overlapping.length"
+                    variant="outline"
+                    size="sm"
+                    class="mt-1 max-sm:min-h-11"
+                    :disabled="busy"
+                    data-testid="deploy-fix-overlaps"
+                    @click="emit('fixOverlaps')"
+                >
+                    Move to nearest legal spot
+                </Button>
                 <Button class="mt-1 max-sm:min-h-11" :disabled="busy || outside.length > 0" data-testid="deploy-done" @click="emit('done')">
                     Finished placing
                 </Button>

@@ -1780,22 +1780,31 @@ export function nearestLegalSpot(
     maxRadius = 14,
     step = 0.25,
     reach?: UnreachableAreas | null,
+    /** Another condition a spot must meet (the deployment zone, say). */
+    accept?: (x: number, y: number) => boolean,
 ): { x: number; y: number } | null {
     const legal = (x: number, y: number) =>
         !placementProblems({ ...token, x, y }, tokens, pieces, reach).some(
             (p) => p.kind === 'overlap' || p.kind === 'impassable' || p.kind === 'unreachable',
-        );
+        ) && (accept ? accept(x, y) : true);
+    // Base to base is legal, but it reads as an overlap by eye and by a pixel of rounding, so a spot is looked for with a little room first.
+    const clear = (x: number, y: number) =>
+        legal(x, y) && overlapProblems({ ...token, x, y, baseMm: token.baseMm + NEAREST_SPOT_ROOM_MM }, tokens).length === 0;
     if (legal(token.x, token.y)) return null;
-    for (let r = step; r <= maxRadius + 1e-9; r += step) {
-        const around = Math.max(8, Math.ceil((2 * Math.PI * r) / step));
-        for (let i = 0; i < around; i++) {
-            const a = (i / around) * 2 * Math.PI;
-            const spot = clampToTable({ ...token, x: token.x + r * Math.cos(a), y: token.y + r * Math.sin(a) });
-            if (legal(spot.x, spot.y)) return spot;
+    for (const fits of [clear, legal]) {
+        for (let r = step; r <= maxRadius + 1e-9; r += step) {
+            const around = Math.max(8, Math.ceil((2 * Math.PI * r) / step));
+            for (let i = 0; i < around; i++) {
+                const a = (i / around) * 2 * Math.PI;
+                const spot = clampToTable({ ...token, x: token.x + r * Math.cos(a), y: token.y + r * Math.sin(a) });
+                if (fits(spot.x, spot.y)) return spot;
+            }
         }
     }
     return null;
 }
+/** The room left between two bases when a model is moved off another one: 3 mm across, about 1/16" of gap. */
+const NEAREST_SPOT_ROOM_MM = 3;
 
 // ---- where a base is on the table (Table Edge, Half, Corner and Quarter, p.60) -----------------------------------------------------
 

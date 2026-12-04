@@ -509,6 +509,13 @@ const toggleRuler = () => (mode.value = mode.value === 'ruler' ? 'move' : 'ruler
 
 const level = ref<number | 'all'>('all');
 const deployment = ref<'none' | DeploymentKind>(props.deployment ?? 'none');
+// a game's deployment is chosen on the page (and by the other player), so a new one from the page redraws the zones
+watch(
+    () => props.deployment,
+    (next) => {
+        if (next) deployment.value = next;
+    },
+);
 /** The table's own reference lines (the two centre axes and the middle of each quarter), shown whatever deployment is chosen. Kept on this device. */
 const LINES_KEY = 'tabletop-table-lines';
 const tableLines = ref(false);
@@ -2516,10 +2523,28 @@ function onUp(e: PointerEvent) {
     if (pointers.size === 0) drag = null;
 }
 
+/**
+ * A trackpad fires dozens of wheel events a second and every zoom redraws the whole table, so they are added up and applied once a frame.
+ * The step is proportional to the wheel's delta (a mouse notch is about 12%), so a gentle scroll zooms gently.
+ */
+let wheelFrame = 0;
+let wheelZoom: { factor: number; clientX: number; clientY: number } | null = null;
 function onWheel(e: WheelEvent) {
     e.preventDefault();
-    setZoom(view.value.w * (e.deltaY > 0 ? 1.12 : 1 / 1.12), toBoard(e.clientX, e.clientY));
+    const unit = e.deltaMode === 1 ? 33 : e.deltaMode === 2 ? 400 : 1;
+    const step = Math.exp(Math.max(-250, Math.min(250, e.deltaY * unit)) * 0.00113);
+    wheelZoom = { factor: (wheelZoom?.factor ?? 1) * step, clientX: e.clientX, clientY: e.clientY };
+    if (wheelFrame) return;
+    wheelFrame = requestAnimationFrame(() => {
+        wheelFrame = 0;
+        const z = wheelZoom;
+        wheelZoom = null;
+        if (z) setZoom(view.value.w * z.factor, toBoard(z.clientX, z.clientY));
+    });
 }
+onBeforeUnmount(() => {
+    if (wheelFrame) cancelAnimationFrame(wheelFrame);
+});
 
 const measure = computed(() => {
     const r = ruler.value;

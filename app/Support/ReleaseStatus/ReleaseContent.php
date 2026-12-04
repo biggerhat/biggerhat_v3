@@ -14,6 +14,7 @@ use App\Models\Scopes\ReleaseStatusScope;
 use App\Models\Token;
 use App\Models\Trigger;
 use App\Models\Upgrade;
+use App\Models\User;
 use Illuminate\Database\Eloquent\Builder;
 use Illuminate\Database\Eloquent\Model;
 use InvalidArgumentException;
@@ -88,7 +89,7 @@ final class ReleaseContent
      *
      * @return array<string, mixed>
      */
-    public static function describe(Model $model): array
+    public static function describe(Model $model, ?User $viewer = null): array
     {
         if (! $model instanceof ReleaseStatusContent) {
             throw new InvalidArgumentException('Not release-status content: '.$model::class);
@@ -101,8 +102,26 @@ final class ReleaseContent
             'name' => self::name($model),
             'release_status' => $model->releaseStatus()->value,
             'released_at' => $model->releasedAt()?->toIso8601String(),
-            'edit_url' => self::editUrl($model),
+            // Only for someone who may open the edit page, so a release manager without the matching view_* permission gets a plain name, not a 403.
+            'edit_url' => $viewer?->can(self::viewPermission($model)) ? self::editUrl($model) : null,
         ];
+    }
+
+    /** The permission that opens this item's admin edit page. */
+    public static function viewPermission(Model $model): string
+    {
+        return match (true) {
+            $model instanceof Character => 'view_character',
+            $model instanceof Miniature => 'view_miniature',
+            $model instanceof Keyword => 'view_keyword',
+            $model instanceof Ability => 'view_ability',
+            $model instanceof Action => 'view_action',
+            $model instanceof Trigger => 'view_trigger',
+            $model instanceof Token => 'view_token',
+            $model instanceof Marker => 'view_marker',
+            $model instanceof Upgrade => $model->domain === UpgradeDomainTypeEnum::Crew ? 'view_crew' : 'view_upgrade',
+            default => throw new InvalidArgumentException('Not release-status content: '.$model::class),
+        };
     }
 
     public static function editUrl(Model $model): string

@@ -8,7 +8,7 @@ import { Label } from '@/components/ui/label';
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from '@/components/ui/select';
 import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from '@/components/ui/table';
 import { Head, Link, router } from '@inertiajs/vue3';
-import { computed, ref, watch } from 'vue';
+import { computed, onBeforeUnmount, ref, watch } from 'vue';
 
 interface Item {
     type: string;
@@ -17,7 +17,7 @@ interface Item {
     name: string;
     release_status: 'beta' | 'spoiler' | 'released';
     released_at: string | null;
-    edit_url: string;
+    edit_url: string | null;
 }
 
 const props = defineProps<{
@@ -53,6 +53,7 @@ function applyFilters() {
 }
 
 let timer: ReturnType<typeof setTimeout>;
+onBeforeUnmount(() => clearTimeout(timer));
 watch([typeFilter, statusFilter], applyFilters);
 watch(search, () => {
     clearTimeout(timer);
@@ -174,7 +175,8 @@ function moveSelected(status: 'spoiler' | 'released') {
                                 />
                             </TableCell>
                             <TableCell>
-                                <Link :href="item.edit_url" class="font-medium hover:underline">{{ item.name }}</Link>
+                                <Link v-if="item.edit_url" :href="item.edit_url" class="font-medium hover:underline">{{ item.name }}</Link>
+                                <span v-else class="font-medium">{{ item.name }}</span>
                             </TableCell>
                             <TableCell>{{ item.type_label }}</TableCell>
                             <TableCell><ReleaseStatusBadge :status="item.release_status" show-released /></TableCell>

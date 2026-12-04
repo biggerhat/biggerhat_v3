@@ -6,6 +6,7 @@ import path from 'path';
 import tailwindcss from 'tailwindcss';
 import { defineConfig } from 'vite';
 import { VitePWA } from 'vite-plugin-pwa';
+import { IMAGE_CACHE } from './resources/js/lib/imageCache';
 
 export default defineConfig({
     plugins: [
@@ -56,7 +57,7 @@ export default defineConfig({
                         urlPattern: /\/storage\/[^?#]*\.(png|jpe?g|webp|svg)(\?.*)?$/i,
                         handler: 'CacheFirst',
                         options: {
-                            cacheName: 'storage-images',
+                            cacheName: IMAGE_CACHE,
                             cacheableResponse: { statuses: [200] },
                             expiration: { maxEntries: 1500, maxAgeSeconds: 60 * 60 * 24 * 90, purgeOnQuotaError: true },
                         },

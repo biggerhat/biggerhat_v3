@@ -24,6 +24,7 @@ import { Textarea } from '@/components/ui/textarea';
 import { Tooltip, TooltipContent, TooltipProvider, TooltipTrigger } from '@/components/ui/tooltip';
 import UpgradeFlipCard from '@/components/UpgradeFlipCard.vue';
 import { factionBackground } from '@/composables/useFactionColor';
+import OfflineSaveButton from '@/components/OfflineSaveButton.vue';
 import { xsrfToken } from '@/lib/utils';
 import { type SharedData } from '@/types';
 import { Link, router, usePage } from '@inertiajs/vue3';
@@ -1277,6 +1278,20 @@ const goBack = () => {
 
 // ─── Crew upgrade display ───
 const activeCrewUpgradeId = ref<number | null>(null);
+/** Every card of the crew on screen: its models, the master's crew upgrades, and what it summons or can take (its references). */
+const offlinePaths = () => [
+    ...crew.value.flatMap((m) => {
+        const mini = m.miniature ?? m.character.miniatures?.[0] ?? null;
+        return [mini?.front_image, mini?.back_image];
+    }),
+    ...(selectedMasterTitle.value?.crew_upgrades ?? []).flatMap((u) => [u.front_image, u.back_image]),
+    ...(references.value?.upgrades ?? []).flatMap((u) => [u.front_image, u.back_image]),
+    ...((references.value?.characters ?? []) as any[]).flatMap((c) => [
+        c.front_image,
+        c.back_image,
+        ...(c.miniatures ?? []).flatMap((m: any) => [m.front_image, m.back_image]),
+    ]),
+];
 const hasSingleCrewUpgrade = computed(() => (selectedMasterTitle.value?.crew_upgrades?.length ?? 0) === 1);
 
 const toggleCrewUpgradeActive = (upgrade: CrewUpgrade) => {
@@ -2774,6 +2789,7 @@ onUnmounted(() => {
                                     Share
                                 </Button>
                                 <HelpButton topic="crew-builder" section="building" />
+                                <OfflineSaveButton v-if="crew.length" :paths="offlinePaths" :storage-key="`crew:${currentShareCode ?? 'draft'}`" />
                                 <Button variant="ghost" size="sm" class="h-7 gap-1 text-xs" @click="showDescriptionEditor = !showDescriptionEditor">
                                     <FileText class="size-3.5" />
                                     {{ showDescriptionEditor ? 'Hide' : '' }} Notes

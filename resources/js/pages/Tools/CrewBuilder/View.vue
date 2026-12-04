@@ -9,6 +9,7 @@ import { Button } from '@/components/ui/button';
 import { Card, CardContent } from '@/components/ui/card';
 import { Separator } from '@/components/ui/separator';
 import { renderCrewPoster, shareOrDownload } from '@/lib/crewShareImage';
+import OfflineSaveButton from '@/components/OfflineSaveButton.vue';
 import { precacheImages } from '@/lib/precacheImages';
 import { csrfToken } from '@/lib/utils';
 import { type SharedData } from '@/types';
@@ -185,6 +186,18 @@ watch(
         precacheImages([...members.flatMap((m) => [m.front_image, m.back_image]), ...upgrades.flatMap((u) => [u.front_image, u.back_image])]),
     { immediate: true },
 );
+
+/** Every card of this crew: its models, its crew upgrades, and what it summons or can take (its references). */
+const offlinePaths = () => [
+    ...crewMembersForDisplay.value.flatMap((m) => [m.front_image, m.back_image]),
+    ...crewUpgradesForDisplay.value.flatMap((u) => [u.front_image, u.back_image]),
+    ...(references.value?.upgrades ?? []).flatMap((u: any) => [u.front_image, u.back_image]),
+    ...(references.value?.characters ?? []).flatMap((c: any) => [
+        c.front_image,
+        c.back_image,
+        ...(c.miniatures ?? []).flatMap((m: any) => [m.front_image, m.back_image]),
+    ]),
+];
 
 // ─── Resolve active crew upgrade and hiring rules ───
 const activeCrewUpgrade = computed((): CrewUpgrade | null => {
@@ -650,6 +663,7 @@ onMounted(() => {
                                 <Printer class="size-4" />
                                 PDF
                             </Button>
+                            <OfflineSaveButton v-if="crew.length" :paths="offlinePaths" :storage-key="`crew:${build.share_code}`" size="default" />
                             <Button variant="outline" class="gap-1.5" :disabled="crew.length === 0 || sharingImage" @click="shareImage">
                                 <Loader2 v-if="sharingImage" class="size-4 animate-spin" />
                                 <ImageDown v-else class="size-4" />

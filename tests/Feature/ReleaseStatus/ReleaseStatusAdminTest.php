@@ -316,3 +316,44 @@ it('ignores release_status on a plain update', function () {
 
     expect($keyword->fresh()->name)->toBe('Renamed')->and($keyword->fresh()->release_status)->toBe(ReleaseStatusEnum::Beta);
 });
+
+it('leaves a character\'s parts alone when the character itself cannot make the move', function () {
+    $character = Character::factory()->released()->create();
+    $ability = Ability::factory()->beta()->create();
+    $character->abilities()->attach($ability);
+
+    $this->actingAs(releaseManager());
+    $this->post(route('admin.release_status.bulk'), [
+        'status' => 'spoiler', 'with_dependencies' => true, 'items' => [['type' => 'character', 'id' => $character->id]],
+    ])->assertRedirect();
+
+    expect($character->fresh()->release_status)->toBe(ReleaseStatusEnum::Released)
+        ->and($ability->fresh()->release_status)->toBe(ReleaseStatusEnum::Beta);
+});
+
+it('still brings a Spoiler character\'s Beta parts up to Spoiler', function () {
+    $character = Character::factory()->spoiler()->create();
+    $ability = Ability::factory()->beta()->create();
+    $character->abilities()->attach($ability);
+
+    $this->actingAs(releaseManager());
+    $this->post(route('admin.release_status.bulk'), [
+        'status' => 'spoiler', 'with_dependencies' => true, 'items' => [['type' => 'character', 'id' => $character->id]],
+    ])->assertRedirect();
+
+    expect($ability->fresh()->release_status)->toBe(ReleaseStatusEnum::Spoiler);
+});
+
+it('only links an item to its edit page for someone who may open it', function () {
+    $keyword = Keyword::factory()->beta()->create(['name' => 'Linked Kw']);
+
+    $url = fn (User $user) => collect($this->actingAs($user)->get(route('admin.release_status.index'))->assertOk()->viewData('page')['props']['items'])
+        ->firstWhere('id', $keyword->id)['edit_url'];
+
+    // Can open the admin area and manage release status, but not view keywords.
+    $manageOnly = User::factory()->create(['email_verified_at' => now()]);
+    $manageOnly->givePermissionTo([PermissionEnum::ManageReleaseStatus->value, PermissionEnum::ViewScheme->value]);
+
+    expect($url($manageOnly))->toBeNull()
+        ->and($url(releaseManager()))->toBe(route('admin.keywords.edit', $keyword->slug));
+});

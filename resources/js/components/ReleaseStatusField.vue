@@ -130,7 +130,10 @@ function confirmMove() {
                         isWithdraw ? 'Withdraw to Beta' : target === 'released' ? 'Release this' : `Move to ${labels[target]}`
                     }}</DialogTitle>
                     <DialogDescription>
-                        <template v-if="isWithdraw">It disappears for everyone without beta access. Saved crews and games keep it.</template>
+                        <template v-if="isWithdraw"
+                            >It disappears for everyone without beta access. Crews and games that use it are marked Beta too, so people without beta
+                            access can no longer open them.</template
+                        >
                         <template v-else-if="target === 'released'">Everyone will see it without a flag.</template>
                         <template v-else>Everyone will see it, flagged as a Spoiler.</template>
                     </DialogDescription>

@@ -22,6 +22,7 @@ import {
     Flag,
     Gamepad2,
     Gauge,
+    Ghost,
     Hammer,
     Heart,
     Home,
@@ -247,6 +248,12 @@ export function buildMainNav(ctx: MainNavContext): NavGroup[] {
                     href: route('tools.hat_gamin'),
                     icon: Bot,
                     keywords: 'hat gamin bot discord lookup cards database',
+                },
+                {
+                    title: 'The Hat Man',
+                    href: route('tools.hat_man'),
+                    icon: Ghost,
+                    keywords: 'hat man the other side tos discord bot lookup units assets stratagems',
                 },
                 {
                     title: 'HoneyBot',

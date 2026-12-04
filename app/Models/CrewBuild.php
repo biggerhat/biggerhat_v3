@@ -3,6 +3,9 @@
 namespace App\Models;
 
 use App\Enums\FactionEnum;
+use App\Enums\ReleaseStatusEnum;
+use App\Support\ReleaseStatus\ReleaseAudience;
+use Illuminate\Database\Eloquent\Builder;
 use Illuminate\Database\Eloquent\Factories\HasFactory;
 use Illuminate\Database\Eloquent\Model;
 use Illuminate\Database\Eloquent\Relations\BelongsTo;
@@ -27,6 +30,7 @@ class CrewBuild extends Model
     {
         return [
             'faction' => FactionEnum::class,
+            'release_status' => ReleaseStatusEnum::class,
             'description' => 'array',
             'crew_data' => 'array',
             'miniature_selections' => 'array',
@@ -41,11 +45,102 @@ class CrewBuild extends Model
 
     protected static function booted(): void
     {
+        // The label follows the crew's contents, so every write path (builder, copies, tournaments) keeps it right without asking.
+        static::saving(function (CrewBuild $build) {
+            if (! $build->exists || $build->isDirty(['master_id', 'crew_data', 'crew_upgrade_id'])) {
+                $build->setAttribute('release_status', self::releaseStatusOf($build));
+            }
+        });
+
         static::creating(function (CrewBuild $build) {
             if (! $build->share_code) {
                 $build->share_code = Str::random(12);
             }
         });
+    }
+
+    /**
+     * How released this crew is: the least released of its master, the master's totem, its hires and its crew upgrade. Read with no
+     * audience restriction, so the stored label is the same whoever saves the crew.
+     */
+    public static function releaseStatusOf(CrewBuild $build): ReleaseStatusEnum
+    {
+        return app(ReleaseAudience::class)->unrestricted(function () use ($build) {
+            $totemId = $build->master_id ? Character::query()->whereKey($build->master_id)->value('has_totem_id') : null;
+            $ids = array_values(array_unique(array_map('intval', array_filter([$build->master_id, $totemId, ...($build->crew_data ?? [])], 'is_numeric'))));
+
+            $statuses = $ids === [] ? [] : Character::query()->whereIn('id', $ids)->pluck('release_status')->all();
+            if ($build->crew_upgrade_id) {
+                $statuses = [...$statuses, ...Upgrade::query()->whereKey($build->crew_upgrade_id)->pluck('release_status')->all()];
+            }
+
+            return ReleaseStatusEnum::leastReleased(array_map(fn ($s) => $s instanceof ReleaseStatusEnum ? $s : ReleaseStatusEnum::from($s), $statuses));
+        });
+    }
+
+    /**
+     * Recompute every crew's label after a character or upgrade changed status. One pass: it reads the few characters and upgrades that are not
+     * Released and matches each crew against them, instead of resolving every crew's cards one by one.
+     *
+     * @return int how many crews changed
+     */
+    public static function relabelAll(): int
+    {
+        return app(ReleaseAudience::class)->unrestricted(function () {
+            $characters = Character::query()->where('release_status', '!=', ReleaseStatusEnum::Released->value)->pluck('release_status', 'id');
+            $upgrades = Upgrade::query()->where('release_status', '!=', ReleaseStatusEnum::Released->value)->pluck('release_status', 'id');
+            $totems = Character::query()->whereNotNull('has_totem_id')->pluck('has_totem_id', 'id');
+            $changed = 0;
+
+            self::withTrashed()->select(['id', 'master_id', 'crew_data', 'crew_upgrade_id', 'release_status'])
+                ->chunkById(500, function ($builds) use ($characters, $upgrades, $totems, &$changed) {
+                    foreach ($builds as $build) {
+                        $ids = array_filter([$build->master_id, $totems[$build->master_id] ?? null, ...($build->crew_data ?? [])], 'is_numeric');
+                        $statuses = collect($ids)->map(fn ($id) => $characters[(int) $id] ?? null)->filter()->all();
+                        if ($build->crew_upgrade_id && isset($upgrades[$build->crew_upgrade_id])) {
+                            $statuses[] = $upgrades[$build->crew_upgrade_id];
+                        }
+                        $status = ReleaseStatusEnum::leastReleased($statuses);
+
+                        if ($status !== $build->release_status) {
+                            self::withTrashed()->whereKey($build->id)->toBase()->update(['release_status' => $status->value]);
+                            $changed++;
+                        }
+                    }
+                });
+
+            return $changed;
+        });
+    }
+
+    /** Crews this audience may see: no Beta crew for anyone without beta access, and no Spoiler crew for a public API caller who did not ask. */
+    public function scopeVisibleToAudience(Builder $query): Builder
+    {
+        $audience = app(ReleaseAudience::class);
+        $hidden = [];
+        if (! $audience->canSeeBeta()) {
+            $hidden[] = ReleaseStatusEnum::Beta->value;
+        }
+        if (! $audience->canSeeSpoiler()) {
+            $hidden[] = ReleaseStatusEnum::Spoiler->value;
+        }
+
+        return $hidden === [] ? $query : $query->whereNotIn($this->qualifyColumn('release_status'), $hidden);
+    }
+
+    public function releaseStatus(): ReleaseStatusEnum
+    {
+        return $this->getAttribute('release_status') ?? ReleaseStatusEnum::Released;
+    }
+
+    /** True when the current audience may not open this crew (it holds Beta content they cannot see, or a Spoiler they did not ask for). */
+    public function isHiddenFromAudience(): bool
+    {
+        $status = $this->releaseStatus();
+        $audience = app(ReleaseAudience::class);
+
+        return ($status === ReleaseStatusEnum::Beta && ! $audience->canSeeBeta())
+            || ($status === ReleaseStatusEnum::Spoiler && ! $audience->canSeeSpoiler());
     }
 
     public function user(): BelongsTo
@@ -80,6 +175,13 @@ class CrewBuild extends Model
      * Compute reference data (markers, tokens, upgrades, linked characters) for a set of character IDs.
      */
     public static function computeReferences(array $characterIds): array
+    {
+        // Stored and shared, so never shaped by who is asking.
+        return app(ReleaseAudience::class)->unrestricted(fn () => self::buildReferences($characterIds));
+    }
+
+    /** @param  array<int, int|string>  $characterIds */
+    private static function buildReferences(array $characterIds): array
     {
         if (empty($characterIds)) {
             return ['version' => self::REFERENCES_VERSION, 'markers' => [], 'tokens' => [], 'upgrades' => [], 'characters' => []];

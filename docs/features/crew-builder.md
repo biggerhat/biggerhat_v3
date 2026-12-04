@@ -24,6 +24,17 @@ API mirror: `API\V1\CrewBuildController`.
   players (e.g. Bonanza) it calls `computeReferences()` directly off the fielded
   models — see [game-tracker.md](game-tracker.md).
 
+## Release status (Beta / Spoiler)
+- `crew_builds.release_status` is the crew's label: the least released of its master, the master's totem, its hires and its crew upgrade (Beta, then Spoiler, then
+  Released). `CrewBuild` recomputes it whenever `master_id`, `crew_data` or `crew_upgrade_id` change (a `saving` hook, so every write path keeps it right) and
+  `RelabelCrewsOnReleaseChange` (queued, on `ReleaseStatusChanged`) relabels every crew with `CrewBuild::relabelAll()` when a character or upgrade moves along.
+- Everyone can build with Spoiler cards (flagged). Beta cards are only offered to people holding `use_beta_content`, and `VisibleReleaseContent` stops anyone else
+  putting one in a crew by id. Public browse and the public API hide Beta crews from them (`CrewBuild::visibleToAudience()`); the share page shows
+  `Tools/CrewBuilder/BetaOnly` and quick-ref is a 404. The API leaves Spoiler crews out unless `?include=spoiler`.
+- `computeReferences()` and the label run with the audience unrestricted (`ReleaseAudience::unrestricted()`): they are stored and shared, so they must not
+  depend on who saved. The cached faction crew counts exclude Beta crews explicitly for the same reason.
+- `REFERENCES_VERSION` was not bumped: the schema did not change.
+
 ## Frontend
 Crew builder editor page + `components/CrewBuilderReferences.vue` (the
 references panel, reused in the tracker). Admin crew tools:

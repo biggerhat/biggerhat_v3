@@ -3,6 +3,9 @@
 namespace App\Http\Requests\CrewBuilder;
 
 use App\Enums\FactionEnum;
+use App\Models\Character;
+use App\Models\Upgrade;
+use App\Rules\VisibleReleaseContent;
 use Illuminate\Foundation\Http\FormRequest;
 use Illuminate\Support\Facades\Gate;
 use Illuminate\Validation\Rule;
@@ -28,12 +31,12 @@ class CrewBuilderUpdateRequest extends FormRequest
             'name' => 'sometimes|string|max:255',
             'description' => 'nullable|array',
             'faction' => ['sometimes', Rule::enum(FactionEnum::class)],
-            'master_id' => 'sometimes|exists:characters,id',
+            'master_id' => ['sometimes', 'exists:characters,id', new VisibleReleaseContent(Character::class)],
             'encounter_size' => 'sometimes|integer|min:1',
-            'crew_data' => 'sometimes|array',
+            'crew_data' => ['sometimes', 'array', new VisibleReleaseContent(Character::class)],
             'custom_crew_data' => 'nullable|array',
             'miniature_selections' => 'nullable|array',
-            'crew_upgrade_id' => 'nullable|exists:upgrades,id',
+            'crew_upgrade_id' => ['nullable', 'exists:upgrades,id', new VisibleReleaseContent(Upgrade::class)],
             'is_archived' => 'sometimes|boolean',
             'is_public' => 'sometimes|boolean',
             'custom_references' => 'nullable|array',

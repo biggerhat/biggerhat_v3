@@ -1,5 +1,7 @@
 <script setup lang="ts">
 import { sameText, textHas } from '@/lib/searchText';
+import { leastReleased } from '@/lib/releaseStatus';
+import ReleaseStatusBadge from '@/components/ReleaseStatusBadge.vue';
 import HelpButton from '@/components/Help/HelpButton.vue';
 import CharacterCardView from '@/components/CharacterCardView.vue';
 import CrewBuilderReferences from '@/components/CrewBuilderReferences.vue';
@@ -102,6 +104,7 @@ interface MiniatureData {
 
 interface CharacterData {
     id: number;
+    release_status?: string;
     name: string;
     title: string | null;
     display_name: string;
@@ -175,6 +178,7 @@ interface SavedBuild {
     crew_upgrade_id: number | null;
     is_archived: boolean;
     is_public: boolean;
+    release_status?: string;
     updated_at: string;
     copied_from: { name: string; share_code: string; is_public: boolean } | null;
     custom_references: Record<string, any[]> | null;
@@ -199,6 +203,8 @@ const selectedFaction = ref<string | null>(null);
 const selectedMasterName = ref<string | null>(null);
 const selectedMasterTitle = ref<CharacterData | null>(null);
 const crew = ref<CrewMember[]>([]);
+/** The crew is as unreleased as the least released card in it (Beta, Spoiler or Released). */
+const crewReleaseStatus = computed(() => leastReleased(...crew.value.map((m) => m.character.release_status)));
 const filterText = ref('');
 const debouncedFilterText = refDebounced(filterText, 150);
 
@@ -2224,6 +2230,7 @@ onUnmounted(() => {
                                             <div class="truncate font-semibold">{{ build.name }}</div>
                                             <div class="text-xs text-muted-foreground">
                                                 {{ characterById.get(build.master_id)?.display_name ?? 'Unknown Master' }}
+                                                <ReleaseStatusBadge :status="build.release_status" />
                                             </div>
                                             <div class="mt-1 flex items-center gap-2 text-xs text-muted-foreground">
                                                 <span class="flex items-center gap-0.5">
@@ -2385,6 +2392,7 @@ onUnmounted(() => {
                                             <div class="truncate font-semibold">{{ build.name }}</div>
                                             <div class="text-xs text-muted-foreground">
                                                 {{ characterById.get(build.master_id)?.display_name ?? 'Unknown Master' }}
+                                                <ReleaseStatusBadge :status="build.release_status" />
                                             </div>
                                             <div class="mt-1 flex items-center gap-2 text-xs text-muted-foreground">
                                                 <span class="flex items-center gap-0.5">
@@ -2654,7 +2662,9 @@ onUnmounted(() => {
                                         />
                                     </div>
                                     <div class="min-w-0 flex-1">
-                                        <div class="font-semibold">{{ master.display_name }}</div>
+                                        <div class="font-semibold">
+                                            {{ master.display_name }} <ReleaseStatusBadge :status="master.release_status" />
+                                        </div>
                                         <div class="mt-1.5 flex flex-wrap gap-1">
                                             <Badge v-for="kw in master.keywords" :key="kw.slug" variant="secondary" class="px-1.5 py-0.5 text-xs">
                                                 {{ kw.name }}
@@ -2702,6 +2712,7 @@ onUnmounted(() => {
                                     class="size-7 shrink-0"
                                 />
                                 <Input v-model="crewName" placeholder="Crew name..." class="min-w-0 flex-1" />
+                                <ReleaseStatusBadge :status="crewReleaseStatus" class="shrink-0" />
                                 <div class="flex shrink-0 items-center gap-1">
                                     <GameIcon type="soulstone" class-name="h-4 inline-block" />
                                     <NumberField id="encounter_size" v-model="encounterSize" :min="1" class="w-20">
@@ -2995,6 +3006,9 @@ onUnmounted(() => {
                                                             >
                                                                 <div class="flex items-center gap-1.5 text-sm font-semibold">
                                                                     {{ augmentedPool[virtualRow.index].character.display_name }}
+                                                                    <ReleaseStatusBadge
+                                                                        :status="augmentedPool[virtualRow.index].character.release_status"
+                                                                    />
                                                                     <Badge
                                                                         v-if="augmentedPool[virtualRow.index].character.miniatures?.length > 1"
                                                                         variant="outline"
@@ -3495,6 +3509,9 @@ onUnmounted(() => {
                                                         >
                                                             <div class="flex items-center gap-1.5 text-sm font-semibold">
                                                                 {{ augmentedPool[virtualRow.index].character.display_name }}
+                                                                <ReleaseStatusBadge
+                                                                    :status="augmentedPool[virtualRow.index].character.release_status"
+                                                                />
                                                                 <Badge
                                                                     v-if="augmentedPool[virtualRow.index].character.miniatures?.length > 1"
                                                                     variant="outline"

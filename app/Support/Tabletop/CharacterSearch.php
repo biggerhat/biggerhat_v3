@@ -14,7 +14,7 @@ class CharacterSearch
     /**
      * Every word must appear in the card's name (any order); names that start with the text come first.
      *
-     * @return list<array{id: int, name: string, faction: string, faction_key: string, station: string|null, base_mm: int, sz: int, sp: int, health: int, df: int|null, wp: int|null, front_image: string|null, back_image: string|null, ignores: list<string>, effects: array{moves: list<array<string, mixed>>, auras: list<array<string, mixed>>}}>
+     * @return list<array{id: int, name: string, release_status: string, faction: string, faction_key: string, station: string|null, base_mm: int, sz: int, sp: int, health: int, df: int|null, wp: int|null, front_image: string|null, back_image: string|null, ignores: list<string>, effects: array{moves: list<array<string, mixed>>, auras: list<array<string, mixed>>}}>
      */
     public static function find(string $query): array
     {
@@ -40,7 +40,7 @@ class CharacterSearch
     }
 
     /** The columns `present()` reads. */
-    private const COLUMNS = ['id', 'display_name', 'faction', 'station', 'base', 'size', 'speed', 'health', 'defense', 'willpower'];
+    private const COLUMNS = ['id', 'display_name', 'faction', 'station', 'base', 'size', 'speed', 'health', 'defense', 'willpower', 'release_status'];
 
     /**
      * The cards behind a saved crew, in the order they are put on the table: the master (as many as its card says), its totem, then the
@@ -91,6 +91,8 @@ class CharacterSearch
         return [
             'id' => $c->id,
             'name' => $c->display_name,
+            // Beta or Spoiler cards are flagged in the picker
+            'release_status' => $c->releaseStatus()->value,
             'faction' => $c->faction->label(),
             'faction_key' => (string) $c->getRawOriginal('faction'),
             'station' => $c->station?->value,

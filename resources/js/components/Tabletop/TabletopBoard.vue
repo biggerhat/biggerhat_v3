@@ -1391,9 +1391,17 @@ const cheatHands = computed(() => {
         .map((p) => ({ slot: p.slot, name: p.slot === 1 ? props.sideNames.a : props.sideNames.b, hand: p.hand ?? [] }));
 });
 const cheatPick = ref<number | null>(null);
+/**
+ * Cheating a plain flip is rare, so its hands stay shut behind a button; an opposed duel is where it is part of the flow, so they are
+ * open there from the start.
+ */
+const cheatOpen = ref(false);
 watch(
     () => modelFlip.value?.flip.id,
-    () => (cheatPick.value = null),
+    () => {
+        cheatPick.value = null;
+        cheatOpen.value = false;
+    },
 );
 async function cheatForModel(slot: number, flip: FateFlip) {
     if (cheatPick.value === null) return;
@@ -4772,8 +4780,17 @@ const fmt = (n: number) => (Math.round(n * 10) / 10).toString();
                                             Result <span class="font-semibold">{{ cardLabel(modelFlip.flip.chosen.card) }}</span>
                                         </p>
                                         <!-- cheat Fate from here, so the hand does not have to be found on the Fate mat -->
+                                        <Button
+                                            v-if="cheatHands.length && !modelFlip.flip.duel && !cheatOpen"
+                                            size="sm"
+                                            variant="ghost"
+                                            class="h-7 px-2 text-xs"
+                                            data-testid="model-fate-cheat-open"
+                                            @click="cheatOpen = true"
+                                            >Cheat Fate…</Button
+                                        >
                                         <div
-                                            v-for="h in cheatHands"
+                                            v-for="h in modelFlip.flip.duel || cheatOpen ? cheatHands : []"
                                             :key="h.slot"
                                             class="space-y-1 rounded-md border border-dashed p-1.5"
                                             data-testid="model-fate-cheat"

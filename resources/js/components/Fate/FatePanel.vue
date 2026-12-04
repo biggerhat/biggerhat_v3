@@ -140,6 +140,8 @@ const flipColumns = computed<FateFlip[][]>(() => {
     const flips = state.value?.flips ?? [];
     const mineFlips = flips.filter((f) => f.owner_slot === actingSlot.value);
     const theirs = flips.filter((f) => f.owner_slot !== actingSlot.value);
+    // with two sides at the table both columns are always there, so a flip made by the other side does not push the first one over
+    if (actingSlot.value !== null && opponentSlot.value !== null && flips.length) return [mineFlips, theirs];
     return mineFlips.length && theirs.length ? [mineFlips, theirs] : [flips];
 });
 const twoSided = computed(() => flipColumns.value.length > 1);
@@ -399,7 +401,14 @@ const pileOpen = computed({
                         Nothing flipped. Use +/- then Flip.
                     </p>
                     <div class="grid gap-1.5" :class="twoSided ? 'grid-cols-2' : ''" data-testid="fate-flips">
-                        <div v-for="(column, ci) in flipColumns" :key="ci" class="min-w-0 space-y-1.5">
+                        <div v-for="(column, ci) in flipColumns" :key="ci" class="min-w-0 space-y-1.5" :class="twoSided ? 'min-h-28' : ''">
+                            <p
+                                v-if="twoSided && !column.length"
+                                class="rounded-md border border-dashed px-2 py-3 text-center text-xs text-muted-foreground"
+                                data-testid="fate-column-empty"
+                            >
+                                {{ nameOf(ci === 0 ? actingSlot : opponentSlot) }}: no flip yet
+                            </p>
                             <section
                                 v-for="f in column"
                                 :key="f.id"
@@ -460,13 +469,6 @@ const pileOpen = computed({
                                               ? 'The lowest counts (you pick between ties).'
                                               : 'Tap the card.'
                                     }}
-                                </p>
-                                <p
-                                    v-if="f.chosen && f.legal.length && f.owner_slot === actingSlot"
-                                    class="text-xs text-muted-foreground"
-                                    data-testid="fate-change-hint"
-                                >
-                                    Tap another card to change your pick, until someone cheats or passes.
                                 </p>
                                 <p v-if="f.chosen" class="text-xs" data-testid="fate-result">
                                     Result <span class="font-semibold">{{ cardLabel(f.chosen.card) }}</span><span v-if="f.chosen.joker_suit">

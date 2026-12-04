@@ -1103,11 +1103,27 @@ const crewRows = computed<CrewMember[]>(
                   }))
             : []),
 );
+/** Which colour a side is drawn in, as the words players use for it. */
+const sideColourName = (side: 'a' | 'b') => (sideColour(side) === RED_SIDE ? 'Red' : 'Blue');
+/** A side's crew list can be folded away; choosing one of its models opens it again. */
+const collapsedSides = ref(new Set<number>());
+const toggleSide = (slot: number) => {
+    const next = new Set(collapsedSides.value);
+    if (!next.delete(slot)) next.add(slot);
+    collapsedSides.value = next;
+};
+watch(selectedId, () => {
+    const t = selected.value;
+    const slot = t && !t.marker ? (t.side === 'a' ? 1 : t.side === 'b' ? 2 : 0) : 0;
+    if (slot && collapsedSides.value.has(slot)) toggleSide(slot);
+});
 const crewSides = computed(() =>
     [1, 2]
         .map((slot) => ({
             slot,
             name: slot === 1 ? (props.sideNames?.a ?? 'Player 1') : (props.sideNames?.b ?? 'Player 2'),
+            colour: sideColour(slot === 1 ? 'a' : 'b'),
+            label: `${sideColourName(slot === 1 ? 'a' : 'b')} Player: ${slot === 1 ? (props.sideNames?.a ?? 'Player 1') : (props.sideNames?.b ?? 'Player 2')}`,
             living: crewRows.value.filter((m) => m.slot === slot && !m.is_killed),
             killed: crewRows.value.filter((m) => m.slot === slot && m.is_killed),
         }))
@@ -4123,173 +4139,189 @@ const fmt = (n: number) => (Math.round(n * 10) / 10).toString();
             >
                 <template v-for="side in crewSides" :key="side.slot">
                     <div class="space-y-1">
-                        <div class="text-xs font-medium text-muted-foreground">{{ side.name }}</div>
-                        <!-- the crew card (the crew upgrade in play) comes first, above the models -->
-                        <div
-                            v-if="crewCards?.[side.slot]"
-                            class="rounded-md border border-amber-500/50 bg-amber-500/10 px-2 py-1.5 text-sm"
-                            data-testid="crew-card"
-                        >
-                            <div class="flex items-center gap-1.5">
-                                <Star class="size-3.5 shrink-0 fill-amber-500 text-amber-500" />
-                                <button
-                                    type="button"
-                                    class="min-w-0 flex-1 truncate text-left font-semibold hover:underline"
-                                    :disabled="!crewCards[side.slot].front_image"
-                                    @click="toggleCrewCard(crewCards[side.slot].id)"
-                                >
-                                    {{ crewCards[side.slot].name }}
-                                </button>
-                                <span class="shrink-0 text-2xs font-medium text-amber-700 dark:text-amber-400">Crew card</span>
-                                <button
-                                    v-if="crewCards[side.slot].front_image"
-                                    type="button"
-                                    class="shrink-0 rounded p-1 hover:bg-accent"
-                                    aria-label="Toggle crew card"
-                                    title="Toggle crew card"
-                                    @click="toggleCrewCard(crewCards[side.slot].id)"
-                                >
-                                    <Eye class="size-4" :class="openCrewCards.has(crewCards[side.slot].id) ? 'text-amber-500' : ''" />
-                                </button>
-                            </div>
-                            <div v-if="openCrewCards.has(crewCards[side.slot].id) && crewCards[side.slot].front_image" class="mt-2">
-                                <UpgradeFlipCard
-                                    :front-image="crewCards[side.slot].front_image!"
-                                    :back-image="crewCards[side.slot].back_image"
-                                    :alt-text="crewCards[side.slot].name"
-                                    :show-link="false"
-                                />
-                            </div>
-                        </div>
-                        <div
-                            v-for="m in side.living"
-                            :key="m.id"
-                            class="rounded-md"
-                            @pointerenter="hoverId = String(m.id)"
-                            @pointerleave="hoverId = null"
-                            :class="selectedId === String(m.id) ? 'ring-2 ring-primary' : ''"
-                            :data-testid="`crew-${m.id}`"
-                        >
-                            <GameCrewMemberRow
-                                :member="m"
-                                :editable="canEditCrew(m)"
-                                :card-open="openCards.has(m.id)"
-                                :is-campaign="!!isCampaign"
-                                :allow-attach="!!canAttach"
-                                :compact="compactRows"
-                                board-mode
-                                :upgrade-power-max="noUpgradePower"
-                                :loot-card-by-id="noLootCard"
-                                :loot-card-suit-icon="noLootCard"
-                                @toggle-activated="emit('modelChange', String(m.id), { activated: !m.is_activated })"
-                                @health-delta="(d: number) => crewHealth(m, (m.current_health ?? 0) + d)"
-                                @health-pip="(pip: number) => crewPip(m, pip)"
-                                @remove-token="
-                                    (id: number) => emit('modelChange', String(m.id), { tokens: m.attached_tokens.filter((t: any) => t.id !== id) })
-                                "
-                                @open-tokens="openTokens(m)"
-                                @replace="replaceFrom(m)"
-                                @open-upgrades="emit('openUpgrades', String(m.id))"
-                                @open-injury="emit('openInjury', String(m.id))"
-                                @toggle-card="toggleCard(m)"
-                                :options-open="selectedId === String(m.id)"
-                                @toggle-options="toggleSelect(m)"
-                                @preview="openCard(m)"
-                            />
-                            <div
-                                v-if="(unplacedIds.has(String(m.id)) || anchorOf(String(m.id))) && canEditCrew(m)"
-                                class="mt-1 flex flex-wrap items-center gap-2 rounded-md border border-amber-500/50 bg-amber-500/10 p-1.5 text-xs"
-                                :role="anchorOf(String(m.id)) ? 'alert' : undefined"
-                                data-testid="unplaced-bar"
-                            >
-                                <span class="min-w-0 flex-1">{{
-                                    anchorOf(String(m.id))
-                                        ? placingId === String(m.id)
-                                            ? `Tap the table: it goes touching where ${anchorOf(String(m.id))!.name} stood.`
-                                            : `Replaced ${anchorOf(String(m.id))!.name}: place it in base contact with where that model stood.`
-                                        : placingId === String(m.id)
-                                          ? 'Tap the table where it goes.'
-                                          : ruleOf(String(m.id))
-                                            ? `Summoned: it goes within ${ruleOf(String(m.id))!.range}" of ${tokenById(ruleOf(String(m.id))!.from)?.name ?? 'its summoner'}.`
-                                            : 'Summoned: not on the table yet.'
-                                }}</span>
-                                <div
-                                    v-if="!anchorOf(String(m.id)) && tokenById(m.id)"
-                                    class="flex w-full flex-wrap items-center gap-2"
-                                    data-testid="summon-rule"
-                                >
-                                    <label class="flex items-center gap-1">
-                                        Summoned by
-                                        <select
-                                            class="rounded-md border bg-background px-1.5 py-1"
-                                            :value="ruleOf(String(m.id))?.from ?? ''"
-                                            data-testid="summon-from"
-                                            @change="setSummoner(String(m.id), ($event.target as HTMLSelectElement).value)"
-                                        >
-                                            <option value="">anywhere (no limit)</option>
-                                            <option v-for="s in summonersFor(tokenById(m.id)!)" :key="s.id" :value="s.id">{{ s.name }}</option>
-                                        </select>
-                                    </label>
-                                    <label v-if="ruleOf(String(m.id))" class="flex items-center gap-1">
-                                        within
-                                        <input
-                                            type="number"
-                                            min="0.5"
-                                            max="12"
-                                            step="0.5"
-                                            class="w-16 rounded-md border bg-background px-1.5 py-1"
-                                            :value="ruleOf(String(m.id))!.range"
-                                            aria-label="Inches from the summoner"
-                                            data-testid="summon-range"
-                                            @input="setSummonRange(String(m.id), Number(($event.target as HTMLInputElement).value))"
-                                        />
-                                        in.
-                                    </label>
-                                </div>
-                                <Button
-                                    size="sm"
-                                    :variant="placingId === String(m.id) ? 'default' : 'outline'"
-                                    :aria-pressed="placingId === String(m.id)"
-                                    data-testid="place-unplaced"
-                                    @click="placingId = placingId === String(m.id) ? null : String(m.id)"
-                                    >{{
-                                        placingId === String(m.id) ? 'Cancel' : anchorOf(String(m.id)) ? 'Choose the spot' : 'Place on the table'
-                                    }}</Button
-                                >
-                                <Button
-                                    v-if="anchorOf(String(m.id))"
-                                    size="sm"
-                                    variant="outline"
-                                    data-testid="place-contact-auto"
-                                    @click="
-                                        tokens.find((t) => t.id === String(m.id)) &&
-                                        placeInContact(
-                                            tokens.find((t) => t.id === String(m.id))!,
-                                            anchorOf(String(m.id))!,
-                                        )
-                                    "
-                                    >Place it for me</Button
-                                >
-                                <Button
-                                    v-if="anchorOf(String(m.id)) && !unplacedIds.has(String(m.id))"
-                                    size="sm"
-                                    variant="ghost"
-                                    data-testid="place-contact-keep"
-                                    @click="tokens.find((t) => t.id === String(m.id)) && keepWhereItIs(tokens.find((t) => t.id === String(m.id))!)"
-                                    >Keep it here</Button
-                                >
-                            </div>
-                            <div :ref="(el) => setSlot(m.id, el)"></div>
-                        </div>
                         <button
-                            v-for="m in side.killed"
-                            :key="'killed-' + m.id"
                             type="button"
-                            class="flex w-full items-center rounded-md border border-border/40 bg-muted/40 px-2 py-1.5 text-left text-sm text-muted-foreground line-through"
-                            @click="toggleSelect(m)"
+                            class="flex w-full items-center gap-1 rounded px-1 py-0.5 text-left text-xs font-medium text-muted-foreground hover:bg-accent"
+                            :aria-expanded="!collapsedSides.has(side.slot)"
+                            :data-testid="`crew-side-${side.slot}`"
+                            @click="toggleSide(side.slot)"
                         >
-                            {{ m.display_name }}
+                            <ChevronDown class="size-3.5 shrink-0 transition-transform" :class="collapsedSides.has(side.slot) ? '-rotate-90' : ''" />
+                            <span class="size-2 shrink-0 rounded-full" :style="{ backgroundColor: side.colour }" aria-hidden="true" />
+                            <span class="min-w-0 truncate">{{ side.label }}</span>
+                            <span class="ml-auto shrink-0 text-2xs">{{ side.living.length }} in play</span>
                         </button>
+                        <div v-show="!collapsedSides.has(side.slot)" class="space-y-1">
+                            <!-- the crew card (the crew upgrade in play) comes first, above the models -->
+                            <div
+                                v-if="crewCards?.[side.slot]"
+                                class="rounded-md border border-amber-500/50 bg-amber-500/10 px-2 py-1.5 text-sm"
+                                data-testid="crew-card"
+                            >
+                                <div class="flex items-center gap-1.5">
+                                    <Star class="size-3.5 shrink-0 fill-amber-500 text-amber-500" />
+                                    <button
+                                        type="button"
+                                        class="min-w-0 flex-1 truncate text-left font-semibold hover:underline"
+                                        :disabled="!crewCards[side.slot].front_image"
+                                        @click="toggleCrewCard(crewCards[side.slot].id)"
+                                    >
+                                        {{ crewCards[side.slot].name }}
+                                    </button>
+                                    <span class="shrink-0 text-2xs font-medium text-amber-700 dark:text-amber-400">Crew card</span>
+                                    <button
+                                        v-if="crewCards[side.slot].front_image"
+                                        type="button"
+                                        class="shrink-0 rounded p-1 hover:bg-accent"
+                                        aria-label="Toggle crew card"
+                                        title="Toggle crew card"
+                                        @click="toggleCrewCard(crewCards[side.slot].id)"
+                                    >
+                                        <Eye class="size-4" :class="openCrewCards.has(crewCards[side.slot].id) ? 'text-amber-500' : ''" />
+                                    </button>
+                                </div>
+                                <div v-if="openCrewCards.has(crewCards[side.slot].id) && crewCards[side.slot].front_image" class="mt-2">
+                                    <UpgradeFlipCard
+                                        :front-image="crewCards[side.slot].front_image!"
+                                        :back-image="crewCards[side.slot].back_image"
+                                        :alt-text="crewCards[side.slot].name"
+                                        :show-link="false"
+                                    />
+                                </div>
+                            </div>
+                            <div
+                                v-for="m in side.living"
+                                :key="m.id"
+                                class="rounded-md"
+                                @pointerenter="hoverId = String(m.id)"
+                                @pointerleave="hoverId = null"
+                                :class="selectedId === String(m.id) ? 'ring-2 ring-primary' : ''"
+                                :data-testid="`crew-${m.id}`"
+                            >
+                                <GameCrewMemberRow
+                                    :member="m"
+                                    :editable="canEditCrew(m)"
+                                    :card-open="openCards.has(m.id)"
+                                    :is-campaign="!!isCampaign"
+                                    :allow-attach="!!canAttach"
+                                    :compact="compactRows"
+                                    board-mode
+                                    :upgrade-power-max="noUpgradePower"
+                                    :loot-card-by-id="noLootCard"
+                                    :loot-card-suit-icon="noLootCard"
+                                    @toggle-activated="emit('modelChange', String(m.id), { activated: !m.is_activated })"
+                                    @health-delta="(d: number) => crewHealth(m, (m.current_health ?? 0) + d)"
+                                    @health-pip="(pip: number) => crewPip(m, pip)"
+                                    @remove-token="
+                                        (id: number) =>
+                                            emit('modelChange', String(m.id), { tokens: m.attached_tokens.filter((t: any) => t.id !== id) })
+                                    "
+                                    @open-tokens="openTokens(m)"
+                                    @replace="replaceFrom(m)"
+                                    @open-upgrades="emit('openUpgrades', String(m.id))"
+                                    @open-injury="emit('openInjury', String(m.id))"
+                                    @toggle-card="toggleCard(m)"
+                                    :options-open="selectedId === String(m.id)"
+                                    @toggle-options="toggleSelect(m)"
+                                    @preview="openCard(m)"
+                                />
+                                <div
+                                    v-if="(unplacedIds.has(String(m.id)) || anchorOf(String(m.id))) && canEditCrew(m)"
+                                    class="mt-1 flex flex-wrap items-center gap-2 rounded-md border border-amber-500/50 bg-amber-500/10 p-1.5 text-xs"
+                                    :role="anchorOf(String(m.id)) ? 'alert' : undefined"
+                                    data-testid="unplaced-bar"
+                                >
+                                    <span class="min-w-0 flex-1">{{
+                                        anchorOf(String(m.id))
+                                            ? placingId === String(m.id)
+                                                ? `Tap the table: it goes touching where ${anchorOf(String(m.id))!.name} stood.`
+                                                : `Replaced ${anchorOf(String(m.id))!.name}: place it in base contact with where that model stood.`
+                                            : placingId === String(m.id)
+                                              ? 'Tap the table where it goes.'
+                                              : ruleOf(String(m.id))
+                                                ? `Summoned: it goes within ${ruleOf(String(m.id))!.range}" of ${tokenById(ruleOf(String(m.id))!.from)?.name ?? 'its summoner'}.`
+                                                : 'Summoned: not on the table yet.'
+                                    }}</span>
+                                    <div
+                                        v-if="!anchorOf(String(m.id)) && tokenById(m.id)"
+                                        class="flex w-full flex-wrap items-center gap-2"
+                                        data-testid="summon-rule"
+                                    >
+                                        <label class="flex items-center gap-1">
+                                            Summoned by
+                                            <select
+                                                class="rounded-md border bg-background px-1.5 py-1"
+                                                :value="ruleOf(String(m.id))?.from ?? ''"
+                                                data-testid="summon-from"
+                                                @change="setSummoner(String(m.id), ($event.target as HTMLSelectElement).value)"
+                                            >
+                                                <option value="">anywhere (no limit)</option>
+                                                <option v-for="s in summonersFor(tokenById(m.id)!)" :key="s.id" :value="s.id">{{ s.name }}</option>
+                                            </select>
+                                        </label>
+                                        <label v-if="ruleOf(String(m.id))" class="flex items-center gap-1">
+                                            within
+                                            <input
+                                                type="number"
+                                                min="0.5"
+                                                max="12"
+                                                step="0.5"
+                                                class="w-16 rounded-md border bg-background px-1.5 py-1"
+                                                :value="ruleOf(String(m.id))!.range"
+                                                aria-label="Inches from the summoner"
+                                                data-testid="summon-range"
+                                                @input="setSummonRange(String(m.id), Number(($event.target as HTMLInputElement).value))"
+                                            />
+                                            in.
+                                        </label>
+                                    </div>
+                                    <Button
+                                        size="sm"
+                                        :variant="placingId === String(m.id) ? 'default' : 'outline'"
+                                        :aria-pressed="placingId === String(m.id)"
+                                        data-testid="place-unplaced"
+                                        @click="placingId = placingId === String(m.id) ? null : String(m.id)"
+                                        >{{
+                                            placingId === String(m.id) ? 'Cancel' : anchorOf(String(m.id)) ? 'Choose the spot' : 'Place on the table'
+                                        }}</Button
+                                    >
+                                    <Button
+                                        v-if="anchorOf(String(m.id))"
+                                        size="sm"
+                                        variant="outline"
+                                        data-testid="place-contact-auto"
+                                        @click="
+                                            tokens.find((t) => t.id === String(m.id)) &&
+                                            placeInContact(
+                                                tokens.find((t) => t.id === String(m.id))!,
+                                                anchorOf(String(m.id))!,
+                                            )
+                                        "
+                                        >Place it for me</Button
+                                    >
+                                    <Button
+                                        v-if="anchorOf(String(m.id)) && !unplacedIds.has(String(m.id))"
+                                        size="sm"
+                                        variant="ghost"
+                                        data-testid="place-contact-keep"
+                                        @click="
+                                            tokens.find((t) => t.id === String(m.id)) && keepWhereItIs(tokens.find((t) => t.id === String(m.id))!)
+                                        "
+                                        >Keep it here</Button
+                                    >
+                                </div>
+                                <div :ref="(el) => setSlot(m.id, el)"></div>
+                            </div>
+                            <button
+                                v-for="m in side.killed"
+                                :key="'killed-' + m.id"
+                                type="button"
+                                class="flex w-full items-center rounded-md border border-border/40 bg-muted/40 px-2 py-1.5 text-left text-sm text-muted-foreground line-through"
+                                @click="toggleSelect(m)"
+                            >
+                                {{ m.display_name }}
+                            </button>
+                        </div>
                     </div>
                 </template>
             </div>

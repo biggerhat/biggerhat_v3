@@ -131,6 +131,7 @@ import {
     User,
     Users,
 } from 'lucide-vue-next';
+import { baseLabel, modelLabels, shortName } from '@/lib/tabletop/labels';
 import { useFactionColor } from '@/composables/useFactionColor';
 import { GAME_ICONS } from '@/lib/gameIcons';
 import { BLACK_JOKER, RED_JOKER, SUITS, cardFace, cardLabel, cardSuit, type FateFeed, type FateFlip } from '@/lib/fate/fate';
@@ -564,8 +565,12 @@ watch(compactRows, (on) => {
 const HEIGHTS_KEY = 'tabletop-heights';
 const showHeights = ref(true);
 const showBadges = ref(true);
+const NAMES_KEY = 'tabletop-names';
+/** The model's name in small type under its base, besides the letters on it. */
+const showNames = ref(false);
 onMounted(() => {
     try {
+        showNames.value = localStorage.getItem(NAMES_KEY) === '1';
         showBadges.value = localStorage.getItem(BADGES_KEY) !== '0';
         showHeights.value = localStorage.getItem(HEIGHTS_KEY) !== '0';
     } catch {
@@ -575,6 +580,13 @@ onMounted(() => {
 watch(showHeights, (on) => {
     try {
         localStorage.setItem(HEIGHTS_KEY, on ? '1' : '0');
+    } catch {
+        // ignore
+    }
+});
+watch(showNames, (on) => {
+    try {
+        localStorage.setItem(NAMES_KEY, on ? '1' : '0');
     } catch {
         // ignore
     }
@@ -1436,33 +1448,8 @@ const sideColour = (side: 'a' | 'b' | 'n') => {
     if (role === 'defender') return BLUE_SIDE;
     return side === 'a' ? BLUE_SIDE : RED_SIDE;
 };
-/** Two letters for a marker ("Scheme Marker" is "SM"), one for a model. */
-/**
- * What is written on a base: the first letter of the model's name; two letters where several models start alike; and a number where they
- * are the same model (two Bayou Gremlins are B1 and B2), so every base on the table can be told from the list.
- */
-const tokenLabels = computed(() => {
-    const out = new Map<string, string>();
-    const groups = new Map<string, Token[]>();
-    for (const t of tokens.value) {
-        if (t.marker) continue;
-        const k = t.name.slice(0, 1).toUpperCase();
-        groups.set(k, [...(groups.get(k) ?? []), t]);
-    }
-    for (const group of groups.values()) {
-        if (group.length === 1) {
-            out.set(group[0].id, group[0].name.slice(0, 1));
-            continue;
-        }
-        const pairs = new Map<string, Token[]>();
-        for (const t of group) pairs.set(t.name.slice(0, 2), [...(pairs.get(t.name.slice(0, 2)) ?? []), t]);
-        for (const [two, same] of pairs) {
-            if (same.length === 1) out.set(same[0].id, two);
-            else same.forEach((t, i) => out.set(t.id, `${t.name.slice(0, 1)}${i + 1}`));
-        }
-    }
-    return out;
-});
+/** What is written on a base (see `lib/tabletop/labels.ts`): initials of the name, numbered where two would read the same. */
+const tokenLabels = computed(() => modelLabels(tokens.value.filter((t) => !t.marker).map((t) => ({ id: t.id, name: t.name }))));
 /** Status badges are drawn smaller on a small base, so four of them do not bury a 30 mm model. */
 /** Faction colours (the CSS variables the rest of the site tints with); a model whose faction is unknown keeps its side colour. */
 const FACTION_VARS = ['arcanists', 'bayou', 'explorerssociety', 'guild', 'neverborn', 'outcasts', 'resurrectionists', 'tenthunders'];
@@ -1523,7 +1510,7 @@ const tokenLabel = (t: Token) =>
               .map((w) => w.slice(0, 1))
               .join('')
               .toUpperCase()
-        : (tokenLabels.value.get(t.id) ?? t.name.slice(0, 1));
+        : (tokenLabels.value.get(t.id) ?? baseLabel(t.name));
 
 const surfaceFill = (top: number) => `hsl(var(--primary) / ${Math.min(0.1 + top * 0.09, 0.6)})`;
 /** Over a texture the height tint is lighter, so the picture still reads and the levels still tell apart. */
@@ -3381,6 +3368,22 @@ const fmt = (n: number) => (Math.round(n * 10) / 10).toString();
                             </text>
                         </g>
                         <text
+                            v-if="showNames && !t.marker"
+                            :x="t.x"
+                            :y="t.y + baseRadius(t.baseMm) + 0.62"
+                            text-anchor="middle"
+                            font-size="0.5"
+                            fill="white"
+                            font-weight="600"
+                            stroke="rgb(0 0 0 / 0.75)"
+                            stroke-width="0.14"
+                            paint-order="stroke"
+                            pointer-events="none"
+                            :data-testid="`name-${t.id}`"
+                        >
+                            {{ shortName(t.name) }}
+                        </text>
+                        <text
                             v-if="healthNumber(t) !== null"
                             :x="t.x"
                             :y="t.y + 0.5"
@@ -4101,6 +4104,13 @@ const fmt = (n: number) => (Math.round(n * 10) / 10).toString();
                             >
                                 <input v-model="showBadges" type="checkbox" class="size-6 shrink-0" data-testid="badges-toggle" />
                                 <span>Show status badges <span class="text-muted-foreground">(tokens, activated, engaged)</span></span>
+                            </label>
+                            <label
+                                class="flex min-h-10 cursor-pointer items-center gap-2 text-sm"
+                                title="Each model's name in small type under its base"
+                            >
+                                <input v-model="showNames" type="checkbox" class="size-6 shrink-0" data-testid="names-toggle" />
+                                <span>Show full names <span class="text-muted-foreground">(under each base)</span></span>
                             </label>
                             <label class="flex min-h-10 cursor-pointer items-center gap-2 text-sm" title="The 'Ht 3' labels on the terrain">
                                 <input v-model="showHeights" type="checkbox" class="size-6 shrink-0" data-testid="heights-toggle" />

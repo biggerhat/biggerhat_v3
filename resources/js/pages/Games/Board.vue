@@ -1031,6 +1031,9 @@ function fixOverlaps() {
     }
     if (stuck) toast.error(stuck === 1 ? 'There is no clear spot near that model.' : `There is no clear spot near ${stuck} of the models.`);
 }
+/** Models the panel is pointing at (ticked, or the group being looked at), and while a group is being placed, that group. */
+const panelSpot = ref<number[]>([]);
+const spotlightIds = computed(() => (isPlacing.value ? deployState.value!.placing : panelSpot.value).map(String));
 const deployModels = computed(() => liveModels.value.map((m) => ({ id: m.id, name: m.name, slot: m.slot })));
 const splitCrew = (later: number[]) => deployPost('games.deploy.split', { later });
 const chooseFirst = (first: 'now' | 'later') => deployPost('games.deploy.choose', { first });
@@ -1219,6 +1222,7 @@ onUnmounted(() => {
             @skip="skipDeployment"
             @rotate="variantChanged((variant + 1) % 4)"
             @fix-overlaps="fixOverlaps"
+            @spotlight="(ids: number[]) => (panelSpot = ids)"
             @type="chooseType"
         />
         <!-- a new turn: the start phase asks what to discard, then draws -->
@@ -1312,6 +1316,7 @@ onUnmounted(() => {
             :storage-key="game.uuid"
             :deployment="deploymentType ?? undefined"
             :side-names="sideNames"
+            :spotlight="spotlightIds"
             :side-roles="sideRoles"
             @moved="moved"
         >

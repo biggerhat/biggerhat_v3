@@ -165,6 +165,8 @@ const props = withDefaults(
         terrain?: TerrainPiece[];
         sandbox?: boolean;
         sideNames?: { a: string; b: string };
+        /** Models to point out with a pulsing ring (the ones to deploy, say), by token id. */
+        spotlight?: string[];
         /** In a game: each side's crew card (the crew upgrade in play), by slot, shown above that crew. */
         crewCards?: Record<number, { id: number; name: string; front_image: string | null; back_image: string | null }>;
         /** In a game: each side's role, which sets its colour (attacker red, defender blue). Without roles side A is blue and side B red. */
@@ -3144,6 +3146,17 @@ const fmt = (n: number) => (Math.round(n * 10) / 10).toString();
                             :data-under="t.under ? 'true' : undefined"
                             :data-marker="t.marker ? 'true' : undefined"
                         />
+                        <g v-if="spotlight?.includes(t.id)" pointer-events="none" :data-testid="`spotlight-${t.id}`">
+                            <circle
+                                class="tabletop-spotlight"
+                                :cx="t.x"
+                                :cy="t.y"
+                                :r="baseRadius(t.baseMm) + 0.5"
+                                fill="hsl(48 100% 55% / 0.18)"
+                                stroke="hsl(48 100% 55%)"
+                                stroke-width="0.24"
+                            />
+                        </g>
                         <g v-if="hoverId === t.id" pointer-events="none" :data-testid="`hover-ring-${t.id}`">
                             <circle
                                 :cx="t.x"
@@ -4981,3 +4994,20 @@ const fmt = (n: number) => (Math.round(n * 10) / 10).toString();
         </div>
     </div>
 </template>
+
+<style scoped>
+.tabletop-spotlight {
+    animation: tabletop-spotlight 1.4s ease-in-out infinite;
+}
+@keyframes tabletop-spotlight {
+    50% {
+        stroke-opacity: 0.35;
+        fill-opacity: 0.05;
+    }
+}
+@media (prefers-reduced-motion: reduce) {
+    .tabletop-spotlight {
+        animation: none;
+    }
+}
+</style>

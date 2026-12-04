@@ -8,7 +8,7 @@
 import { Button } from '@/components/ui/button';
 import { DEPLOYMENT_TYPES, deployWords, type DeployPlayer, type DeployState } from '@/lib/tabletop/deployment';
 import { Link } from '@inertiajs/vue3';
-import { computed, ref, watch } from 'vue';
+import { computed, onBeforeUnmount, ref, watch } from 'vue';
 
 const props = defineProps<{
     state: DeployState;
@@ -30,6 +30,8 @@ const emit = defineEmits<{
     (e: 'skip'): void;
     (e: 'rotate'): void;
     (e: 'fixOverlaps'): void;
+    /** The models to point out on the table: the ones ticked or pointed at in the lists below. */
+    (e: 'spotlight', ids: number[]): void;
     (e: 'type', deployment: string): void;
 }>();
 
@@ -54,6 +56,15 @@ watch(
     () => props.state.later,
     (next) => (later.value = [...next]),
 );
+// the models to find on the table: those ticked, or the group being looked at, so a name in a list can be matched to a base
+const pointed = ref<number[]>([]);
+const spot = computed(() => {
+    if (props.state.phase === 'split') return [...new Set([...later.value, ...pointed.value])];
+    if (props.state.phase === 'choose') return pointed.value;
+    return [];
+});
+watch(spot, (ids) => emit('spotlight', ids), { immediate: true });
+onBeforeUnmount(() => emit('spotlight', []));
 const toggle = (id: number) => (later.value = later.value.includes(id) ? later.value.filter((x) => x !== id) : [...later.value, id]);
 
 // the two groups the attacker chooses between
@@ -111,7 +122,12 @@ const overlappingNames = computed(() => names(props.overlapping));
             <p class="mb-1.5 text-xs text-muted-foreground">Tick the models you will deploy second. Tick none to keep the crew together.</p>
             <ul class="grid gap-1 sm:grid-cols-2">
                 <li v-for="m in defenderModels" :key="m.id">
-                    <label class="flex min-h-11 cursor-pointer items-center gap-2 rounded-md border px-2 sm:min-h-9">
+                    <label
+                        class="flex min-h-11 cursor-pointer items-center gap-2 rounded-md border px-2 sm:min-h-9"
+                        :class="later.includes(m.id) ? 'border-amber-500 bg-amber-500/10' : ''"
+                        @pointerenter="pointed = [m.id]"
+                        @pointerleave="pointed = []"
+                    >
                         <input
                             type="checkbox"
                             class="size-4"
@@ -137,6 +153,10 @@ const overlappingNames = computed(() => names(props.overlapping));
                 ]"
                 :key="group.key"
                 class="rounded-md border p-2"
+                @pointerenter="pointed = group.ids"
+                @pointerleave="pointed = []"
+                @focusin="pointed = group.ids"
+                @focusout="pointed = []"
             >
                 <p class="truncate text-xs text-muted-foreground">{{ names(group.ids) }}</p>
                 <Button

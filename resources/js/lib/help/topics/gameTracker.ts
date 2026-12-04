@@ -64,7 +64,7 @@ const gameTracker: HelpTopic = {
                 },
                 {
                     title: 'Cards without a signal',
-                    body: "Save for offline, next to Back to Games on a game you are playing, keeps every card the game can show on your device: both crews' models, what they summon or replace into, the upgrades they can take, and a campaign's crew cards. Press it while you are online, and it shows how many cards are saved and when. The cards of a game you open are also kept quietly in the background. Only the card images are kept: the tracker itself still needs a connection.",
+                    body: "Settings, then Offline cards, keeps the card images of the games you are playing on your device: both crews' models, what they summon or replace into, the upgrades they can take, and the crew upgrade in play. Press Save beside a game while you are online, and it shows how many cards are saved and when. The cards of a game you open are also kept quietly in the background. Only the card images are kept: the tracker itself still needs a connection.",
                 },
                 {
                     title: 'Choosing a crew',

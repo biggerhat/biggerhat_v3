@@ -116,7 +116,7 @@ const crewBuilder: HelpTopic = {
                 },
                 {
                     title: 'Using a crew offline',
-                    body: 'Save for offline (beside Notes while you build, and on a shared crew) keeps every card of the crew on your device: its models, its crew upgrade, and what it summons or can take. Press it while you are online, and it shows how many cards are saved and when; press it again after the cards change. The cards of a crew you open are also kept quietly in the background. This is for the card images only: the page itself still needs a connection to open.',
+                    body: "Settings, then Offline cards, keeps the card images of your crews on your device: each crew's models, its crew upgrade, and what it summons or can take. Press Save beside a crew while you are online (or Save everything below), and it shows how many cards are saved and when; press Refresh after the cards change. The cards of a crew you open are also kept quietly in the background. This is for the card images only: the page itself still needs a connection to open.",
                 },
                 {
                     title: 'Exporting',

@@ -61,7 +61,6 @@ import { useFateGame } from '@/composables/useFateGame';
 import { useGameChannel } from '@/composables/useGameChannel';
 import { useToast } from '@/composables/useToast';
 import { cacheBustedImagePath } from '@/lib/cacheBustedImage';
-import OfflineSaveButton from '@/components/OfflineSaveButton.vue';
 import { precacheImages } from '@/lib/precacheImages';
 import { CARD_HOVER_PROMINENT, CARD_HOVER_QUIET } from '@/lib/cardHover';
 import { playerName } from '@/lib/gameDisplay';
@@ -1116,27 +1115,6 @@ function crewCardPaths() {
     return props.game.players.flatMap((p) => (p.crew_members ?? []).flatMap((m) => [m.front_image, m.back_image]));
 }
 const cacheCrewCards = () => precacheImages(crewCardPaths());
-/** Every card this game can show: the models, what they summon or replace into, the upgrades they can take, and a campaign's crew cards. */
-const offlinePaths = () => [
-    ...crewCardPaths(),
-    ...props.game.players.flatMap((p: any) => {
-        const refs = p.references ?? p.crew_build?.references ?? null;
-        return [
-            ...(refs?.upgrades ?? []).flatMap((u: any) => [u.front_image, u.back_image]),
-            ...(refs?.characters ?? []).flatMap((c: any) => [
-                c.front_image,
-                c.back_image,
-                ...(c.miniatures ?? []).flatMap((m: any) => [m.front_image, m.back_image]),
-            ]),
-        ];
-    }),
-    ...(['a', 'b'] as const).flatMap((side) => {
-        const card = crewCardPayload(side);
-        return card
-            ? [cacheBustedImagePath(card.front_image, card.card_generated_at), cacheBustedImagePath(card.back_image, card.card_generated_at)]
-            : [];
-    }),
-];
 watch(() => props.game.players, cacheCrewCards);
 
 onMounted(() => {
@@ -3134,7 +3112,6 @@ const observerSetupLabel = computed(() => {
                     <ArrowLeft class="h-4 w-4 transition-transform group-hover:-translate-x-1" />
                     Back to Games
                 </Link>
-                <OfflineSaveButton v-if="!isObserver" :paths="offlinePaths" :storage-key="`game:${game.uuid}`" />
                 <Link
                     v-if="tabletop_enabled"
                     :href="isObserver ? route('games.board.watch', game.uuid) : route('games.board', game.uuid)"

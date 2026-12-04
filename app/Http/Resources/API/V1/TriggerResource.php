@@ -16,6 +16,7 @@ class TriggerResource extends JsonResource
     {
         return [
             'id' => $this->id,
+            'release_status' => $this->releaseStatus()->value,
             'name' => $this->name,
             'slug' => $this->slug,
             'suits' => $this->suits,

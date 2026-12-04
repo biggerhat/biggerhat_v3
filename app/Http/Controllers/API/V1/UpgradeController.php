@@ -23,6 +23,7 @@ class UpgradeController extends Controller
      * character names (display_name and nicknames) so you can find a crew upgrade by its master.
      *
      * @queryParam search string Filter upgrades by name (or character name for crew domain). Example: Soulstone Cache
+     * @queryParam include string Pass `spoiler` to also get content that is revealed but not released yet; each item's `release_status` says which. Left out, only released content is returned. Example: spoiler
      * @queryParam domain string Filter by upgrade domain (character or crew). Example: character
      * @queryParam faction string Filter by faction enum value. Example: arcanists
      * @queryParam type string Filter by upgrade type. Example: limited

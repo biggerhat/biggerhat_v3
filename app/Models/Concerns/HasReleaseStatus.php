@@ -41,6 +41,15 @@ trait HasReleaseStatus
         return $query->where($this->qualifyColumn('release_status'), ReleaseStatusEnum::Released->value);
     }
 
+    /**
+     * Released and Spoiler, whoever is asking. For anything cached or shared across people (the command palette, for one): the global
+     * scope would otherwise let a tester's Beta rows into a cache everyone reads.
+     */
+    public function scopeNotBeta(Builder $query): Builder
+    {
+        return $query->where($this->qualifyColumn('release_status'), '!=', ReleaseStatusEnum::Beta->value);
+    }
+
     public function scopeWithReleaseStatus(Builder $query, ReleaseStatusEnum $status): Builder
     {
         return $query->where($this->qualifyColumn('release_status'), $status->value);

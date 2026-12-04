@@ -1,4 +1,5 @@
 <script setup lang="ts">
+import ReleaseStatusBadge from '@/components/ReleaseStatusBadge.vue';
 import CharacterCardView from '@/components/CharacterCardView.vue';
 import EmptyState from '@/components/EmptyState.vue';
 import FactionLogo from '@/components/FactionLogo.vue';
@@ -166,7 +167,9 @@ function openMasterDrawer(master: any, event: Event) {
                                     <div class="min-w-0 flex-1">
                                         <CardHeader class="pb-2">
                                             <div class="flex items-center justify-between">
-                                                <CardTitle class="text-base">{{ keyword.name }}</CardTitle>
+                                                <CardTitle class="text-base"
+                                                    >{{ keyword.name }} <ReleaseStatusBadge :status="keyword.release_status"
+                                                /></CardTitle>
                                                 <span
                                                     v-if="keyword.has_master"
                                                     class="inline-flex items-center rounded-full bg-green-500/10 px-2 py-0.5 text-xs font-medium text-green-700 dark:text-green-400"

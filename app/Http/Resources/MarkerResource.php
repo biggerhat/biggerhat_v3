@@ -20,6 +20,7 @@ class MarkerResource extends JsonResource
     public function toArray(Request $request): array
     {
         return [
+            'release_status' => $this->releaseStatus()->value,
             'name' => $this->name,
             'slug' => $this->slug,
             'description' => $this->description,

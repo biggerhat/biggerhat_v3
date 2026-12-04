@@ -1,4 +1,5 @@
 <script setup lang="ts">
+import ReleaseStatusBadge from '@/components/ReleaseStatusBadge.vue';
 import EmptyState from '@/components/EmptyState.vue';
 import GameText from '@/components/GameText.vue';
 import PageBanner from '@/components/PageBanner.vue';
@@ -115,7 +116,7 @@ const { delays } = useStaggeredEntry(filteredCount);
                             :style="delays[index]"
                         >
                             <CardHeader class="pb-2">
-                                <CardTitle class="text-base">{{ token.name }}</CardTitle>
+                                <CardTitle class="text-base">{{ token.name }} <ReleaseStatusBadge :status="token.release_status" /></CardTitle>
                             </CardHeader>
                             <CardContent>
                                 <p class="text-sm text-muted-foreground">

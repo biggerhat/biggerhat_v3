@@ -1,4 +1,6 @@
 <script setup lang="ts">
+import ReleaseStatusBadge from '@/components/ReleaseStatusBadge.vue';
+import { leastReleased } from '@/lib/releaseStatus';
 import CardFullscreenDialog from '@/components/CardFullscreenDialog.vue';
 import Button from '@/components/ui/button/Button.vue';
 import { cacheBustedImagePath } from '@/lib/cacheBustedImage';
@@ -16,6 +18,12 @@ const flip = () => {
 };
 
 const props = defineProps({
+    /** The character's own release status, when the page has it (the miniature carries its own). */
+    characterStatus: {
+        type: String,
+        required: false,
+        default: null,
+    },
     miniature: {
         type: [Object, Array] as PropType<any>,
         required: false,
@@ -120,7 +128,9 @@ const backImageUrl = computed(() =>
 
 <template>
     <div :class="['w-full rounded-lg text-center', CARD_HOVER]">
-        <p class="mb-1 text-xs text-muted-foreground">{{ miniature.display_name }}</p>
+        <p class="mb-1 text-xs text-muted-foreground">
+            {{ miniature.display_name }} <ReleaseStatusBadge :status="leastReleased(characterStatus, miniature.release_status)" />
+        </p>
         <div class="relative mx-auto w-fit">
             <div @click="flip" @keydown.enter="flip" role="button" tabindex="0" class="cursor-pointer" style="perspective: 1000px">
                 <div

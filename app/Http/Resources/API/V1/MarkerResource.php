@@ -19,6 +19,7 @@ class MarkerResource extends JsonResource
 
         return [
             'id' => $this->id,
+            'release_status' => $this->releaseStatus()->value,
             'name' => $this->name,
             'slug' => $this->slug,
             'description' => $this->description,

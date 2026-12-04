@@ -240,7 +240,11 @@ const feedGridClass = computed(() =>
                 >
                     <!-- Card -->
                     <div class="mx-auto mb-5 max-w-full shrink-0 overflow-hidden md:mx-0 md:mb-0 md:w-52" style="width: 10rem">
-                        <CharacterCardView :miniature="featured_character.standard_miniatures[0]" :character-slug="featured_character.slug" />
+                        <CharacterCardView
+                            :miniature="featured_character.standard_miniatures[0]"
+                            :character-slug="featured_character.slug"
+                            :character-status="featured_character.release_status"
+                        />
                     </div>
                     <!-- Info -->
                     <div class="min-w-0 text-center md:max-w-sm md:flex-1 md:text-left">

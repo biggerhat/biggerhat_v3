@@ -1,4 +1,5 @@
 <script setup lang="ts">
+import ReleaseStatusBadge from '@/components/ReleaseStatusBadge.vue';
 import SeoHead from '@/components/SeoHead.vue';
 import { useStaggeredEntry } from '@/composables/useStaggeredEntry';
 import type { SharedData } from '@/types';
@@ -272,6 +273,7 @@ onMounted(() => {
             <template #subtitle>
                 <div class="my-auto px-2 py-0 text-xs text-muted-foreground md:flex md:py-2 md:text-sm md:text-foreground">
                     <div>{{ props.characters?.length ?? 0 }} Characters</div>
+                    <ReleaseStatusBadge :status="keyword.release_status" class="md:ml-2" />
                 </div>
             </template>
         </PageBanner>

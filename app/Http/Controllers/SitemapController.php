@@ -3,12 +3,14 @@
 namespace App\Http\Controllers;
 
 use App\Enums\FactionEnum;
+use App\Enums\ReleaseStatusEnum;
 use App\Enums\TournamentStatusEnum;
 use App\Models\BattleReport;
 use App\Models\BlogPost;
 use App\Models\Blueprint;
 use App\Models\Channel;
 use App\Models\Character;
+use App\Models\Concerns\HasReleaseStatus;
 use App\Models\CustomCharacter;
 use App\Models\CustomUpgrade;
 use App\Models\Keyword;
@@ -85,9 +87,10 @@ class SitemapController extends Controller
             // Characters — one URL per (character × first miniature). Skip hidden /
             // mini-less rows since those don't have a renderable view URL.
             Character::query()
+                ->released()
                 ->where('is_hidden', false)
-                ->with(['miniatures' => fn ($q) => $q->orderBy('id')->limit(1)])
-                ->whereHas('miniatures')
+                ->with(['miniatures' => fn ($q) => $q->where('miniatures.release_status', ReleaseStatusEnum::Released->value)->orderBy('id')->limit(1)])
+                ->whereHas('miniatures', fn ($q) => $q->where('miniatures.release_status', ReleaseStatusEnum::Released->value))
                 ->chunk(500, function ($characters) use ($urls) {
                     foreach ($characters as $character) {
                         /** @var Character $character */
@@ -291,20 +294,22 @@ class SitemapController extends Controller
         string $key,
         string $priority,
     ): void {
-        $modelClass::query()->orderBy('id')->chunk(500, function ($rows) use ($urls, $routeName, $key, $priority) {
-            foreach ($rows as $row) {
-                $value = $row->{$key};
-                if (! $value) {
-                    continue;
+        $modelClass::query()
+            ->when(in_array(HasReleaseStatus::class, class_uses_recursive($modelClass), true), fn ($q) => $q->where('release_status', ReleaseStatusEnum::Released->value))
+            ->orderBy('id')->chunk(500, function ($rows) use ($urls, $routeName, $key, $priority) {
+                foreach ($rows as $row) {
+                    $value = $row->{$key};
+                    if (! $value) {
+                        continue;
+                    }
+                    $urls->push([
+                        'url' => route($routeName, $value),
+                        'lastmod' => $this->lastmod($row),
+                        'priority' => $priority,
+                        'changefreq' => 'monthly',
+                    ]);
                 }
-                $urls->push([
-                    'url' => route($routeName, $value),
-                    'lastmod' => $this->lastmod($row),
-                    'priority' => $priority,
-                    'changefreq' => 'monthly',
-                ]);
-            }
-        });
+            });
     }
 
     private function lastmod(Model $model): ?string

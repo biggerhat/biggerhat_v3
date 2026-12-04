@@ -61,6 +61,7 @@ import { useFateGame } from '@/composables/useFateGame';
 import { useGameChannel } from '@/composables/useGameChannel';
 import { useToast } from '@/composables/useToast';
 import { cacheBustedImagePath } from '@/lib/cacheBustedImage';
+import { precacheImages } from '@/lib/precacheImages';
 import { CARD_HOVER_PROMINENT, CARD_HOVER_QUIET } from '@/lib/cardHover';
 import { playerName } from '@/lib/gameDisplay';
 import type { DeployState } from '@/lib/tabletop/deployment';
@@ -1109,7 +1110,12 @@ const onAuthVisibilityChange = () => {
     router.reload({ only: ['auth'] });
 };
 
+// Both crews' cards, kept for later: a game opened on a good connection still shows its cards when the signal drops at the table.
+const cacheCrewCards = () => precacheImages(props.game.players.flatMap((p) => (p.crew_members ?? []).flatMap((m) => [m.front_image, m.back_image])));
+watch(() => props.game.players, cacheCrewCards);
+
 onMounted(() => {
+    cacheCrewCards();
     if (isGameInProgress.value) {
         setupLeaveGuard();
     }

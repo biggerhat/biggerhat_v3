@@ -50,11 +50,15 @@ export default defineConfig({
                         },
                     },
                     {
-                        urlPattern: /\/storage\/.*\.(png|jpg|jpeg|webp|svg)$/i,
+                        // Card images. Generated cards are asked for as `…png?v=<date>` (see cacheBustedImagePath), so the query string is allowed:
+                        // the old pattern ended at the extension and never cached those, which are most of the cards. The version in the URL is the
+                        // cache key, so a regenerated card is fetched fresh. About 150 KB a card: room for a few crews and a game's worth.
+                        urlPattern: /\/storage\/[^?#]*\.(png|jpe?g|webp|svg)(\?.*)?$/i,
                         handler: 'CacheFirst',
                         options: {
                             cacheName: 'storage-images',
-                            expiration: { maxEntries: 200, maxAgeSeconds: 60 * 60 * 24 * 30 },
+                            cacheableResponse: { statuses: [200] },
+                            expiration: { maxEntries: 1500, maxAgeSeconds: 60 * 60 * 24 * 90, purgeOnQuotaError: true },
                         },
                     },
                 ],

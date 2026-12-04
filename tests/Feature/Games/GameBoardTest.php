@@ -826,6 +826,46 @@ it('does not count Strategy markers towards the five of a kind', function () {
     $this->actingAs($a)->put(route('games.board.markers', $game->uuid), ['upsert' => array_map(fn ($i) => placed("s$i", $scheme->id), range(1, 6))])->assertSessionHasErrors('upsert');
 });
 
+it('lets a Strategy marker be neutral, turned over and counted on by either player, and keeps ordinary markers to their owner', function () {
+    [$game] = boardGame($a = User::factory()->create(), $b = User::factory()->create());
+    $turf = Marker::factory()->strategy()->create();
+    $ordinary = Marker::factory()->create(['name' => 'Blast']);
+    $put = fn (User $who, array $upsert) => $this->actingAs($who)->put(route('games.board.markers', $game->uuid), ['upsert' => $upsert]);
+
+    // placed neutral by one player...
+    $put($a, [placed('t1', $turf->id, 10, 10, 0)])->assertRedirect();
+    expect($game->fresh()->board_state['markers'][0]['owner'])->toBe(0);
+
+    // ...turned over to the other side, and counted on, by the other player
+    $put($b, [placed('t1', $turf->id, 11, 10, 2) + ['counts' => [3, 1]]])->assertRedirect();
+    $row = $game->fresh()->board_state['markers'][0];
+    expect($row['owner'])->toBe(2)->and($row['counts'])->toBe([3, 1])->and((float) $row['x'])->toBe(11.0);
+
+    // the counts stay when it is only moved
+    $put($a, [placed('t1', $turf->id, 12, 10, 2)])->assertRedirect();
+    expect($game->fresh()->board_state['markers'][0]['counts'])->toBe([3, 1]);
+
+    // either player may pick it up
+    $this->actingAs($a)->put(route('games.board.markers', $game->uuid), ['remove' => ['t1']])->assertRedirect();
+    expect($game->fresh()->board_state['markers'])->toBe([]);
+
+    // an ordinary marker can't be neutral, and its owner can't be changed by moving it
+    $put($a, [placed('o1', $ordinary->id, 10, 10, 0)])->assertForbidden();
+    $put($a, [placed('o1', $ordinary->id)])->assertRedirect();
+    $put($b, [placed('o1', $ordinary->id, 5, 5, 2)])->assertForbidden();
+    $put($a, [placed('o1', $ordinary->id, 5, 5, 2) + ['counts' => [9, 9]]])->assertRedirect();
+    expect($game->fresh()->board_state['markers'][0])->toMatchArray(['owner' => 1])->not->toHaveKey('counts');
+});
+
+it('does not hold Scheme markers to five of a kind either', function () {
+    [$game] = boardGame($a = User::factory()->create(), User::factory()->create());
+    $scheme = Marker::factory()->create(['name' => 'Scheme Marker']);
+
+    $this->actingAs($a)->put(route('games.board.markers', $game->uuid), ['upsert' => array_map(fn ($i) => placed("s$i", $scheme->id), range(1, 8))])->assertRedirect();
+
+    expect($game->fresh()->board_state['markers'])->toHaveCount(8);
+});
+
 it('saves the terrain traits a shared aura counts as, and refuses an unknown one', function () {
     [$game, $m1] = boardGame($a = User::factory()->create(), User::factory()->create());
     $aura = fn (array $traits) => ['id' => 'a1', 'owner_id' => (string) $m1->id, 'range' => 3, 'locked' => false, 'traits' => $traits];

@@ -513,10 +513,16 @@ class GameBoardController extends Controller
         $problem = null;
         $result = [];
 
-        DB::transaction(function () use ($game, $upsert, $remove, $mine, &$problem, &$result) {
+        // Strategy markers are shared: neutral until a side takes them, and either player may move, turn over, count on or pick one up.
+        $shared = Marker::query()->where('is_strategy', true)->pluck('id')->map(fn ($id) => (int) $id)->all();
+
+        DB::transaction(function () use ($game, $upsert, $remove, $mine, $shared, &$problem, &$result) {
             $locked = Game::query()->lockForUpdate()->findOrFail($game->id);
             $placed = collect($locked->board_state['markers'] ?? [])->keyBy('id');
-            $allowed = fn (?array $existing): bool => $existing === null || ! isset($existing['owner']) || in_array((int) $existing['owner'], $mine, true);
+            $allowed = fn (?array $existing): bool => $existing === null
+                || ! isset($existing['owner'])
+                || in_array((int) $existing['owner'], $mine, true)
+                || ($mine !== [] && in_array((int) ($existing['marker_id'] ?? 0), $shared, true));
 
             foreach ($remove as $id) {
                 if (! $allowed($placed->get($id))) {
@@ -528,25 +534,39 @@ class GameBoardController extends Controller
             }
             foreach ($upsert as $m) {
                 $existing = $placed->get($m['id']);
-                $owner = $existing['owner'] ?? (int) $m['owner'];
+                $isShared = in_array((int) $m['marker_id'], $shared, true);
+                // a shared marker takes the side it is turned to (0 is neutral); any other keeps its owner for good
+                $owner = $isShared ? (int) $m['owner'] : ($existing['owner'] ?? (int) $m['owner']);
                 // Moving one of yours, or placing a new one for a side you play. Never someone else's.
-                if (! $allowed($existing) || ($existing === null && ! in_array((int) $owner, $mine, true))) {
+                if (! $allowed($existing) || ($existing === null && ! $isShared && ! in_array((int) $owner, $mine, true))) {
                     $problem = 'forbidden';
 
                     return;
                 }
-                $placed->put($m['id'], [
+                if ($owner === 0 && ! $isShared) {
+                    $problem = 'forbidden';
+
+                    return;
+                }
+                $row = [
                     'id' => $m['id'],
                     'marker_id' => (int) $m['marker_id'],
                     'owner' => (int) $owner,
                     'x' => round((float) $m['x'], 2),
                     'y' => round((float) $m['y'], 2),
-                ]);
+                ];
+                $counts = $isShared ? ($m['counts'] ?? $existing['counts'] ?? null) : null;
+                if (is_array($counts)) {
+                    $row['counts'] = [(int) ($counts[0] ?? 0), (int) ($counts[1] ?? 0)];
+                }
+                $placed->put($m['id'], $row);
             }
 
-            // Strategy markers do not count towards the limit of five of a kind (p.45).
-            $strategy = Marker::query()->whereIn('id', $placed->pluck('marker_id')->unique())->where('is_strategy', true)->pluck('id')->all();
-            $limited = $placed->reject(fn ($m) => in_array((int) $m['marker_id'], $strategy, true));
+            // Strategy markers and Scheme markers do not count towards the limit of five of a kind: how many there are is the game's to say
+            // (Aetheric Conduit puts out extra schemes).
+            $unlimited = Marker::query()->whereIn('id', $placed->pluck('marker_id')->unique())
+                ->where(fn ($q) => $q->where('is_strategy', true)->orWhere('name', 'like', '%scheme%'))->pluck('id')->all();
+            $limited = $placed->reject(fn ($m) => in_array((int) $m['marker_id'], $unlimited, true));
             if ($limited->groupBy(fn ($m) => ($m['owner'] ?? 0).'-'.$m['marker_id'])->contains(fn ($group) => $group->count() > self::MARKERS_PER_PLAYER)) {
                 $problem = 'limit';
 

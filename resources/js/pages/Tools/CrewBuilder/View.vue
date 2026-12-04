@@ -9,11 +9,12 @@ import { Button } from '@/components/ui/button';
 import { Card, CardContent } from '@/components/ui/card';
 import { Separator } from '@/components/ui/separator';
 import { renderCrewPoster, shareOrDownload } from '@/lib/crewShareImage';
+import { precacheImages } from '@/lib/precacheImages';
 import { csrfToken } from '@/lib/utils';
 import { type SharedData } from '@/types';
 import { usePage } from '@inertiajs/vue3';
 import { ArrowLeft, Check, Copy, ImageDown, Loader2, Printer, Star } from 'lucide-vue-next';
-import { computed, onMounted, ref } from 'vue';
+import { computed, onMounted, ref, watch } from 'vue';
 
 interface Keyword {
     id: number;
@@ -175,6 +176,14 @@ const crewMembersForDisplay = computed((): CrewMemberDisplay[] =>
         front_image: m.miniature?.front_image ?? m.character.miniatures?.[0]?.front_image ?? null,
         back_image: m.miniature?.back_image ?? m.character.miniatures?.[0]?.back_image ?? null,
     })),
+);
+
+// Keep the cards of the crew for later, so it can be looked at with no signal.
+watch(
+    [crewMembersForDisplay, crewUpgradesForDisplay],
+    ([members, upgrades]) =>
+        precacheImages([...members.flatMap((m) => [m.front_image, m.back_image]), ...upgrades.flatMap((u) => [u.front_image, u.back_image])]),
+    { immediate: true },
 );
 
 // ─── Resolve active crew upgrade and hiring rules ───

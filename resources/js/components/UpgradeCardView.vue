@@ -1,4 +1,5 @@
 <script setup lang="ts">
+import ReleaseStatusBadge from '@/components/ReleaseStatusBadge.vue';
 import CardFullscreenDialog from '@/components/CardFullscreenDialog.vue';
 import Button from '@/components/ui/button/Button.vue';
 import { CARD_HOVER } from '@/lib/cardHover';
@@ -36,7 +37,7 @@ const backImageUrl = computed(() => (props.upgrade.back_image ? '/storage/' + pr
 
 <template>
     <div :class="['w-full rounded-lg text-center', CARD_HOVER]">
-        <p class="mb-1 text-xs text-muted-foreground">{{ upgrade.name }}</p>
+        <p class="mb-1 text-xs text-muted-foreground">{{ upgrade.name }} <ReleaseStatusBadge :status="upgrade.release_status" /></p>
         <div class="relative mx-auto w-fit">
             <div
                 v-if="upgrade.back_image"

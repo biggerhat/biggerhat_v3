@@ -3,6 +3,8 @@
 namespace App\Models;
 
 use App\Enums\TokenRemovalTimingEnum;
+use App\Models\Concerns\HasReleaseStatus;
+use App\Models\Contracts\ReleaseStatusContent;
 use App\Traits\UsesCharacters;
 use App\Traits\UsesSelectOptionsScope;
 use App\Traits\UsesSlugName;
@@ -15,11 +17,12 @@ use Illuminate\Database\Eloquent\Relations\BelongsToMany;
 /**
  * @mixin IdeHelperToken
  */
-class Token extends Model
+class Token extends Model implements ReleaseStatusContent
 {
     /** @use HasFactory<\Database\Factories\TokenFactory> */
     use HasFactory;
 
+    use HasReleaseStatus;
     use UsesCharacters;
     use UsesSelectOptionsScope;
     use UsesSlugName;

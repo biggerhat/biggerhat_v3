@@ -19,6 +19,7 @@ class MarkerController extends Controller
      * Returns a paginated list of markers, optionally filtered by name.
      *
      * @queryParam search string Filter markers by name. Example: Scrap
+     * @queryParam include string Pass `spoiler` to also get content that is revealed but not released yet; each item's `release_status` says which. Left out, only released content is returned. Example: spoiler
      * @queryParam per_page int Number of results per page (max 100). Example: 15
      */
     public function index(Request $request): AnonymousResourceCollection

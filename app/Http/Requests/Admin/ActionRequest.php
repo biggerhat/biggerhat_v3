@@ -7,6 +7,7 @@ use App\Enums\ActionTypeEnum;
 use App\Enums\GameModeTypeEnum;
 use App\Enums\ModifierTypeEnum;
 use App\Enums\ResistanceTypeEnum;
+use App\Http\Requests\Admin\Concerns\AcceptsInitialReleaseStatus;
 use App\Models\Character;
 use App\Models\Trigger;
 use App\Rules\SingleMatch;
@@ -16,6 +17,8 @@ use Illuminate\Validation\Rule;
 
 class ActionRequest extends FormRequest
 {
+    use AcceptsInitialReleaseStatus;
+
     /**
      * Route middleware (permission:edit_*) gates access; this request only validates.
      */
@@ -30,6 +33,7 @@ class ActionRequest extends FormRequest
     public function rules(): array
     {
         return [
+            ...$this->initialReleaseStatusRules(),
             'name' => ['required', 'string', 'max:255'],
             'game_mode_type' => ['required', 'string', Rule::enum(GameModeTypeEnum::class)],
             'type' => ['required', 'string', Rule::enum(ActionTypeEnum::class)],

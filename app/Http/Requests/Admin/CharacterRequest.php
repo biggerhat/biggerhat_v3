@@ -8,12 +8,15 @@ use App\Enums\CrewUpgradeModeEnum;
 use App\Enums\FactionEnum;
 use App\Enums\GameModeTypeEnum;
 use App\Enums\SuitEnum;
+use App\Http\Requests\Admin\Concerns\AcceptsInitialReleaseStatus;
 use App\Models\Character;
 use Illuminate\Foundation\Http\FormRequest;
 use Illuminate\Validation\Rule;
 
 class CharacterRequest extends FormRequest
 {
+    use AcceptsInitialReleaseStatus;
+
     /**
      * Route middleware (permission:edit_*) gates access; this request only validates.
      */
@@ -28,6 +31,7 @@ class CharacterRequest extends FormRequest
     public function rules(): array
     {
         return [
+            ...$this->initialReleaseStatusRules(),
             'name' => ['required', 'string', 'max:255'],
             'title' => ['nullable', 'string', 'max:255'],
             'nicknames' => ['nullable', 'string', 'max:255'],
@@ -65,7 +69,6 @@ class CharacterRequest extends FormRequest
             'generates_stone' => ['required', 'boolean'],
             'is_unhirable' => ['required', 'boolean'],
             'crew_upgrade_mode' => ['nullable', 'string', Rule::enum(CrewUpgradeModeEnum::class)],
-            'is_beta' => ['required', 'boolean'],
             'game_mode_type' => ['required', 'string', Rule::enum(GameModeTypeEnum::class)],
             'is_hidden' => ['required', 'boolean'],
             'summons' => ['nullable', 'array'],

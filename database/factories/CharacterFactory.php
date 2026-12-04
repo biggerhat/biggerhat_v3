@@ -6,6 +6,7 @@ use App\Enums\BaseSizeEnum;
 use App\Enums\CharacterStationEnum;
 use App\Enums\FactionEnum;
 use App\Enums\GameModeTypeEnum;
+use Database\Factories\Concerns\HasReleaseStatusStates;
 use Illuminate\Database\Eloquent\Factories\Factory;
 use Str;
 
@@ -14,6 +15,8 @@ use Str;
  */
 class CharacterFactory extends Factory
 {
+    use HasReleaseStatusStates;
+
     /**
      * Define the model's default state.
      *

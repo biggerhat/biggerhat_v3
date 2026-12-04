@@ -19,6 +19,7 @@ class MiniatureController extends Controller
      * Returns a paginated list of miniature sculpts.
      *
      * @queryParam search string Filter by name. Example: rasputina
+     * @queryParam include string Pass `spoiler` to also get content that is revealed but not released yet; each item's `release_status` says which. Left out, only released content is returned. Example: spoiler
      * @queryParam version string Filter by sculpt version (e.g. first_edition, second_edition). Example: second_edition
      * @queryParam character_id integer Filter by character ID.
      * @queryParam per_page integer Results per page (max 100). Default: 15.

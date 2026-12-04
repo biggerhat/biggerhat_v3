@@ -1,4 +1,6 @@
 <script setup lang="ts">
+import ReleaseStatusBadge from '@/components/ReleaseStatusBadge.vue';
+import { leastReleased } from '@/lib/releaseStatus';
 import AddToWishlist from '@/components/AddToWishlist.vue';
 import AdminEditLink from '@/components/AdminEditLink.vue';
 import CharacterCardView from '@/components/CharacterCardView.vue';
@@ -145,6 +147,9 @@ const formatDate = (dateStr: string) => {
 
 // ─── Collection ───
 const isAuthenticated = computed(() => !!page.props.auth.user);
+/** As unreleased as the least released of the card and the sculpt being viewed. */
+const effectiveStatus = computed(() => leastReleased(props.character.release_status, props.miniature?.release_status));
+
 const collectionIds = computed(() => page.props.auth.collection_miniature_ids ?? []);
 
 const currentMiniatureInCollection = computed(() => collectionIds.value.includes(props.miniature.id));
@@ -330,11 +335,11 @@ const openTextDrawer = (name: string, label: string, description: string | null,
 
                         <!-- Stat flags -->
                         <div
-                            v-if="character.is_unhirable || character.is_beta || character.count > 1 || character.summon_target_number"
+                            v-if="character.is_unhirable || effectiveStatus !== 'released' || character.count > 1 || character.summon_target_number"
                             class="flex flex-wrap gap-1.5"
                         >
                             <Badge v-if="character.is_unhirable" variant="outline">Unhirable</Badge>
-                            <Badge v-if="character.is_beta" variant="outline">Beta</Badge>
+                            <ReleaseStatusBadge :status="effectiveStatus" />
                             <Badge v-if="character.count > 1" variant="outline">Count ({{ character.count }})</Badge>
                             <Badge v-if="character.summon_target_number" variant="outline">Summon TN {{ character.summon_target_number }}</Badge>
                         </div>

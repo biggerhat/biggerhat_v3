@@ -8,6 +8,8 @@ use App\Enums\GameModeTypeEnum;
 use App\Enums\UpgradeDomainTypeEnum;
 use App\Enums\UpgradeLimitationEnum;
 use App\Enums\UpgradeTypeEnum;
+use App\Models\Concerns\HasReleaseStatus;
+use App\Models\Contracts\ReleaseStatusContent;
 use App\Traits\HasGameModeType;
 use App\Traits\LogsAdminActivity;
 use App\Traits\UsesSelectOptionsScope;
@@ -20,12 +22,13 @@ use Illuminate\Database\Eloquent\Relations\MorphToMany;
 /**
  * @mixin IdeHelperUpgrade
  */
-class Upgrade extends Model
+class Upgrade extends Model implements ReleaseStatusContent
 {
     /** @use HasFactory<\Database\Factories\UpgradeFactory> */
     use HasFactory;
 
     use HasGameModeType;
+    use HasReleaseStatus;
     use LogsAdminActivity;
     use UsesSelectOptionsScope;
     use UsesSlugName;

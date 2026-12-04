@@ -9,6 +9,8 @@ use App\Enums\FactionEnum;
 use App\Enums\GameModeTypeEnum;
 use App\Enums\SculptVersionEnum;
 use App\Enums\SuitEnum;
+use App\Models\Concerns\HasReleaseStatus;
+use App\Models\Contracts\ReleaseStatusContent;
 use App\Observers\CharacterObserver;
 use App\Traits\HasGameModeType;
 use App\Traits\LogsAdminActivity;
@@ -28,12 +30,13 @@ use Illuminate\Database\Eloquent\Relations\MorphToMany;
  * @mixin IdeHelperCharacter
  */
 #[ObservedBy(CharacterObserver::class)]
-class Character extends Model
+class Character extends Model implements ReleaseStatusContent
 {
     /** @use HasFactory<\Database\Factories\CharacterFactory> */
     use HasFactory;
 
     use HasGameModeType;
+    use HasReleaseStatus;
     use LogsAdminActivity;
     use UsesPackages;
     use UsesSelectOptionsScope;
@@ -55,7 +58,6 @@ class Character extends Model
             'defense_suit' => SuitEnum::class,
             'willpower_suit' => SuitEnum::class,
             'generates_stone' => 'boolean',
-            'is_beta' => 'boolean',
             'is_unhirable' => 'boolean',
             'crew_upgrade_mode' => CrewUpgradeModeEnum::class,
             'is_hidden' => 'boolean',

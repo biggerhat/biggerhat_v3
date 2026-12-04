@@ -1,4 +1,5 @@
 <script setup lang="ts">
+import ReleaseStatusField from '@/components/ReleaseStatusField.vue';
 import InputError from '@/components/InputError.vue';
 import SearchableMultiselect from '@/components/SearchableMultiselect.vue';
 import { Button } from '@/components/ui/button';
@@ -135,6 +136,7 @@ const props = defineProps({
 });
 
 const formInfo = ref({
+    release_status: 'released',
     game_mode_type: 'standard',
     name: null,
     title: null,
@@ -164,7 +166,6 @@ const formInfo = ref({
     generates_stone: true,
     is_unhirable: false,
     crew_upgrade_mode: 'select_one',
-    is_beta: false,
     is_hidden: false,
     summons: [],
     replaces_into: [],
@@ -223,7 +224,6 @@ onMounted(() => {
     formInfo.value.generates_stone = props.character?.generates_stone ?? true;
     formInfo.value.is_unhirable = props.character?.is_unhirable ?? false;
     formInfo.value.crew_upgrade_mode = props.character?.crew_upgrade_mode ?? 'select_one';
-    formInfo.value.is_beta = props.character?.is_beta ?? false;
     formInfo.value.is_hidden = props.character?.is_hidden ?? false;
 
     props.character?.keywords.forEach((keyword) => {
@@ -279,6 +279,7 @@ onMounted(() => {
             <CardContent>
                 <form>
                     <div class="grid w-full items-center gap-4">
+                        <ReleaseStatusField v-model="formInfo.release_status" type="character" :item="character" />
                         <div class="flex flex-col space-y-1.5">
                             <Label for="game_mode_type">Game Mode</Label>
                             <Select id="game_mode_type" v-model="formInfo.game_mode_type">
@@ -667,12 +668,6 @@ onMounted(() => {
                                     <div class="flex items-center space-x-2">
                                         <Switch id="is_unhirable" v-model="formInfo.is_unhirable" />
                                         <Label for="is_unhirable">Unhirable</Label>
-                                    </div>
-                                </div>
-                                <div class="flex flex-col items-center space-y-1.5">
-                                    <div class="flex items-center space-x-2">
-                                        <Switch id="is_beta" v-model="formInfo.is_beta" />
-                                        <Label for="is_beta">Beta</Label>
                                     </div>
                                 </div>
                                 <div class="flex flex-col items-center space-y-1.5">

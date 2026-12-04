@@ -45,3 +45,13 @@ function something()
 {
     // ..
 }
+
+/** A user holding `use_beta_content` (sees and plays Beta game content). */
+function betaTester(): App\Models\User
+{
+    Spatie\Permission\Models\Permission::firstOrCreate(['name' => App\Enums\PermissionEnum::UseBetaContent->value]);
+    $user = App\Models\User::factory()->create();
+    $user->givePermissionTo(App\Enums\PermissionEnum::UseBetaContent->value);
+
+    return $user;
+}

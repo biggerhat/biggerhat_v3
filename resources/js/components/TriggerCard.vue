@@ -1,4 +1,5 @@
 <script setup lang="ts">
+import ReleaseStatusBadge from '@/components/ReleaseStatusBadge.vue';
 import GameIcon from '@/components/GameIcon.vue';
 import GameText from '@/components/GameText.vue';
 import { Card } from '@/components/ui/card';
@@ -17,6 +18,7 @@ interface TriggerAction {
 
 interface TriggerData {
     name: string;
+    release_status?: string | null;
     suits?: string | null;
     stone_cost?: number;
     description?: string | null;
@@ -53,6 +55,7 @@ const characterCount = computed(() => uniqueCharacters.value.length);
             <GameIcon v-if="trigger.suits" :type="trigger.suits" class-name="h-4 inline-block shrink-0" />
             <GameIcon v-for="n in trigger.stone_cost ?? 0" :key="n" type="soulstone" class-name="h-4 inline-block shrink-0" />
             <span class="flex-1 font-semibold">{{ trigger.name }}</span>
+            <ReleaseStatusBadge :status="trigger.release_status" />
         </div>
 
         <!-- Description -->

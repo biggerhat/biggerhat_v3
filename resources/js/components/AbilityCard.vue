@@ -1,4 +1,5 @@
 <script setup lang="ts">
+import ReleaseStatusBadge from '@/components/ReleaseStatusBadge.vue';
 import GameIcon from '@/components/GameIcon.vue';
 import GameText from '@/components/GameText.vue';
 import { Badge } from '@/components/ui/badge';
@@ -20,6 +21,7 @@ interface AbilityUpgrade {
 
 interface AbilityData {
     name: string;
+    release_status?: string | null;
     suits?: string | null;
     defensive_ability_type?: string | null;
     costs_stone?: boolean;
@@ -43,6 +45,7 @@ const showUpgradeIcon = computed(() => (props.ability.characters_count ?? 0) ===
             <CardTitle class="inline-flex flex-wrap items-center gap-1 text-base">
                 <GameIcon v-if="ability.costs_stone" type="soulstone" class-name="h-4 inline-block shrink-0" />
                 <GameText :text="ability.name" icon-class="h-4 inline-block align-text-bottom" />
+                <ReleaseStatusBadge :status="ability.release_status" />
                 <span
                     v-if="(ability.suits && ability.suits !== 'soulstone') || ability.defensive_ability_type"
                     class="inline-flex items-center gap-1 text-sm text-muted-foreground"

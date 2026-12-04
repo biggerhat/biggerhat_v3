@@ -51,4 +51,5 @@ enum PermissionGroupEnum: string implements HasDefaultEnumMethods
     case TosDeployment = 'tos_deployment';
     case Campaign = 'campaign';
     case Tabletop = 'tabletop';
+    case ReleaseStatus = 'release_status';
 }

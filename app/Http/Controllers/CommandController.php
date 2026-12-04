@@ -3,6 +3,7 @@
 namespace App\Http\Controllers;
 
 use App\Enums\FactionEnum;
+use App\Enums\ReleaseStatusEnum;
 use App\Enums\SculptVersionEnum;
 use App\Models\Character;
 use App\Models\Keyword;
@@ -40,18 +41,19 @@ class CommandController extends Controller
      */
     private function buildCatalog(): array
     {
-        $characters = Character::standard()->with('miniatures')->whereHas('miniatures')->orderBy('display_name', 'ASC')->get();
+        // Cached for everyone, so never Beta (a tester building it would leak it). Spoilers are public; they are labelled.
+        $characters = Character::standard()->notBeta()->with(['miniatures' => fn ($q) => $q->where('miniatures.release_status', '!=', ReleaseStatusEnum::Beta->value)])->whereHas('miniatures', fn ($q) => $q->where('miniatures.release_status', '!=', ReleaseStatusEnum::Beta->value))->orderBy('display_name', 'ASC')->get();
 
         $characters = $characters->map(function (Character $character) {
             return [
-                'name' => $character->display_name,
+                'name' => $character->display_name.($character->isSpoiler() ? ' (Spoiler)' : ''),
                 'route' => route('characters.view', ['character' => $character->slug, 'miniature' => $character->miniatures->first()->id, 'slug' => $character->miniatures->first()->slug]),
             ];
         });
 
-        $upgrades = Upgrade::standard()->orderBy('name', 'ASC')->get()->map(function (Upgrade $upgrade) {
+        $upgrades = Upgrade::standard()->notBeta()->orderBy('name', 'ASC')->get()->map(function (Upgrade $upgrade) {
             return [
-                'name' => $upgrade->name,
+                'name' => $upgrade->name.($upgrade->isSpoiler() ? ' (Spoiler)' : ''),
                 'route' => route('upgrades.view', ['upgrade' => $upgrade->slug]),
             ];
         });
@@ -63,9 +65,9 @@ class CommandController extends Controller
             ];
         });
 
-        $keywords = Keyword::standard()->orderBy('name', 'ASC')->get()->map(function (Keyword $keyword) {
+        $keywords = Keyword::standard()->notBeta()->orderBy('name', 'ASC')->get()->map(function (Keyword $keyword) {
             return [
-                'name' => $keyword->name,
+                'name' => $keyword->name.($keyword->isSpoiler() ? ' (Spoiler)' : ''),
                 'route' => route('keywords.view', ['keyword' => $keyword->slug]),
             ];
         });
@@ -78,8 +80,9 @@ class CommandController extends Controller
         });
 
         $promoMiniatures = Miniature::with('character')
+            ->notBeta()
             ->whereIn('version', collect(SculptVersionEnum::promotionalEditions())->map->value)
-            ->whereHas('character', fn ($q) => $q->where('is_hidden', false))
+            ->whereHas('character', fn ($q) => $q->where('characters.release_status', '!=', ReleaseStatusEnum::Beta->value)->where('is_hidden', false))
             ->orderBy('display_name', 'ASC')
             ->get()
             ->map(function (Miniature $mini) {

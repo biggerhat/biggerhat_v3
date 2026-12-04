@@ -17,6 +17,7 @@ class UpgradeResource extends JsonResource
     {
         return [
             'id' => $this->id,
+            'release_status' => $this->releaseStatus()->value,
             'game_mode_type' => $this->game_mode_type->value,
             'game_mode_type_label' => $this->game_mode_type->label(),
             'name' => $this->name,

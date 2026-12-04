@@ -90,6 +90,7 @@ class KeywordResource extends JsonResource
         })->values()->all();
 
         return [
+            'release_status' => $this->releaseStatus()->value,
             'name' => $this->name,
             'slug' => $this->slug,
             'has_master' => $masters->isNotEmpty(),

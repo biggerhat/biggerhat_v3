@@ -678,6 +678,21 @@ it('hands the board each model\'s tracker state and the tokens it can carry', fu
             ->where('token_options.0.name', 'Focus'));
 });
 
+it('offers the tokens on the crew cards and the strategy first when adding a token', function () {
+    [$game] = boardGame($a = User::factory()->create(), User::factory()->create());
+    [$fromCard, $fromStrategy] = [Token::factory()->create(['name' => 'Scrap']), Token::factory()->create(['name' => 'Explosive'])];
+    Token::factory()->create(['name' => 'Unrelated']);
+    $card = \App\Models\Upgrade::factory()->create();
+    $card->tokens()->attach($fromCard->id);
+    $strategy = \App\Models\Strategy::factory()->create();
+    $strategy->tokens()->attach($fromStrategy->id);
+    $game->players()->where('slot', 1)->update(['active_crew_upgrade_id' => $card->id]);
+    $game->update(['strategy_id' => $strategy->id]);
+
+    $this->actingAs($a)->get(route('games.board', $game->uuid))
+        ->assertInertia(fn (Assert $page) => $page->where('reference_token_ids', fn ($ids) => collect($ids)->sort()->values()->all() === collect([$fromCard->id, $fromStrategy->id])->sort()->values()->all()));
+});
+
 it('lets a player change their model through the tracker\'s own endpoint', function () {
     [$game, $m1] = boardGame($a = User::factory()->create(), $b = User::factory()->create());
     $m1->update(['current_health' => 9, 'max_health' => 9]);

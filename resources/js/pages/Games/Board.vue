@@ -150,6 +150,8 @@ const props = defineProps<{
     placed_markers: PlacedMarker[];
     shared_auras: SharedAura[];
     token_options: { id: number; name: string }[];
+    /** Tokens to offer first: those on the two crew cards and the strategy's. */
+    reference_token_ids?: number[];
     deployment_variant: number;
     /** The deployment step (a tabletop game between crew and scheme): whose turn, what is being placed; null at any other time. */
     deploy?: DeployState | null;
@@ -1346,6 +1348,7 @@ onUnmounted(() => {
             @table-image-changed="tableImageChanged"
             @add-marker="addMarker"
             @marker-change="markerChanged"
+            :reference-token-ids="reference_token_ids"
             @remove="removeToken"
             @terrain-changed="terrainChanged"
             :storage-key="game.uuid"

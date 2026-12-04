@@ -94,6 +94,8 @@ class GameBoardController extends Controller
             ],
             'read_only' => $readOnly,
             'token_options' => TokenCatalogue::options(),
+            // the tokens to offer first when adding one to a model: what the two crew cards and the strategy bring
+            'reference_token_ids' => fn () => $this->referenceTokenIds($game),
             // what can be attached to a model (the same lists as the play screen); loaded after the board is up, and only for someone who can attach
             'character_upgrades' => Inertia::defer(fn () => ! $readOnly && $game->status === GameStatusEnum::InProgress ? CrewUpgradeCatalog::equipment($game)->values() : []),
             'character_injuries' => Inertia::defer(fn () => ! $readOnly && $game->status === GameStatusEnum::InProgress ? CrewUpgradeCatalog::injuries($game)->values() : []),
@@ -344,6 +346,22 @@ class GameBoardController extends Controller
         }
 
         return $models;
+    }
+
+    /**
+     * The tokens the game is likely to use: those printed on the two players' crew cards and those the strategy introduces.
+     *
+     * @return list<int>
+     */
+    private function referenceTokenIds(Game $game): array
+    {
+        $game->loadMissing(['strategy.tokens:id', 'players']);
+        $upgradeIds = $game->players->pluck('active_crew_upgrade_id')->filter()->unique()->values();
+        $fromCards = $upgradeIds->isEmpty()
+            ? collect()
+            : Upgrade::query()->whereIn('id', $upgradeIds)->with('tokens:id')->get()->flatMap(fn (Upgrade $u) => $u->tokens->pluck('id'));
+
+        return $fromCards->merge($game->strategy?->tokens->pluck('id') ?? [])->map(fn ($id) => (int) $id)->unique()->values()->all();
     }
 
     /**

@@ -167,6 +167,8 @@ const props = withDefaults(
         sideNames?: { a: string; b: string };
         /** Models to point out with a pulsing ring (the ones to deploy, say), by token id. */
         spotlight?: string[];
+        /** Tokens to offer first in the token dialog (a game's crew cards and strategy). */
+        referenceTokenIds?: number[];
         /** In a game: each side's crew card (the crew upgrade in play), by slot, shown above that crew. */
         crewCards?: Record<number, { id: number; name: string; front_image: string | null; back_image: string | null }>;
         /** In a game: each side's role, which sets its colour (attacker red, defender blue). Without roles side A is blue and side B red. */
@@ -1164,7 +1166,7 @@ const tokenMember = computed(
         } | null,
 );
 const tokenCatalogue = computed(() => (props.tokenOptions ?? []).map((o) => ({ ...o, slug: String(o.id), description: null })));
-const noReferenceTokens = new Set<number>();
+const referenceTokens = computed(() => new Set<number>(props.referenceTokenIds ?? []));
 function openTokens(m: CrewMember) {
     tokenMemberId.value = String(m.id);
     tokenSearch.value = '';
@@ -5021,7 +5023,7 @@ const fmt = (n: number) => (Math.round(n * 10) / 10).toString();
                 :open="tokenDialog"
                 :member="tokenMember"
                 :tokens="tokenCatalogue"
-                :reference-token-ids="noReferenceTokens"
+                :reference-token-ids="referenceTokens"
                 :search="tokenSearch"
                 @update:open="tokenDialog = $event"
                 @update:search="tokenSearch = $event"

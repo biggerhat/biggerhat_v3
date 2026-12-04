@@ -5,6 +5,7 @@ namespace App\Http\Controllers\Admin;
 use App\Enums\ReleaseStatusEnum;
 use App\Http\Controllers\Controller;
 use App\Http\Requests\Admin\ChangeReleaseStatusRequest;
+use App\Models\Contracts\ReleaseStatusContent;
 use App\Services\ReleaseStatus\ReleaseChange;
 use App\Services\ReleaseStatus\ReleaseDependencies;
 use App\Services\ReleaseStatus\ReleaseStatusTransitioner;
@@ -45,7 +46,7 @@ class ReleaseStatusAdminController extends Controller
                 ->when(isset($validated['status']), fn ($q) => $q->where('release_status', $validated['status']));
 
             foreach ($query->get() as $model) {
-                $items->push(ReleaseContent::describe($model));
+                $items->push(ReleaseContent::describe($model, $request->user()));
             }
         }
 
@@ -73,7 +74,7 @@ class ReleaseStatusAdminController extends Controller
         $model = ReleaseContent::query($type)->findOrFail($id);
 
         return response()->json([
-            'items' => $this->dependencies->lessReleased($model, $to)->map(fn (Model $m) => ReleaseContent::describe($m))->values(),
+            'items' => $this->dependencies->lessReleased($model, $to)->map(fn (Model $m) => ReleaseContent::describe($m, $request->user()))->values(),
         ]);
     }
 
@@ -109,8 +110,11 @@ class ReleaseStatusAdminController extends Controller
         foreach ($items as $item) {
             $model = ReleaseContent::query($item['type'])->find($item['id']);
 
-            // What it needs goes first, so a character is never public with a hidden ability.
-            $batch = $model && $request->boolean('with_dependencies')
+            // What it needs goes first, so a character is never public with a hidden ability. But only when the item itself can make the move:
+            // otherwise its parts would go public while the item stays where it is.
+            $parentCanMove = $model instanceof ReleaseStatusContent
+                && ($model->releaseStatus() === $to || $model->releaseStatus()->canTransitionTo($to));
+            $batch = $model && $parentCanMove && $request->boolean('with_dependencies')
                 ? $this->dependencies->lessReleased($model, $to)->map(fn (Model $m) => ['type' => ReleaseContent::typeOf($m), 'id' => $m->getKey()])->all()
                 : [];
             $batch[] = $item;

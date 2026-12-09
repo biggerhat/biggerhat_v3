@@ -853,24 +853,7 @@ async function abandonGame() {
     router.reload({ only: ['game', 'game_info', 'turn', 'models'] });
 }
 
-// When every model has activated, the end of the turn is asked for once (the stepper's End my turn button is there if it is closed)
-let promptedEnd: number | null = null;
-watch(
-    () => {
-        const t = props.turn;
-        if (!t || t.initiative === null) return null;
-        const slots = Object.keys(t.unactivated).map(Number);
-        return slots.length && slots.every((s) => t.unactivated[s] === 0) ? t.turn : null;
-    },
-    (turnNumber) => {
-        if (props.read_only || turnNumber === null || promptedEnd === turnNumber) return;
-        const mine = props.players.filter((p) => p.mine).map((p) => p.slot);
-        const todo = mine.filter((s) => props.game_info?.scoring?.[s] && !props.game_info.scoring[s].turn_complete);
-        if (!todo.length) return;
-        promptedEnd = turnNumber;
-        openTurnDialog(todo[0]);
-    },
-);
+// When every model has activated the stepper's End my turn button comes up; the window is not opened for you (it covered the table at the wrong moment)
 
 // The opening scheme: chosen on the table, sent as the play screen's scheme step sends it. Opens by itself once, then from the Game tab.
 const schemeDialog = ref(false);

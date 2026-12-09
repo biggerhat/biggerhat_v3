@@ -1484,14 +1484,16 @@ function healthArcs(t: Token): { d: string; on: boolean }[] {
     });
 }
 const tokenLabel = (t: Token) =>
-    t.marker
-        ? t.name
-              .split(/\s+/)
-              .slice(0, 2)
-              .map((w) => w.slice(0, 1))
-              .join('')
-              .toUpperCase()
-        : (tokenLabels.value.get(t.id) ?? t.name.slice(0, 1));
+    t.marker && t.strategy
+        ? '★' // a strategy marker is not mistaken for a Scheme marker, which also starts with S
+        : t.marker
+          ? t.name
+                .split(/\s+/)
+                .slice(0, 2)
+                .map((w) => w.slice(0, 1))
+                .join('')
+                .toUpperCase()
+          : (tokenLabels.value.get(t.id) ?? t.name.slice(0, 1));
 
 const surfaceFill = (top: number) => `hsl(var(--primary) / ${Math.min(0.1 + top * 0.09, 0.6)})`;
 /** Over a texture the height tint is lighter, so the picture still reads and the levels still tell apart. */

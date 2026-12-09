@@ -9,6 +9,7 @@ use App\Models\Campaign\CampaignArsenalModelInjury;
 use App\Models\Campaign\CampaignCrew;
 use App\Models\Campaign\CampaignGame;
 use App\Models\User;
+use App\Services\Campaign\CampaignStandings;
 use App\Traits\Campaign\AuthorizesCampaignAccess;
 use Illuminate\Database\Eloquent\Collection;
 use Illuminate\Http\Request;
@@ -76,21 +77,8 @@ class CampaignRecapController extends Controller
             ])->values()->all(),
         ])->values()->all();
 
-        $played = $games->flatMap(fn (CampaignGame $g) => array_filter([$g->crew_a_id, $g->crew_b_id]))->countBy();
-
-        $standings = $crews
-            ->map(fn (CampaignCrew $crew) => [
-                'id' => $crew->id,
-                'share_code' => $crew->share_code,
-                'name' => $crew->name,
-                'player' => $crew->user?->name,
-                'wins' => (int) $crew->total_wins,
-                'games' => (int) ($played[$crew->id] ?? 0),
-                'scrip' => (int) $crew->scrip,
-            ])
-            ->sortBy([['wins', 'desc'], ['games', 'asc'], ['name', 'asc']])
-            ->values()
-            ->all();
+        // Scored like a tournament: TP from the default ruleset's scoring, then its tiebreakers (DIFF, VP).
+        $standings = app(CampaignStandings::class)->compute($campaign);
 
         return inertia('Campaigns/Recap', [
             'campaign' => $campaign->only(['id', 'name', 'status', 'current_week', 'length_weeks']),

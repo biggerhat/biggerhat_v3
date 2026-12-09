@@ -56,6 +56,9 @@ arsenal, aftermath, concurrency edges.
   the game's snapshot (`campaign_games.cr_a` / `cr_b`) and the Payday form lets the player correct them (`crew_cr`, `opponent_cr`); a **logged** game has no
   opposing crew, so the Log form asks for the opponent's CR and stores it as `cr_b` (it used to store 0, which silently dropped the CR bonus). A
   `scrip_override` replaces the calculated amount for a table ruling. The corrected ratings are written back to the game.
+- **Recap standings** (`App\Services\Campaign\CampaignStandings`) are scored like the tournament tracker, from the games (not `campaign_crews.total_wins`):
+  TP per the default ruleset's `ScoringEngine` (3 win / 1 tie / 0 loss), then its tiebreakers (DIFF, VP) through `StandingsRanker`, with joint places.
+  The recorded `winner_crew_id` decides win/loss (a withdrawal can lose on level VP); with no winner, level VP is a tie. Games in `setup` are left out.
 - **Recap**: crew names link to the Arsenal sheet, each result shows when it was played (the live game's start, else when it was logged), and a player of
   the game or the organizer can delete it (`campaigns.recap.games.destroy`). Deleting takes back the scrip the game paid (`scrip_earned`, never below 0) and the win;
   injuries, equipment and advancements it already gave stay (their `acquired_aftermath_id` only loses the link).

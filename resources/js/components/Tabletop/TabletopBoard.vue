@@ -1983,6 +1983,15 @@ function deleteSelection() {
     groupIds.value = [];
     note.value = n === 1 ? 'Removed.' : `${n} removed.`;
 }
+/** The counter on a marker: either player may change it, wherever the marker stands. */
+function setCount(t: Token, count: number) {
+    const token = tokens.value.find((x) => x.id === t.id);
+    if (!token || !token.marker || props.readOnly) return;
+    const next = Math.min(99, Math.max(0, Math.round(count) || 0));
+    if (next) token.count = next;
+    else delete token.count;
+    emit('moved', { ...token });
+}
 /** Ctrl+D: another of the chosen marker, set just beside it. */
 function duplicateSelection() {
     const t = selected.value;
@@ -3429,6 +3438,26 @@ const fmt = (n: number) => (Math.round(n * 10) / 10).toString();
                                     {{ c.label }}
                                 </text>
                             </g>
+                        </g>
+                        <g v-if="t.marker && t.count" :data-testid="`count-${t.id}`">
+                            <circle
+                                :cx="t.x + baseRadius(t.baseMm) * 0.75"
+                                :cy="t.y - baseRadius(t.baseMm) * 0.75"
+                                r="0.55"
+                                fill="hsl(var(--foreground))"
+                                stroke="hsl(var(--background))"
+                                stroke-width="0.1"
+                            />
+                            <text
+                                :x="t.x + baseRadius(t.baseMm) * 0.75"
+                                :y="t.y - baseRadius(t.baseMm) * 0.75 + 0.22"
+                                text-anchor="middle"
+                                font-size="0.7"
+                                font-weight="700"
+                                fill="hsl(var(--background))"
+                            >
+                                {{ t.count }}
+                            </text>
                         </g>
                         <text
                             v-if="smallHealthNumber(t) !== null"
@@ -5119,6 +5148,26 @@ const fmt = (n: number) => (Math.round(n * 10) / 10).toString();
                                     @click="emit('killChange', selected.id, !selected.killed)"
                                     >{{ selected.killed ? 'Bring it back' : 'Mark killed' }}</Button
                                 >
+                                <div v-if="selected.marker && !readOnly" class="flex w-full items-center gap-1 text-sm" data-testid="marker-counter">
+                                    <span class="text-muted-foreground">Counter</span>
+                                    <Button
+                                        size="icon"
+                                        variant="outline"
+                                        class="size-7"
+                                        aria-label="One less"
+                                        @click="setCount(selected, (selected.count ?? 0) - 1)"
+                                        ><Minus class="size-3.5"
+                                    /></Button>
+                                    <span class="min-w-6 text-center font-medium" data-testid="marker-count-value">{{ selected.count ?? 0 }}</span>
+                                    <Button
+                                        size="icon"
+                                        variant="outline"
+                                        class="size-7"
+                                        aria-label="One more"
+                                        @click="setCount(selected, (selected.count ?? 0) + 1)"
+                                        ><Plus class="size-3.5"
+                                    /></Button>
+                                </div>
                                 <Button
                                     v-if="canAskMove && selected.locked && !selected.marker && !selected.killed"
                                     size="sm"

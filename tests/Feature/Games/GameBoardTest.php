@@ -369,6 +369,25 @@ function placed(string $id, int $markerId, float $x = 10, float $y = 10, int $ow
     return ['id' => $id, 'marker_id' => $markerId, 'owner' => $owner, 'x' => $x, 'y' => $y];
 }
 
+it('keeps a counter on a marker, and lets either player change it without moving the marker', function () {
+    [$game] = boardGame($a = User::factory()->create(), $b = User::factory()->create());
+    $marker = Marker::factory()->create();
+    $url = route('games.board.markers', $game->uuid);
+    $this->actingAs($a)->put($url, ['upsert' => [placed('m1', $marker->id, 10, 10) + ['count' => 2]]]);
+    expect($game->fresh()->board_state['markers'][0]['count'])->toBe(2);
+
+    // the other player changes the counter where the marker stands: allowed; moving it is not
+    $this->actingAs($b)->put($url, ['upsert' => [placed('m1', $marker->id, 10, 10) + ['count' => 3]]])->assertRedirect();
+    expect($game->fresh()->board_state['markers'][0])->toMatchArray(['count' => 3, 'x' => 10, 'y' => 10, 'owner' => 1]);
+    $this->actingAs($b)->put($url, ['upsert' => [placed('m1', $marker->id, 20, 20) + ['count' => 4]]])->assertForbidden();
+
+    // the owner moving it without naming a count keeps the count; a count of 0 clears it
+    $this->actingAs($a)->put($url, ['upsert' => [placed('m1', $marker->id, 12, 12)]]);
+    expect($game->fresh()->board_state['markers'][0]['count'])->toBe(3);
+    $this->actingAs($a)->put($url, ['upsert' => [placed('m1', $marker->id, 12, 12) + ['count' => 0]]]);
+    expect($game->fresh()->board_state['markers'][0])->not->toHaveKey('count');
+});
+
 it('hands the board the marker catalogue with base sizes', function () {
     [$game] = boardGame($a = User::factory()->create(), User::factory()->create());
     Marker::factory()->create(['name' => 'Scheme Marker', 'base' => 30]);

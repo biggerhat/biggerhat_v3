@@ -27,6 +27,8 @@ class UpdateMarkersRequest extends FormRequest
             'upsert.*.owner' => ['required', 'integer', 'in:1,2'],
             'upsert.*.x' => ['required', 'numeric', 'between:0,36'],
             'upsert.*.y' => ['required', 'numeric', 'between:0,36'],
+            // A counter on the marker (votes, tokens, progress): either player may change it.
+            'upsert.*.count' => ['nullable', 'integer', 'between:0,99'],
             'remove' => ['sometimes', 'array', 'max:20'],
             'remove.*' => ['string', 'max:40', 'regex:/^[A-Za-z0-9_-]+$/'],
         ];

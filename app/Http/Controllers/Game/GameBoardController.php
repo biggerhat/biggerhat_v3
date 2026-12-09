@@ -539,19 +539,24 @@ class GameBoardController extends Controller
             foreach ($upsert as $m) {
                 $existing = $placed->get($m['id']);
                 $owner = $existing['owner'] ?? (int) $m['owner'];
+                // The counter on a marker is shared: either player may change it, as long as the marker itself stays where it is.
+                $counterOnly = $existing !== null && ! $allowed($existing)
+                    && abs((float) $existing['x'] - (float) $m['x']) < 0.011 && abs((float) $existing['y'] - (float) $m['y']) < 0.011;
                 // Moving one of yours, or placing a new one for a side you play. Never someone else's.
-                if (! $allowed($existing) || ($existing === null && ! in_array((int) $owner, $mine, true))) {
+                if (! $counterOnly && (! $allowed($existing) || ($existing === null && ! in_array((int) $owner, $mine, true)))) {
                     $problem = 'forbidden';
 
                     return;
                 }
-                $placed->put($m['id'], [
+                $count = array_key_exists('count', $m) ? $m['count'] : ($existing['count'] ?? null);
+                $placed->put($m['id'], array_filter([
                     'id' => $m['id'],
-                    'marker_id' => (int) $m['marker_id'],
+                    'marker_id' => (int) ($existing['marker_id'] ?? $m['marker_id']),
                     'owner' => (int) $owner,
-                    'x' => round((float) $m['x'], 2),
-                    'y' => round((float) $m['y'], 2),
-                ]);
+                    'x' => $counterOnly ? $existing['x'] : round((float) $m['x'], 2),
+                    'y' => $counterOnly ? $existing['y'] : round((float) $m['y'], 2),
+                    'count' => $count !== null && (int) $count > 0 ? (int) $count : null,
+                ], fn ($v) => $v !== null));
             }
 
             // Strategy markers do not count towards the limit of five of a kind (p.45).

@@ -88,6 +88,8 @@ export interface Token {
     /** A marker from the markers table rather than a model in a crew. */
     marker?: boolean;
     markerId?: number;
+    /** A counter on a marker (votes, progress); shared by both players. */
+    count?: number;
     baseMm: number;
     /** The Sz stat. Missing means unknown: sight lines assume 1. Markers are Sz 0. */
     sz?: number;

@@ -48,6 +48,8 @@ interface PlacedMarker {
     owner: number;
     x: number;
     y: number;
+    /** A counter on it, changed by either player. */
+    count?: number;
 }
 
 /** An aura a player has shown to the other player, as saved with the game. */
@@ -1003,6 +1005,7 @@ const markerTokens = computed<Token[]>(() =>
             y: pm.y,
             marker: true,
             markerId: pm.marker_id,
+            count: pm.count,
             strategy: option?.strategy || undefined,
             locked: props.read_only || viewing.value || !playerFor(pm.owner)?.mine,
         };
@@ -1103,7 +1106,10 @@ function terrainChanged(pieces: TerrainPiece[]) {
 }
 
 /** One request per change: upsert some markers and/or remove some. The server merges, so the other player's edits are kept. */
-function saveMarkers(change: { upsert?: { id: string; marker_id: number; owner: number; x: number; y: number }[]; remove?: string[] }) {
+function saveMarkers(change: {
+    upsert?: { id: string; marker_id: number; owner: number; x: number; y: number; count?: number }[];
+    remove?: string[];
+}) {
     router.put(route('games.board.markers', props.game.uuid), JSON.parse(JSON.stringify(change)), {
         preserveScroll: true,
         preserveState: true,
@@ -1147,8 +1153,8 @@ function removeToken(id: string) {
 
 function moved(t: Token) {
     if (t.marker && t.markerId !== undefined) {
-        placed.value = placed.value.map((pm) => (pm.id === t.id ? { ...pm, x: t.x, y: t.y } : pm));
-        saveMarkers({ upsert: [{ id: t.id, marker_id: t.markerId, owner: t.side === 'b' ? 2 : 1, x: t.x, y: t.y }] });
+        placed.value = placed.value.map((pm) => (pm.id === t.id ? { ...pm, x: t.x, y: t.y, count: t.count } : pm));
+        saveMarkers({ upsert: [{ id: t.id, marker_id: t.markerId, owner: t.side === 'b' ? 2 : 1, x: t.x, y: t.y, count: t.count ?? 0 }] });
         return;
     }
     router.put(

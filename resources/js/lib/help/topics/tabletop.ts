@@ -112,7 +112,7 @@ const tabletop: HelpTopic = {
                 },
                 {
                     title: 'Auras and markers',
-                    body: 'A model can carry an aura of concealing, dense, hazardous or severe terrain; the area is drawn on the table and counts for sight and movement. When a card says it creates such an area (Storm of Steel), its options list it under "From its card" with an Add aura button that fills in the range and the terrain; the card\'s note that friendly models are unaffected is shown but not applied, so take those models out by hand. Markers are added from the marker list, and a marker lists the models near it. Either player can share an aura on any marker, a strategy marker included. A marker's options have a Counter (for votes, progress and the like) that either player can change; the number shows on the marker.',
+                    body: 'A model can carry an aura of concealing, dense, hazardous or severe terrain; the area is drawn on the table and counts for sight and movement. When a card says it creates such an area (Storm of Steel), its options list it under "From its card" with an Add aura button that fills in the range and the terrain; the card\'s note that friendly models are unaffected is shown but not applied, so take those models out by hand. Markers are added from the marker list, and a marker lists the models near it. Either player can share an aura on any marker, a strategy marker included. The options of a marker have a Counter (for votes, progress and the like) that either player can change; the number shows on the marker.',
                 },
                 {
                     title: 'Table lines and zones',

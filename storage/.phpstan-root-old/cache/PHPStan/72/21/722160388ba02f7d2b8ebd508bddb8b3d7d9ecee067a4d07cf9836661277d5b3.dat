@@ -1,0 +1,50 @@
+O:23:"PHPStan\Cache\CacheItem":2:{s:11:"variableKey";s:82:"v2-1a3b2462bb50ea91f7518d2e848ca90710f313bcb3de61d949d4c71fad599a15-8.2.1-6.75.0.6";s:4:"data";a:22:{s:13:"locatedSource";a:2:{s:5:"class";s:60:"PHPStan\BetterReflection\SourceLocator\Located\LocatedSource";s:4:"data";a:2:{s:4:"name";s:37:"App\Models\Campaign\IdeHelperCampaign";s:8:"filename";s:53:"/var/www/personal/biggerhat-v3/_ide_helper_models.php";}}s:9:"namespace";s:19:"App\Models\Campaign";s:4:"name";s:37:"App\Models\Campaign\IdeHelperCampaign";s:9:"shortName";s:17:"IdeHelperCampaign";s:11:"isInterface";b:0;s:7:"isTrait";b:0;s:6:"isEnum";b:0;s:12:"isBackedEnum";b:0;s:9:"modifiers";i:0;s:10:"docComment";s:3290:"/**
+ * A Malifaux 4E Campaign Mode game. One per group of players. The organizer
+ * creates it and invites others; each invited user gets a `CampaignCrew` row
+ * once they accept. Status transitions: planning → active → ended.
+ *
+ * @property int $id
+ * @property string|null $uuid unguessable public join-link identifier (see CampaignController::joinPublic())
+ * @property string $name
+ * @property int $length_weeks
+ * @property int $current_week
+ * @property int $organizer_user_id
+ * @property CampaignStatusEnum $status
+ * @property array<string, bool>|null $optional_rules
+ * @property bool $competitive
+ * @property bool $weekly_event_active
+ * @property bool $is_solo
+ * @property \Carbon\CarbonImmutable|null $started_at
+ * @property \Carbon\CarbonImmutable|null $ended_at
+ * @property-read \App\Models\User|null $organizer
+ * @property-read \Illuminate\Database\Eloquent\Collection<int, CampaignPlayer> $players
+ * @property-read \Illuminate\Database\Eloquent\Collection<int, CampaignInvitation> $invitations
+ * @property-read \Illuminate\Database\Eloquent\Collection<int, CampaignCrew> $crews
+ * @property-read \Illuminate\Database\Eloquent\Collection<int, CampaignWeek> $weeks
+ * @property \Illuminate\Support\Carbon|null $created_at
+ * @property \Illuminate\Support\Carbon|null $updated_at
+ * @property-read int|null $crews_count
+ * @property-read int|null $invitations_count
+ * @property-read int|null $players_count
+ * @property-read int|null $weeks_count
+ * @method static \Database\Factories\Campaign\CampaignFactory factory($count = null, $state = [])
+ * @method static \Illuminate\Database\Eloquent\Builder<static>|Campaign newModelQuery()
+ * @method static \Illuminate\Database\Eloquent\Builder<static>|Campaign newQuery()
+ * @method static \Illuminate\Database\Eloquent\Builder<static>|Campaign query()
+ * @method static \Illuminate\Database\Eloquent\Builder<static>|Campaign whereCompetitive($value)
+ * @method static \Illuminate\Database\Eloquent\Builder<static>|Campaign whereCreatedAt($value)
+ * @method static \Illuminate\Database\Eloquent\Builder<static>|Campaign whereCurrentWeek($value)
+ * @method static \Illuminate\Database\Eloquent\Builder<static>|Campaign whereEndedAt($value)
+ * @method static \Illuminate\Database\Eloquent\Builder<static>|Campaign whereId($value)
+ * @method static \Illuminate\Database\Eloquent\Builder<static>|Campaign whereIsSolo($value)
+ * @method static \Illuminate\Database\Eloquent\Builder<static>|Campaign whereLengthWeeks($value)
+ * @method static \Illuminate\Database\Eloquent\Builder<static>|Campaign whereName($value)
+ * @method static \Illuminate\Database\Eloquent\Builder<static>|Campaign whereOptionalRules($value)
+ * @method static \Illuminate\Database\Eloquent\Builder<static>|Campaign whereOrganizerUserId($value)
+ * @method static \Illuminate\Database\Eloquent\Builder<static>|Campaign whereStartedAt($value)
+ * @method static \Illuminate\Database\Eloquent\Builder<static>|Campaign whereStatus($value)
+ * @method static \Illuminate\Database\Eloquent\Builder<static>|Campaign whereUpdatedAt($value)
+ * @method static \Illuminate\Database\Eloquent\Builder<static>|Campaign whereUuid($value)
+ * @method static \Illuminate\Database\Eloquent\Builder<static>|Campaign whereWeeklyEventActive($value)
+ * @mixin \Eloquent
+ */";s:10:"attributes";a:1:{i:0;a:3:{s:4:"name";s:22:"AllowDynamicProperties";s:10:"isRepeated";b:0;s:9:"arguments";a:0:{}}}s:9:"startLine";i:693;s:7:"endLine";i:694;s:11:"startColumn";i:2;s:9:"endColumn";i:27;s:15:"parentClassName";N;s:20:"implementsClassNames";a:0:{}s:15:"traitClassNames";a:0:{}s:18:"immediateConstants";a:0:{}s:19:"immediateProperties";a:0:{}s:16:"immediateMethods";a:0:{}s:10:"traitsData";a:4:{s:7:"aliases";a:0:{}s:9:"modifiers";a:0:{}s:11:"precedences";a:0:{}s:6:"hashes";a:0:{}}}}

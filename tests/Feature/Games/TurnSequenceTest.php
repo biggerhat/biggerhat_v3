@@ -125,6 +125,29 @@ it('lets the solo creator act for either slot', function () {
     expect($game->refresh()->active_slot)->toBe(2);
 });
 
+it('lets the player whose model just ended its activation take the next one too (Accomplice)', function () {
+    [$game, , , $a, $b, $mine] = turnGame(3, 3);
+    $url = route('games.play.turn.accomplice', $game->uuid);
+
+    // nothing has activated yet: nothing to follow
+    $this->actingAs($a)->postJson($url)->assertUnprocessable();
+
+    activate($a, $game, $mine[0]);
+    expect(app(TurnSequence::class)->state($game->fresh())['active'])->toBe(2)
+        ->and(app(TurnSequence::class)->state($game->fresh())['can_accomplice'])->toBe([1 => true, 2 => false]);
+
+    // the opponent cannot use it, the player can: the turn comes back to them
+    $this->actingAs($b)->postJson($url)->assertUnprocessable();
+    $this->actingAs($a)->postJson($url)->assertOk()->assertJsonPath('turn.active', 1);
+    expect($game->fresh()->active_slot)->toBe(1);
+
+    // marking the next model activated hands the turn over as usual, and Accomplice is no longer offered
+    activate($a, $game, $mine[1]);
+    $state = app(TurnSequence::class)->state($game->fresh());
+    expect($state['active'])->toBe(2);
+    $this->actingAs($b)->postJson($url)->assertUnprocessable();
+});
+
 it('rides along in the game payload while in progress', function () {
     [$game, , , $a] = turnGame(2, 2);
 

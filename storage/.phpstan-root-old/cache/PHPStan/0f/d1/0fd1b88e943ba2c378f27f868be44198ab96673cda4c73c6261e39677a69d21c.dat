@@ -1,0 +1,55 @@
+O:23:"PHPStan\Cache\CacheItem":2:{s:11:"variableKey";s:82:"v2-1a3b2462bb50ea91f7518d2e848ca90710f313bcb3de61d949d4c71fad599a15-8.2.1-6.75.0.6";s:4:"data";a:22:{s:13:"locatedSource";a:2:{s:5:"class";s:60:"PHPStan\BetterReflection\SourceLocator\Located\LocatedSource";s:4:"data";a:2:{s:4:"name";s:28:"App\Models\TOS\IdeHelperUnit";s:8:"filename";s:53:"/var/www/personal/biggerhat-v3/_ide_helper_models.php";}}s:9:"namespace";s:14:"App\Models\TOS";s:4:"name";s:28:"App\Models\TOS\IdeHelperUnit";s:9:"shortName";s:13:"IdeHelperUnit";s:11:"isInterface";b:0;s:7:"isTrait";b:0;s:6:"isEnum";b:0;s:12:"isBackedEnum";b:0;s:9:"modifiers";i:0;s:10:"docComment";s:3577:"/**
+ * 
+ *
+ * @property int $id
+ * @property string $slug
+ * @property string $name
+ * @property string|null $title
+ * @property int $scrip
+ * @property string|null $tactics
+ * @property string|null $glory_tactics
+ * @property string|null $description
+ * @property string|null $lore_text
+ * @property \App\Enums\TOS\AllegianceTypeEnum|null $restriction
+ * @property int|null $combined_arms_child_id
+ * @property int $sort_order
+ * @property \Illuminate\Support\Carbon|null $created_at
+ * @property \Illuminate\Support\Carbon|null $updated_at
+ * @property-read \Illuminate\Database\Eloquent\Collection<int, \App\Models\TOS\Allegiance> $allegiances
+ * @property-read int|null $allegiances_count
+ * @property-read Unit|null $combinedArmsChild
+ * @property-read Unit|null $combinedArmsParent
+ * @property-read \Illuminate\Database\Eloquent\Collection<int, \App\Models\Lore> $lores
+ * @property-read int|null $lores_count
+ * @property-read \Illuminate\Database\Eloquent\Collection<int, \App\Models\Package> $packages
+ * @property-read int|null $packages_count
+ * @property-read \Illuminate\Database\Eloquent\Collection<int, \App\Models\TOS\UnitSculpt> $sculpts
+ * @property-read int|null $sculpts_count
+ * @property-read \Illuminate\Database\Eloquent\Collection<int, \App\Models\TOS\UnitSide> $sides
+ * @property-read int|null $sides_count
+ * @property-read \App\Models\TOS\UnitSpecialRulePivot|null $pivot
+ * @property-read \Illuminate\Database\Eloquent\Collection<int, \App\Models\TOS\SpecialUnitRule> $specialUnitRules
+ * @property-read int|null $special_unit_rules_count
+ * @method static \Database\Factories\TOS\UnitFactory factory($count = null, $state = [])
+ * @method static \Illuminate\Database\Eloquent\Builder<static>|Unit hireableFor(\App\Models\TOS\Allegiance $primary, ?\App\Models\TOS\Allegiance $envoy = null)
+ * @method static \Illuminate\Database\Eloquent\Builder<static>|Unit hireableInto(\App\Models\TOS\Allegiance $allegiance)
+ * @method static \Illuminate\Database\Eloquent\Builder<static>|Unit newModelQuery()
+ * @method static \Illuminate\Database\Eloquent\Builder<static>|Unit newQuery()
+ * @method static \Illuminate\Database\Eloquent\Builder<static>|Unit notCombinedArmsChild()
+ * @method static \Illuminate\Database\Eloquent\Builder<static>|Unit query()
+ * @method static \Illuminate\Database\Eloquent\Builder<static>|Unit whereCombinedArmsChildId($value)
+ * @method static \Illuminate\Database\Eloquent\Builder<static>|Unit whereCreatedAt($value)
+ * @method static \Illuminate\Database\Eloquent\Builder<static>|Unit whereDescription($value)
+ * @method static \Illuminate\Database\Eloquent\Builder<static>|Unit whereGloryTactics($value)
+ * @method static \Illuminate\Database\Eloquent\Builder<static>|Unit whereId($value)
+ * @method static \Illuminate\Database\Eloquent\Builder<static>|Unit whereLoreText($value)
+ * @method static \Illuminate\Database\Eloquent\Builder<static>|Unit whereName($value)
+ * @method static \Illuminate\Database\Eloquent\Builder<static>|Unit whereRestriction($value)
+ * @method static \Illuminate\Database\Eloquent\Builder<static>|Unit whereScrip($value)
+ * @method static \Illuminate\Database\Eloquent\Builder<static>|Unit whereSlug($value)
+ * @method static \Illuminate\Database\Eloquent\Builder<static>|Unit whereSortOrder($value)
+ * @method static \Illuminate\Database\Eloquent\Builder<static>|Unit whereTactics($value)
+ * @method static \Illuminate\Database\Eloquent\Builder<static>|Unit whereTitle($value)
+ * @method static \Illuminate\Database\Eloquent\Builder<static>|Unit whereUpdatedAt($value)
+ * @mixin \Eloquent
+ */";s:10:"attributes";a:1:{i:0;a:3:{s:4:"name";s:22:"AllowDynamicProperties";s:10:"isRepeated";b:0;s:9:"arguments";a:0:{}}}s:9:"startLine";i:3526;s:7:"endLine";i:3527;s:11:"startColumn";i:2;s:9:"endColumn";i:23;s:15:"parentClassName";N;s:20:"implementsClassNames";a:0:{}s:15:"traitClassNames";a:0:{}s:18:"immediateConstants";a:0:{}s:19:"immediateProperties";a:0:{}s:16:"immediateMethods";a:0:{}s:10:"traitsData";a:4:{s:7:"aliases";a:0:{}s:9:"modifiers";a:0:{}s:11:"precedences";a:0:{}s:6:"hashes";a:0:{}}}}

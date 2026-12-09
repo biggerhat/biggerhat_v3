@@ -369,6 +369,47 @@ function placed(string $id, int $markerId, float $x = 10, float $y = 10, int $ow
     return ['id' => $id, 'marker_id' => $markerId, 'owner' => $owner, 'x' => $x, 'y' => $y];
 }
 
+it('keeps a counter on a marker, and lets either player change it without moving the marker', function () {
+    [$game] = boardGame($a = User::factory()->create(), $b = User::factory()->create());
+    $marker = Marker::factory()->create();
+    $url = route('games.board.markers', $game->uuid);
+    $this->actingAs($a)->put($url, ['upsert' => [placed('m1', $marker->id, 10, 10) + ['count' => 2]]]);
+    expect($game->fresh()->board_state['markers'][0]['count'])->toBe(2);
+
+    // the other player changes the counter where the marker stands: allowed; moving it is not
+    $this->actingAs($b)->put($url, ['upsert' => [placed('m1', $marker->id, 10, 10) + ['count' => 3]]])->assertRedirect();
+    expect($game->fresh()->board_state['markers'][0])->toMatchArray(['count' => 3, 'x' => 10, 'y' => 10, 'owner' => 1]);
+    $this->actingAs($b)->put($url, ['upsert' => [placed('m1', $marker->id, 20, 20) + ['count' => 4]]])->assertForbidden();
+
+    // the owner moving it without naming a count keeps the count; a count of 0 clears it
+    $this->actingAs($a)->put($url, ['upsert' => [placed('m1', $marker->id, 12, 12)]]);
+    expect($game->fresh()->board_state['markers'][0]['count'])->toBe(3);
+    $this->actingAs($a)->put($url, ['upsert' => [placed('m1', $marker->id, 12, 12) + ['count' => 0]]]);
+    expect($game->fresh()->board_state['markers'][0])->not->toHaveKey('count');
+});
+
+it('places a generic model by base size, with a name and health, kept out of the marker limit', function () {
+    [$game] = boardGame($a = User::factory()->create(), $b = User::factory()->create());
+    $url = route('games.board.markers', $game->uuid);
+    $generic = fn (string $id, array $extra = []) => ['id' => $id, 'owner' => 1, 'x' => 10, 'y' => 10, 'base_mm' => 40, 'name' => 'Cultist', 'health' => 3, 'max_health' => 3, ...$extra];
+
+    // more than five of a kind is fine: they are not markers
+    $this->actingAs($a)->put($url, ['upsert' => array_map(fn ($i) => $generic("g$i"), range(1, 7))])->assertRedirect();
+    $stored = collect($game->fresh()->board_state['markers']);
+    expect($stored)->toHaveCount(7)->and($stored->first())->toMatchArray(['base_mm' => 40, 'name' => 'Cultist', 'health' => 3, 'max_health' => 3])
+        ->and($stored->first())->not->toHaveKey('marker_id');
+
+    // the owner changes its health; the other player cannot
+    $this->actingAs($a)->put($url, ['upsert' => [$generic('g1', ['health' => 1])]])->assertRedirect();
+    expect(collect($game->fresh()->board_state['markers'])->firstWhere('id', 'g1')['health'])->toBe(1);
+    $this->actingAs($b)->put($url, ['upsert' => [$generic('g1', ['health' => 9, 'name' => 'Mine now'])]])->assertRedirect();
+    expect(collect($game->fresh()->board_state['markers'])->firstWhere('id', 'g1'))->toMatchArray(['health' => 1, 'name' => 'Cultist']);
+
+    // a base size that is not a base size, or neither a marker nor a base, is refused
+    $this->actingAs($a)->put($url, ['upsert' => [$generic('g9', ['base_mm' => 77])]])->assertSessionHasErrors('upsert.0.base_mm');
+    $this->actingAs($a)->put($url, ['upsert' => [['id' => 'g10', 'owner' => 1, 'x' => 1, 'y' => 1]]])->assertSessionHasErrors('upsert.0.marker_id');
+});
+
 it('hands the board the marker catalogue with base sizes', function () {
     [$game] = boardGame($a = User::factory()->create(), User::factory()->create());
     Marker::factory()->create(['name' => 'Scheme Marker', 'base' => 30]);
@@ -535,14 +576,15 @@ it('lets only the model\'s player share, change or withdraw its auras', function
     expect($saved->keys()->all())->toEqual(['a1', 'b1'])->and($saved['a1']['range'])->toEqual(9)->and($saved['a1']['owner_id'])->toBe((string) $m1->id);
 });
 
-it('shares auras cast by your markers, and drops them when the marker is picked up', function () {
+it('shares auras cast by any marker, and drops them when the marker is picked up', function () {
     [$game] = boardGame($a = User::factory()->create(), $b = User::factory()->create());
     $marker = Marker::factory()->create();
     $this->actingAs($a)->put(route('games.board.markers', $game->uuid), ['upsert' => [placed('m1', $marker->id)]]);
 
-    $this->actingAs($b)->put(route('games.board.auras', $game->uuid), ['upsert' => [sharedAura('x', 'm1')]])->assertForbidden();
+    // either player may share an aura on a marker, whoever placed it (strategy markers are neutral)
+    $this->actingAs($b)->put(route('games.board.auras', $game->uuid), ['upsert' => [sharedAura('x', 'm1')]])->assertRedirect();
     $this->actingAs($a)->put(route('games.board.auras', $game->uuid), ['upsert' => [sharedAura('a1', 'm1')]])->assertRedirect();
-    expect($game->fresh()->board_state['auras'])->toHaveCount(1);
+    expect($game->fresh()->board_state['auras'])->toHaveCount(2);
 
     $this->actingAs($a)->put(route('games.board.markers', $game->uuid), ['remove' => ['m1']]);
 

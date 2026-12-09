@@ -76,7 +76,7 @@ onUnmounted(() => {
 </script>
 
 <template>
-    <div class="space-y-2 text-sm" data-testid="character-picker">
+    <div class="min-w-0 space-y-2 text-sm" data-testid="character-picker">
         <label class="relative block">
             <span class="sr-only">Search characters</span>
             <Search class="pointer-events-none absolute left-2 top-2.5 size-4 text-muted-foreground" />

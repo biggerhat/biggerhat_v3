@@ -1,0 +1,32 @@
+O:23:"PHPStan\Cache\CacheItem":2:{s:11:"variableKey";s:82:"v2-1a3b2462bb50ea91f7518d2e848ca90710f313bcb3de61d949d4c71fad599a15-8.2.1-6.75.0.6";s:4:"data";a:22:{s:13:"locatedSource";a:2:{s:5:"class";s:60:"PHPStan\BetterReflection\SourceLocator\Located\LocatedSource";s:4:"data";a:2:{s:4:"name";s:31:"App\Models\TOS\IdeHelperAbility";s:8:"filename";s:53:"/var/www/personal/biggerhat-v3/_ide_helper_models.php";}}s:9:"namespace";s:14:"App\Models\TOS";s:4:"name";s:31:"App\Models\TOS\IdeHelperAbility";s:9:"shortName";s:16:"IdeHelperAbility";s:11:"isInterface";b:0;s:7:"isTrait";b:0;s:6:"isEnum";b:0;s:12:"isBackedEnum";b:0;s:9:"modifiers";i:0;s:10:"docComment";s:1981:"/**
+ * 
+ *
+ * @property int $id
+ * @property string $slug
+ * @property string $name
+ * @property string|null $body
+ * @property \App\Enums\TOS\UsageLimitEnum|null $usage_limit
+ * @property bool $is_general
+ * @property int|null $allegiance_id
+ * @property \Illuminate\Support\Carbon|null $created_at
+ * @property \Illuminate\Support\Carbon|null $updated_at
+ * @property-read \App\Models\TOS\Allegiance|null $allegiance
+ * @property-read \Illuminate\Database\Eloquent\Collection<int, \App\Models\TOS\UnitSide> $unitSides
+ * @property-read int|null $unit_sides_count
+ * @method static \Database\Factories\TOS\AbilityFactory factory($count = null, $state = [])
+ * @method static \Illuminate\Database\Eloquent\Builder<static>|Ability forAllegiance(\App\Models\TOS\Allegiance|int $allegiance)
+ * @method static \Illuminate\Database\Eloquent\Builder<static>|Ability general()
+ * @method static \Illuminate\Database\Eloquent\Builder<static>|Ability newModelQuery()
+ * @method static \Illuminate\Database\Eloquent\Builder<static>|Ability newQuery()
+ * @method static \Illuminate\Database\Eloquent\Builder<static>|Ability query()
+ * @method static \Illuminate\Database\Eloquent\Builder<static>|Ability whereAllegianceId($value)
+ * @method static \Illuminate\Database\Eloquent\Builder<static>|Ability whereBody($value)
+ * @method static \Illuminate\Database\Eloquent\Builder<static>|Ability whereCreatedAt($value)
+ * @method static \Illuminate\Database\Eloquent\Builder<static>|Ability whereId($value)
+ * @method static \Illuminate\Database\Eloquent\Builder<static>|Ability whereIsGeneral($value)
+ * @method static \Illuminate\Database\Eloquent\Builder<static>|Ability whereName($value)
+ * @method static \Illuminate\Database\Eloquent\Builder<static>|Ability whereSlug($value)
+ * @method static \Illuminate\Database\Eloquent\Builder<static>|Ability whereUpdatedAt($value)
+ * @method static \Illuminate\Database\Eloquent\Builder<static>|Ability whereUsageLimit($value)
+ * @mixin \Eloquent
+ */";s:10:"attributes";a:1:{i:0;a:3:{s:4:"name";s:22:"AllowDynamicProperties";s:10:"isRepeated";b:0;s:9:"arguments";a:0:{}}}s:9:"startLine";i:2848;s:7:"endLine";i:2849;s:11:"startColumn";i:2;s:9:"endColumn";i:26;s:15:"parentClassName";N;s:20:"implementsClassNames";a:0:{}s:15:"traitClassNames";a:0:{}s:18:"immediateConstants";a:0:{}s:19:"immediateProperties";a:0:{}s:16:"immediateMethods";a:0:{}s:10:"traitsData";a:4:{s:7:"aliases";a:0:{}s:9:"modifiers";a:0:{}s:11:"precedences";a:0:{}s:6:"hashes";a:0:{}}}}

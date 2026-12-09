@@ -88,6 +88,10 @@ export interface Token {
     /** A marker from the markers table rather than a model in a crew. */
     marker?: boolean;
     markerId?: number;
+    /** A model with no card (a campaign or co-op figure), placed by base size and named on the table. */
+    generic?: boolean;
+    /** A counter on a marker (votes, progress); shared by both players. */
+    count?: number;
     baseMm: number;
     /** The Sz stat. Missing means unknown: sight lines assume 1. Markers are Sz 0. */
     sz?: number;
@@ -162,7 +166,9 @@ export interface CardEffects {
 }
 
 /** The terrain traits a model can be made unaffected by. */
-export const IGNORABLE_TRAITS = ['blocking', 'concealing', 'dense', 'hazardous', 'severe', 'impassable'] as const;
+export const IGNORABLE_TRAITS = ['blocking', 'concealing', 'dense', 'hazardous', 'severe', 'impassable', 'vertical'] as const;
+/** What the model's panel offers: concealing is left out (it matters to sight lines only), and "vertical" is Vertical Distance (Expert Climber). */
+export const OFFERED_IGNORES = ['blocking', 'dense', 'hazardous', 'severe', 'impassable', 'vertical'] as const;
 
 export const mmToInches = (mm: number): number => mm / MM_PER_INCH;
 export const baseRadius = (baseMm: number): number => mmToInches(baseMm) / 2;
@@ -992,7 +998,8 @@ const markerRank = (o: MarkerOption): number => {
     const name = o.name.toLowerCase();
     if (name.includes('scheme')) return 1;
     if (name.includes('remains')) return 2;
-    return 3;
+    if (name.includes('scrap')) return 3;
+    return 4;
 };
 
 /** Search the marker list: every word typed must appear in the name, in any order, ignoring case. Names starting with the text come first. */
@@ -1218,21 +1225,23 @@ export interface SideLine {
 }
 
 /**
- * The two lines that leave the sides of `owner`'s base (the points square to the aim) and point straight at `aim`.
+ * The two lines that leave the sides of `owner`'s base (the points square to the aim) and point straight at `aim`. When the aim is another model,
+ * pass its base size: each line then ends at the matching side of that base, so the pair narrows from a big base to a small one (or widens).
  * Null when the aim is inside the base, where there is no direction to speak of.
  */
-export function sideSightLines(owner: Pick<Token, 'x' | 'y' | 'baseMm'>, aim: Pt): SideLine[] | null {
+export function sideSightLines(owner: Pick<Token, 'x' | 'y' | 'baseMm'>, aim: Pt, targetBaseMm?: number): SideLine[] | null {
     const dx = aim.x - owner.x;
     const dy = aim.y - owner.y;
     const d = Math.hypot(dx, dy);
     const r = baseRadius(owner.baseMm);
     if (d <= r + 1e-6) return null;
+    const rt = targetBaseMm === undefined ? r : baseRadius(targetBaseMm);
     // square to the aim: left and right as seen looking from the model toward the aim
     const nx = -dy / d;
     const ny = dx / d;
     return [
-        { side: 'left', start: { x: owner.x + nx * r, y: owner.y + ny * r }, end: { x: owner.x + nx * r + dx, y: owner.y + ny * r + dy } },
-        { side: 'right', start: { x: owner.x - nx * r, y: owner.y - ny * r }, end: { x: owner.x - nx * r + dx, y: owner.y - ny * r + dy } },
+        { side: 'left', start: { x: owner.x + nx * r, y: owner.y + ny * r }, end: { x: aim.x + nx * rt, y: aim.y + ny * rt } },
+        { side: 'right', start: { x: owner.x - nx * r, y: owner.y - ny * r }, end: { x: aim.x - nx * rt, y: aim.y - ny * rt } },
     ];
 }
 

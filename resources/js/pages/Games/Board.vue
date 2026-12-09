@@ -8,6 +8,7 @@ import BoardSchemeDialog, { type Opening, type SchemeChoice } from '@/components
 import BoardTurnDialog, { type SideScoring, type TurnSubmission } from '@/components/Tabletop/BoardTurnDialog.vue';
 import GameCrewUpgrades from '@/components/Game/GameCrewUpgrades.vue';
 import GameReplaceDialog from '@/components/Game/GameReplaceDialog.vue';
+import GameSummonDialog from '@/components/Game/GameSummonDialog.vue';
 import GameReplaceOnDeathDialog from '@/components/Game/GameReplaceOnDeathDialog.vue';
 import GameRoundClock, { type RoundClock } from '@/components/Game/GameRoundClock.vue';
 import GameTurnBar, { type TurnState } from '@/components/Game/GameTurnBar.vue';
@@ -44,11 +45,18 @@ import { computed, onMounted, onUnmounted, ref, watch } from 'vue';
 
 interface PlacedMarker {
     id: string;
-    marker_id: number;
+    /** Null for a generic model, which has a base size, a name and health instead. */
+    marker_id: number | null;
+    base_mm?: number;
+    name?: string;
+    health?: number;
+    max_health?: number;
     /** The slot of the player who placed it: only they move or pick it up. 0 is neutral: a Strategy marker nobody has taken yet. */
     owner: number;
     x: number;
     y: number;
+    /** A counter on it, changed by either player. */
+    count?: number;
     /** A Strategy marker: what each player has counted on it (Voting), slot 1 then slot 2. */
     counts?: [number, number];
 }
@@ -100,6 +108,8 @@ const props = defineProps<{
     };
     /** Someone watching an observable game: nothing can be changed, and the page refreshes itself. */
     read_only?: boolean;
+    /** Asks to move a model, waiting for its owner. */
+    move_requests?: MoveRequest[];
     players: {
         slot: number;
         /** attacker or defender; null until both players are in */
@@ -109,6 +119,8 @@ const props = defineProps<{
         soulstone_pool?: number;
         scheme_notes?: SchemeNotes | null;
         reference_upgrade_ids?: number[];
+        /** Models this player's crew build lists as summons or replacements (their own crew only). */
+        reference_characters?: SummonOption[];
     }[];
     /** What can be attached to a model (the play screen's lists); deferred, and empty for a watcher. */
     character_upgrades?: { id: number; name: string; front_image: string | null; back_image: string | null }[];
@@ -253,6 +265,7 @@ const resync = () =>
             'terrain',
             'placed_markers',
             'shared_auras',
+            'move_requests',
             'deployment_variant',
             'table_image',
             'models',
@@ -284,9 +297,21 @@ onMounted(async () => {
     const channel = props.read_only ? echo.channel(`game-observe.${props.game.uuid}`) : echo.join(`game.${props.game.uuid}`);
     joined = true;
     listening = channel;
+    if (!props.read_only) {
+        // pings and measuring are passed player to player on the channel (a client event): nothing is saved
+        const presence = channel as unknown as {
+            whisper: (event: string, data: unknown) => unknown;
+            listenForWhisper: (event: string, cb: (data: Signal) => void) => unknown;
+        };
+        whisper = (data) => presence.whisper('signal', data);
+        presence.listenForWhisper('signal', receiveSignal);
+    }
     channel
         .listen('.GameBoardMoved', (e: { positions: Record<string, { x: number; y: number; under?: boolean; ignores?: string[] }> }) => {
             live.value = { ...live.value, ...e.positions };
+        })
+        .listen('.GameBoardMoveRequestsChanged', (e: { move_requests: MoveRequest[] }) => {
+            moveRequests.value = e.move_requests;
         })
         .listen('.GameBoardTerrainChanged', (e: { terrain: TerrainPiece[] }) => {
             liveTerrain.value = e.terrain;
@@ -501,6 +526,19 @@ async function awardSoulstone(slot: number, name: string) {
         toast.error(res.data.error ?? 'The soulstone was not saved.');
     }
 }
+/** The counter beside a crew's models: one more or one less, saved as the play screen saves it. */
+async function changeSoulstones(slot: number, delta: number) {
+    if (props.read_only) return;
+    const before = soulstones.value[slot] ?? 0;
+    const next = Math.max(0, before + delta);
+    if (next === before) return;
+    soulstones.value = { ...soulstones.value, [slot]: next };
+    const res = await gameApi.patch<{ error?: string }>(route('games.play.soulstones', props.game.uuid), { soulstone_pool: next, slot });
+    if (!res.ok) {
+        soulstones.value = { ...soulstones.value, [slot]: before };
+        toast.error(res.data.error ?? 'The soulstone was not saved.');
+    }
+}
 async function killChange(id: string, killed: boolean) {
     if (props.read_only) return;
     const model = liveModels.value.find((m) => String(m.id) === id);
@@ -636,6 +674,126 @@ function replaceWith(character: { id: number }) {
             },
         },
     );
+}
+
+// Asking the owner of an opponent's model to move it (an action or trigger that moves it): they see the ghost and answer.
+const moveRequests = ref<MoveRequest[]>(props.move_requests ?? []);
+watch(
+    () => props.move_requests,
+    (next) => (moveRequests.value = next ?? []),
+);
+function askMove(id: string, to: { x: number; y: number }) {
+    router.post(
+        route('games.board.move_requests.store', props.game.uuid),
+        { member_id: Number(id), x: to.x, y: to.y },
+        { preserveScroll: true, preserveState: true, only: ['move_requests'] },
+    );
+}
+function answerMove(requestId: string, accept: boolean) {
+    router.post(
+        route('games.board.move_requests.respond', { game: props.game.uuid, moveRequest: requestId }),
+        { accept },
+        { preserveScroll: true, preserveState: true, only: ['move_requests', 'positions'] },
+    );
+}
+
+// Pings and measuring: whispered to the other player, shown for a few seconds, never saved.
+type Signal =
+    | { kind: 'ping'; id: string; slot: number; x: number; y: number }
+    | { kind: 'measure'; slot: number; points: { x: number; y: number }[] | null; text?: string };
+let whisper: ((data: Signal) => unknown) | null = null;
+const pings = ref<{ id: string; x: number; y: number; side: 'a' | 'b' }[]>([]);
+const measures = ref<{ id: string; points: { x: number; y: number }[]; text: string; side: 'a' | 'b' }[]>([]);
+const mySlot = computed(() => props.players.find((p) => p.mine)?.slot ?? 1);
+const sideOfSlot = (slot: number): 'a' | 'b' => (slot === 2 ? 'b' : 'a');
+const measureTimers = new Map<string, ReturnType<typeof setTimeout>>();
+function showPing(sig: { id: string; slot: number; x: number; y: number }) {
+    pings.value = [...pings.value.slice(-5), { id: sig.id, x: sig.x, y: sig.y, side: sideOfSlot(sig.slot) }];
+    setTimeout(() => (pings.value = pings.value.filter((p) => p.id !== sig.id)), 3600);
+}
+function showMeasure(slot: number, points: { x: number; y: number }[] | null, text = '') {
+    const id = `s${slot}`;
+    clearTimeout(measureTimers.get(id));
+    measures.value = measures.value.filter((m) => m.id !== id);
+    if (!points || points.length < 2) return;
+    measures.value = [...measures.value, { id, points, text, side: sideOfSlot(slot) }];
+    // a measure nobody updates fades after a few seconds
+    measureTimers.set(
+        id,
+        setTimeout(() => (measures.value = measures.value.filter((m) => m.id !== id)), 6000),
+    );
+}
+function receiveSignal(sig: Signal) {
+    if (sig.kind === 'ping') showPing(sig);
+    else showMeasure(sig.slot, sig.points, sig.text);
+}
+function sendPing(at: { x: number; y: number }) {
+    const sig = {
+        kind: 'ping' as const,
+        id: `p${Date.now().toString(36)}${Math.floor(Math.random() * 1296).toString(36)}`,
+        slot: mySlot.value,
+        x: at.x,
+        y: at.y,
+    };
+    showPing(sig);
+    whisper?.(sig);
+}
+function sendMeasure(m: { points: { x: number; y: number }[]; text: string } | null) {
+    whisper?.({ kind: 'measure', slot: mySlot.value, points: m?.points ?? null, text: m?.text });
+}
+
+// Summon a model from the Add menu: it joins the crew with the Summon and Slow tokens and waits, unplaced, to be set down within range of its summoner.
+type MoveRequest = { id: string; member_id: number; by_slot: number; x: number; y: number; note?: string };
+type SummonOption = { id: number; name?: string; display_name?: string; front_image: string | null; station?: string | null; type?: string | null };
+const summonOpen = ref(false);
+const summonSlot = ref(1);
+const summonSearch = ref('');
+const summonResults = ref<SummonOption[]>([]);
+const summonLoading = ref(false);
+let summonTimer: ReturnType<typeof setTimeout> | null = null;
+const summonReferences = computed(() => props.players.find((p) => p.slot === summonSlot.value)?.reference_characters ?? []);
+function openSummon(side: 'a' | 'b') {
+    if (props.read_only) return;
+    summonSlot.value = side === 'a' ? 1 : 2;
+    summonOpen.value = true;
+}
+function searchSummon(q: string) {
+    summonSearch.value = q;
+    if (summonTimer) clearTimeout(summonTimer);
+    if (q.length < 2) {
+        summonResults.value = [];
+        return;
+    }
+    summonLoading.value = true;
+    summonTimer = setTimeout(async () => {
+        try {
+            const res = await fetch(route('api.characters.search') + '?q=' + encodeURIComponent(q));
+            if (!res.ok) throw new Error(`status ${res.status}`);
+            summonResults.value = await res.json();
+        } catch {
+            summonResults.value = [];
+            toast.error('Character search failed', { description: 'Try again in a moment.' });
+        }
+        summonLoading.value = false;
+    }, 300);
+}
+const summonCrewCount = (characterId: number) =>
+    crew.value.filter((m) => m.slot === summonSlot.value && (m as { character_id?: number }).character_id === characterId && !m.is_killed).length;
+async function summonModel(character: SummonOption) {
+    const name = character.display_name ?? character.name ?? 'Model';
+    const res = await gameApi.post<{ at_limit?: boolean; member_id?: number }>(route('games.play.crew.summon', props.game.uuid), {
+        character_id: character.id,
+        slot: summonSlot.value,
+    });
+    summonOpen.value = false;
+    summonSearch.value = '';
+    summonResults.value = [];
+    if (res.ok) {
+        toast.success(`${name} summoned`, { description: 'It waits beside the table: drag it into place.' });
+        router.reload({ only: ['models'] });
+    } else if (res.data?.at_limit) {
+        toast.error(`${name} is at its limit`);
+    }
 }
 
 // End of turn, scored on the table: strategy VP, what happens to the scheme, the next scheme. The same request the play screen's Submit Turn sends.
@@ -803,24 +961,7 @@ async function abandonGame() {
     router.reload({ only: ['game', 'game_info', 'turn', 'models'] });
 }
 
-// When every model has activated, the end of the turn is asked for once (the stepper's End my turn button is there if it is closed)
-let promptedEnd: number | null = null;
-watch(
-    () => {
-        const t = props.turn;
-        if (!t || t.initiative === null) return null;
-        const slots = Object.keys(t.unactivated).map(Number);
-        return slots.length && slots.every((s) => t.unactivated[s] === 0) ? t.turn : null;
-    },
-    (turnNumber) => {
-        if (props.read_only || turnNumber === null || promptedEnd === turnNumber) return;
-        const mine = props.players.filter((p) => p.mine).map((p) => p.slot);
-        const todo = mine.filter((s) => props.game_info?.scoring?.[s] && !props.game_info.scoring[s].turn_complete);
-        if (!todo.length) return;
-        promptedEnd = turnNumber;
-        openTurnDialog(todo[0]);
-    },
-);
+// When every model has activated the stepper's End my turn button comes up; the window is not opened for you (it covered the table at the wrong moment)
 
 // The opening scheme: chosen on the table, sent as the play screen's scheme step sends it. Opens by itself once, then from the Game tab.
 const schemeDialog = ref(false);
@@ -856,7 +997,7 @@ async function submitScheme(c: SchemeChoice) {
 
 // The turn bar: pass, and choose initiative (the server keeps the rules)
 const turnBusy = ref(false);
-async function turnCall(name: 'pass' | 'initiative', body: Record<string, unknown>) {
+async function turnCall(name: 'pass' | 'accomplice' | 'initiative', body: Record<string, unknown>) {
     if (props.read_only) return;
     turnBusy.value = true;
     const res = await gameApi.post<{ error?: string }>(route(`games.play.turn.${name}`, props.game.uuid), body);
@@ -865,6 +1006,7 @@ async function turnCall(name: 'pass' | 'initiative', body: Record<string, unknow
     router.reload({ only: ['turn', 'models'] });
 }
 const passTurn = (slot: number) => turnCall('pass', { slot });
+const accompliceTurn = (slot: number) => turnCall('accomplice', { slot });
 const chooseInitiative = (chooser: number, initiative: number) => turnCall('initiative', { slot: chooser, initiative });
 
 // Scheme notes (private to the player): a model or marker picked on the board is saved into the scheme notes the play screen shows.
@@ -920,6 +1062,20 @@ const shownMarkers = computed(() => (viewing.value ? props.history![String(viewT
 const markerTokens = computed<Token[]>(() =>
     shownMarkers.value.map((pm): Token => {
         const option = props.markers.find((m) => m.id === pm.marker_id);
+        if (pm.marker_id === null && pm.base_mm) {
+            return {
+                id: pm.id,
+                name: pm.name ?? 'Model',
+                side: pm.owner === 2 ? 'b' : 'a',
+                baseMm: pm.base_mm,
+                x: pm.x,
+                y: pm.y,
+                generic: true,
+                count: pm.count,
+                info: { health: pm.health, maxHealth: pm.max_health, tokens: [] },
+                locked: props.read_only || viewing.value || !playerFor(pm.owner)?.mine,
+            };
+        }
         return {
             id: pm.id,
             name: option?.name ?? 'Marker',
@@ -928,7 +1084,8 @@ const markerTokens = computed<Token[]>(() =>
             x: pm.x,
             y: pm.y,
             marker: true,
-            markerId: pm.marker_id,
+            markerId: pm.marker_id ?? undefined,
+            count: pm.count,
             strategy: option?.strategy || undefined,
             counts: option?.strategy ? (pm.counts ?? [0, 0]) : undefined,
             // a Strategy marker is shared: either player may move or turn it over
@@ -1070,10 +1227,20 @@ function terrainChanged(pieces: TerrainPiece[]) {
 }
 
 /** One request per change: upsert some markers and/or remove some. The server merges, so the other player's edits are kept. */
-function saveMarkers(change: {
-    upsert?: { id: string; marker_id: number; owner: number; x: number; y: number; counts?: [number, number] }[];
-    remove?: string[];
-}) {
+type MarkerUpsert = {
+    id: string;
+    marker_id?: number;
+    base_mm?: number;
+    name?: string;
+    health?: number;
+    max_health?: number;
+    owner: number;
+    x: number;
+    y: number;
+    count?: number;
+    counts?: [number, number];
+};
+function saveMarkers(change: { upsert?: MarkerUpsert[]; remove?: string[] }) {
     router.put(route('games.board.markers', props.game.uuid), JSON.parse(JSON.stringify(change)), {
         preserveScroll: true,
         preserveState: true,
@@ -1116,6 +1283,15 @@ function removeToken(id: string) {
     saveMarkers({ remove: [id] });
 }
 
+/** A model with no card, set down by base size (campaign and co-op figures): named and given health in its options. */
+function addGeneric(g: { side: 'a' | 'b'; baseMm: number; name: string; health: number; x: number; y: number }) {
+    const owner = g.side === 'a' ? 1 : 2;
+    const id = `g${Date.now().toString(36)}${Math.floor(Math.random() * 1296).toString(36)}`;
+    const entry = { id, marker_id: null, base_mm: g.baseMm, name: g.name, health: g.health, max_health: g.health, owner, x: g.x, y: g.y };
+    placed.value = [...placed.value, entry];
+    saveMarkers({ upsert: [{ id, base_mm: g.baseMm, name: g.name, health: g.health, max_health: g.health, owner, x: g.x, y: g.y }] });
+}
+
 /**
  * Moves wait a moment and go out together: a group dropped at once is one request, not one per model (a new request cancels the one before
  * it, so separate ones could lose all but the last), and a tap on one model costs one round trip.
@@ -1133,7 +1309,9 @@ function markerChanged(id: string, change: { side?: 'a' | 'b' | 'n'; counts?: [n
     };
     placed.value = placed.value.map((m) => (m.id === id ? next : m));
     saveMarkers({
-        upsert: [{ id, marker_id: pm.marker_id, owner: next.owner, x: next.x, y: next.y, ...(next.counts ? { counts: next.counts } : {}) }],
+        upsert: [
+            { id, marker_id: pm.marker_id ?? undefined, owner: next.owner, x: next.x, y: next.y, ...(next.counts ? { counts: next.counts } : {}) },
+        ],
     });
 }
 function moved(t: Token) {
@@ -1144,12 +1322,31 @@ function flushMoves() {
     movesTimer = null;
     const batch = [...pendingMoves.values()];
     pendingMoves.clear();
-    const markers = batch.filter((t) => t.marker && t.markerId !== undefined);
-    const models = batch.filter((t) => !(t.marker && t.markerId !== undefined));
+    const generics = batch.filter((t) => t.generic);
+    const markers = batch.filter((t) => !t.generic && t.marker && t.markerId !== undefined);
+    const models = batch.filter((t) => !t.generic && !(t.marker && t.markerId !== undefined));
+    if (generics.length) {
+        placed.value = placed.value.map((pm) => {
+            const t = generics.find((g) => g.id === pm.id);
+            return t ? { ...pm, base_mm: t.baseMm, name: t.name, health: t.info?.health, max_health: t.info?.maxHealth, x: t.x, y: t.y } : pm;
+        });
+        saveMarkers({
+            upsert: generics.map((t) => ({
+                id: t.id,
+                owner: t.side === 'b' ? 2 : 1,
+                base_mm: t.baseMm,
+                name: t.name,
+                health: t.info?.health,
+                max_health: t.info?.maxHealth,
+                x: t.x,
+                y: t.y,
+            })),
+        });
+    }
     if (markers.length) {
         placed.value = placed.value.map((pm) => {
             const t = markers.find((m) => m.id === pm.id);
-            return t ? { ...pm, x: t.x, y: t.y } : pm;
+            return t ? { ...pm, x: t.x, y: t.y, count: t.count } : pm;
         });
         saveMarkers({
             upsert: markers.map((t) => ({
@@ -1158,6 +1355,7 @@ function flushMoves() {
                 owner: t.side === 'b' ? 2 : t.side === 'a' ? 1 : 0,
                 x: t.x,
                 y: t.y,
+                count: t.count ?? 0,
                 ...(t.counts ? { counts: t.counts } : {}),
             })),
         });
@@ -1222,6 +1420,7 @@ onUnmounted(() => {
                 :mine="players.filter((p) => p.mine).map((p) => p.slot)"
                 :busy="turnBusy"
                 @pass="passTurn"
+                @accomplice="accompliceTurn"
                 @initiative="chooseInitiative"
             />
             <!-- a look back at where everything stood at the end of each turn -->
@@ -1332,7 +1531,20 @@ onUnmounted(() => {
             :game-info="gameTabInfo"
             @model-change="modelChange"
             @replace-model="openReplace"
+            :can-add-generic="!read_only && game.status === 'in_progress'"
+            :can-summon="!read_only && game.status === 'in_progress'"
+            @summon="openSummon"
+            :move-requests="game.is_solo || read_only ? undefined : moveRequests"
+            :remote-pings="pings"
+            :remote-measures="measures"
+            :can-signal="!read_only && !game.is_solo"
+            @ping="sendPing"
+            @measure="sendMeasure"
+            @add-generic="addGeneric"
+            @ask-move="askMove"
+            @answer-move="answerMove"
             @kill-change="killChange"
+            @soulstones="changeSoulstones"
             :scheme-notes="schemeNotes"
             @scheme-target="schemeTarget"
             @aura-change="auraChange"
@@ -1388,6 +1600,18 @@ onUnmounted(() => {
         "
         @confirm="confirmDeath"
         @dismiss="dismissDeath"
+    />
+    <GameSummonDialog
+        v-if="!read_only"
+        :open="summonOpen"
+        :reference-characters="summonReferences"
+        :results="summonResults"
+        :search="summonSearch"
+        :loading="summonLoading"
+        :crew-count="summonCrewCount"
+        @update:open="summonOpen = $event"
+        @update:search="searchSummon"
+        @select="summonModel"
     />
     <GameReplaceDialog
         v-if="!read_only"

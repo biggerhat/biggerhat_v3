@@ -411,6 +411,20 @@ test('turning a piece a quarter swaps the sides of a rectangle about the piece c
     assert.ok(b.minX >= 0 && b.minY >= 0);
 });
 
+test('with nothing typed the common markers come first: strategy, scheme, remains, scrap', () => {
+    const list = [
+        { id: 1, name: 'Alpha', base_mm: 30 },
+        { id: 2, name: 'Scrap', base_mm: 30 },
+        { id: 3, name: 'Remains', base_mm: 30 },
+        { id: 4, name: 'Scheme', base_mm: 30 },
+        { id: 5, name: 'Zed Strat', base_mm: 40, strategy: true },
+    ];
+    assert.deepEqual(
+        searchMarkers(list, '').map((o) => o.id),
+        [5, 4, 3, 2, 1],
+    );
+});
+
 test('marker search needs every word, in any order, and puts names that start with the text first', () => {
     const list = [
         { id: 1, name: 'Scheme Marker', base_mm: 30 },
@@ -681,6 +695,16 @@ test('side lines leave the two sides of the base square to the aim and run paral
     }
     assert.ok(Math.abs(lines[0].start.y - lines[1].start.y) > 2 * baseRadius(30) - 1e-9);
     assert.equal(sideSightLines(a, { x: 10.2, y: 18 }), null); // inside its own base
+});
+
+test('side lines aimed at a model end on the matching sides of its base, so they narrow from a big base to a small one', () => {
+    const big = { x: 10, y: 18, baseMm: 50 };
+    const [left, right] = sideSightLines(big, { x: 20, y: 18 }, 30);
+    assert.ok(Math.abs(left.start.y - right.start.y) > Math.abs(left.end.y - right.end.y));
+    assert.ok(Math.abs(Math.abs(left.end.y - right.end.y) - 2 * baseRadius(30)) < 1e-9);
+    assert.ok(Math.abs(left.end.x - 20) < 1e-9 && Math.abs(right.end.x - 20) < 1e-9);
+    // the left line stays on the same side of the aim at both ends
+    assert.ok(Math.sign(left.start.y - 18) === Math.sign(left.end.y - 18));
 });
 
 test('a line sees the models it reaches, nearest first, and is stopped by tall terrain', () => {
@@ -1233,7 +1257,7 @@ test('a model unaffected by a terrain trait ignores it: sight lines and walks', 
     assert.deepEqual(terrainAlongLeg({ x: 10, y: 10 }, { x: 22, y: 10 }, 30, [acid], ['hazardous']).hazardous, []);
     const m = man('m', 'a', 15, 10, 2, { ignores: ['hazardous', 'severe'] });
     assert.deepEqual(placementProblems(m, [m], [acid, river]), [], 'standing in terrain it is unaffected by raises nothing');
-    assert.deepEqual(IGNORABLE_TRAITS.length, 6);
+    assert.deepEqual(IGNORABLE_TRAITS.length, 7);
 });
 
 test('a jump (p.22): no higher than it began, at most 1" lower, and over nothing taller than where it started', () => {

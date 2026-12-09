@@ -719,7 +719,11 @@ class GameBoardController extends Controller
                 return;
             }
             $owner = $game->players->first(fn (GamePlayer $p) => $p->crewMembers->contains('id', (int) $ask['member_id']));
-            if ($owner === null || ! $this->controls($owner, $game)) {
+            // the owner answers; the player who asked may only take the ask back
+            $asker = $game->players->first(fn (GamePlayer $p) => (int) $p->slot === (int) $ask['by_slot']);
+            $mayAnswer = $owner !== null && $this->controls($owner, $game);
+            $mayWithdraw = ! $accept && $asker !== null && $this->controls($asker, $game);
+            if (! $mayAnswer && ! $mayWithdraw) {
                 $outcome = 'forbidden';
 
                 return;
@@ -735,7 +739,7 @@ class GameBoardController extends Controller
             $outcome = 'ok';
         });
 
-        abort_if($outcome === 'forbidden', 403, 'Only the owner of the model can answer.');
+        abort_if($outcome === 'forbidden', 403, 'Only the owner of the model can answer, and only you can take back your own ask.');
         if ($outcome === 'missing') {
             return redirect()->back();
         }

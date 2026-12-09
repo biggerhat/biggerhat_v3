@@ -93,7 +93,7 @@ const tabletop: HelpTopic = {
                 },
                 {
                     title: 'Locked models',
-                    body: "In a game you can only move your own crew. The other player's models are drawn where they are and cannot be dragged.",
+                    body: "In a game you can only move your own crew. The other player's models are drawn where they are and cannot be dragged. When an action or trigger moves one of them, choose it and press Ask (their name) to move it, then tap the table where it should go. They see a dashed ghost there and an ask in the Models tab: Move it puts the model there, No leaves it, and you can Withdraw your ask. There is one ask per model at a time.",
                 },
             ],
         },

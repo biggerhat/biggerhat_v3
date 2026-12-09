@@ -91,6 +91,16 @@ it('drops the ask without moving anything when the owner declines', function () 
     expect($state['move_requests'])->toBe([])->and($state['positions'] ?? [])->toBe([]);
 });
 
+it('lets the asker take the ask back but not accept it', function () {
+    [$game, , $theirs] = moveRequestGame($a = User::factory()->create(), User::factory()->create());
+    $this->actingAs($a)->post(route('games.board.move_requests.store', $game->uuid), ['member_id' => $theirs->id, 'x' => 10, 'y' => 12]);
+    $answer = route('games.board.move_requests.respond', [$game->uuid, $game->fresh()->board_state['move_requests'][0]['id']]);
+
+    $this->actingAs($a)->post($answer, ['accept' => true])->assertForbidden();
+    $this->actingAs($a)->post($answer, ['accept' => false])->assertRedirect();
+    expect($game->fresh()->board_state['move_requests'])->toBe([]);
+});
+
 it('answers a stale ask quietly', function () {
     [$game] = moveRequestGame(User::factory()->create(), $b = User::factory()->create());
 

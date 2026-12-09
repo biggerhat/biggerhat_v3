@@ -97,6 +97,8 @@ const props = defineProps<{
     };
     /** Someone watching an observable game: nothing can be changed, and the page refreshes itself. */
     read_only?: boolean;
+    /** Asks to move a model, waiting for its owner. */
+    move_requests?: MoveRequest[];
     players: {
         slot: number;
         /** attacker or defender; null until both players are in */
@@ -250,6 +252,7 @@ const resync = () =>
             'terrain',
             'placed_markers',
             'shared_auras',
+            'move_requests',
             'deployment_variant',
             'table_image',
             'models',
@@ -284,6 +287,9 @@ onMounted(async () => {
     channel
         .listen('.GameBoardMoved', (e: { positions: Record<string, { x: number; y: number; under?: boolean; ignores?: string[] }> }) => {
             live.value = { ...live.value, ...e.positions };
+        })
+        .listen('.GameBoardMoveRequestsChanged', (e: { move_requests: MoveRequest[] }) => {
+            moveRequests.value = e.move_requests;
         })
         .listen('.GameBoardTerrainChanged', (e: { terrain: TerrainPiece[] }) => {
             liveTerrain.value = e.terrain;
@@ -648,7 +654,29 @@ function replaceWith(character: { id: number }) {
     );
 }
 
+// Asking the owner of an opponent's model to move it (an action or trigger that moves it): they see the ghost and answer.
+const moveRequests = ref<MoveRequest[]>(props.move_requests ?? []);
+watch(
+    () => props.move_requests,
+    (next) => (moveRequests.value = next ?? []),
+);
+function askMove(id: string, to: { x: number; y: number }) {
+    router.post(
+        route('games.board.move_requests.store', props.game.uuid),
+        { member_id: Number(id), x: to.x, y: to.y },
+        { preserveScroll: true, preserveState: true, only: ['move_requests'] },
+    );
+}
+function answerMove(requestId: string, accept: boolean) {
+    router.post(
+        route('games.board.move_requests.respond', { game: props.game.uuid, moveRequest: requestId }),
+        { accept },
+        { preserveScroll: true, preserveState: true, only: ['move_requests', 'positions'] },
+    );
+}
+
 // Summon a model from the Add menu: it joins the crew with the Summon and Slow tokens and waits, unplaced, to be set down within range of its summoner.
+type MoveRequest = { id: string; member_id: number; by_slot: number; x: number; y: number; note?: string };
 type SummonOption = { id: number; name?: string; display_name?: string; front_image: string | null; station?: string | null; type?: string | null };
 const summonOpen = ref(false);
 const summonSlot = ref(1);
@@ -1278,6 +1306,9 @@ function moved(t: Token) {
             @replace-model="openReplace"
             :can-summon="!read_only && game.status === 'in_progress'"
             @summon="openSummon"
+            :move-requests="game.is_solo || read_only ? undefined : moveRequests"
+            @ask-move="askMove"
+            @answer-move="answerMove"
             @kill-change="killChange"
             @soulstones="changeSoulstones"
             :scheme-notes="schemeNotes"

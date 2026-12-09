@@ -173,6 +173,8 @@ const props = withDefaults(
         markers?: MarkerOption[];
         /** The sides this viewer may place markers for. Each side can have MARKERS_PER_KIND of each marker on the table. The sandbox offers both. */
         placeAs?: { side: 'a' | 'b'; label: string }[];
+        /** Asks for a move of a model: the owner of each answers. Only a game with two players has them. */
+        moveRequests?: { id: string; member_id: number; by_slot: number; x: number; y: number; note?: string }[];
         /** Offer "Summon" in the Add menu (a game in progress): the page opens its own summon dialog for the side. */
         canSummon?: boolean;
         /** Auras players have chosen to show both sides, saved with the game. Without it, auras are private to this browser. */
@@ -239,6 +241,10 @@ const emit = defineEmits<{
     killChange: [id: string, killed: boolean];
     /** Add or take away a soulstone for a crew (the counter beside its models). */
     soulstones: [slot: number, delta: number];
+    /** Ask the owner of an opponent's model to move it to here. */
+    askMove: [id: string, to: { x: number; y: number }];
+    /** The owner's answer to an ask: move it there, or not. */
+    answerMove: [requestId: string, accept: boolean];
     /** Summon a model for this side. */
     summon: [side: 'a' | 'b'];
     /** Pick (or put down) a model or marker as what a scheme points at. */
@@ -1056,6 +1062,21 @@ function badgesOf(info?: ModelInfo): { chips: Chip[] } {
     const out = { chips: shown };
     badgeCache.set(info, out);
     return out;
+}
+// ----- asking for a move: an action or trigger moves an opponent's model, but its owner puts it down -----
+/** The opponent's model the next tap on the table says where to move. */
+const askMoveId = ref<string | null>(null);
+const canAskMove = computed(() => !props.sandbox && !props.readOnly && props.moveRequests !== undefined && markerSides.value.length === 1);
+const slotName = (slot: number) => (slot === 1 ? props.sideNames.a : props.sideNames.b);
+const askRows = computed(() =>
+    (props.moveRequests ?? []).flatMap((r) => {
+        const t = tokens.value.find((x) => x.id === String(r.member_id));
+        return t ? [{ ...r, token: t, mine: !t.locked }] : [];
+    }),
+);
+function startAskMove(t: Token) {
+    askMoveId.value = t.id;
+    note.value = `Tap the table where ${t.name} should go. ${slotName(t.side === 'a' ? 1 : 2)} will be asked to move it there.`;
 }
 /** An attached upgrade's card, opened in a drawer like a character's (from its chip in the model list). */
 const upgradeDrawer = ref(false);
@@ -2014,6 +2035,10 @@ function onKey(e: KeyboardEvent) {
             e.preventDefault();
             endGuide();
         }
+    } else if (e.key === 'Escape' && askMoveId.value) {
+        e.preventDefault();
+        askMoveId.value = null;
+        note.value = '';
     } else if (e.key === 'Escape' && stepMove.value && trail.value && mode.value === 'move') {
         // a step move in progress: Escape puts the model back where it began (press it again to let go of the model)
         e.preventDefault();
@@ -2063,6 +2088,16 @@ function onDown(e: PointerEvent) {
     const p = toBoard(e.clientX, e.clientY);
     const hit = keyTarget ?? tokenAt(p);
     note.value = '';
+    if (askMoveId.value && mode.value === 'move') {
+        const t = tokens.value.find((x) => x.id === askMoveId.value);
+        askMoveId.value = null;
+        if (t) {
+            const to = clampToTable({ ...t, x: p.x, y: p.y });
+            emit('askMove', t.id, { x: to.x, y: to.y });
+            note.value = `Asked ${slotName(t.side === 'a' ? 1 : 2)} to move ${t.name}.`;
+        }
+        return;
+    }
     // a stepped move goes on when the same model is grabbed again; anything else starts afresh
     const carryOn =
         stepMove.value &&
@@ -3321,6 +3356,40 @@ const fmt = (n: number) => (Math.round(n * 10) / 10).toString();
                             />
                         </g>
                     </g>
+                    <!-- a move someone has asked for: a dashed ghost where the model would go, joined to where it is -->
+                    <g v-for="r in askRows" :key="`ask-${r.id}`" pointer-events="none" :data-testid="`ask-ghost-${r.id}`">
+                        <line
+                            :x1="r.token.x"
+                            :y1="r.token.y"
+                            :x2="r.x"
+                            :y2="r.y"
+                            stroke="hsl(48 96% 53%)"
+                            stroke-width="0.12"
+                            stroke-dasharray="0.4 0.3"
+                        />
+                        <circle
+                            :cx="r.x"
+                            :cy="r.y"
+                            :r="baseRadius(r.token.baseMm)"
+                            fill="hsl(48 96% 53% / 0.25)"
+                            stroke="hsl(48 96% 53%)"
+                            stroke-width="0.14"
+                            stroke-dasharray="0.4 0.3"
+                        />
+                        <text
+                            :x="r.x"
+                            :y="r.y + 0.3"
+                            text-anchor="middle"
+                            font-size="0.85"
+                            font-weight="600"
+                            fill="white"
+                            stroke="rgb(0 0 0 / 0.6)"
+                            stroke-width="0.14"
+                            paint-order="stroke"
+                        >
+                            {{ tokenLabel(r.token) }}
+                        </text>
+                    </g>
                     <!-- badges and chips are drawn after every model, so a big base never covers a small one's tokens -->
                     <g
                         v-for="t in drawTokens"
@@ -4269,6 +4338,26 @@ const fmt = (n: number) => (Math.round(n * 10) / 10).toString();
                     >
                 </div>
             </div>
+            <div v-if="askRows.length && activeTab === 'move'" class="space-y-1" role="status" data-testid="move-requests">
+                <div
+                    v-for="r in askRows"
+                    :key="r.id"
+                    class="flex flex-wrap items-center gap-2 rounded-md border border-yellow-500/60 bg-yellow-500/10 p-2 text-sm"
+                    data-testid="move-request"
+                >
+                    <span class="min-w-0 flex-1">
+                        <template v-if="r.mine">{{ slotName(r.by_slot) }} asks you to move {{ r.token.name }} to the dashed spot.</template>
+                        <template v-else
+                            >Waiting for {{ slotName(r.token.side === 'a' ? 1 : 2) }} to move {{ r.token.name }} to the dashed spot.</template
+                        >
+                    </span>
+                    <template v-if="r.mine">
+                        <Button size="sm" data-testid="move-accept" @click="emit('answerMove', r.id, true)">Move it</Button>
+                        <Button size="sm" variant="ghost" data-testid="move-decline" @click="emit('answerMove', r.id, false)">No</Button>
+                    </template>
+                    <Button v-else size="sm" variant="ghost" data-testid="move-withdraw" @click="emit('answerMove', r.id, false)">Withdraw</Button>
+                </div>
+            </div>
             <div
                 v-if="crewRows.length && activeTab === 'move'"
                 id="tabletop-models"
@@ -5029,6 +5118,14 @@ const fmt = (n: number) => (Math.round(n * 10) / 10).toString();
                                     :data-testid="selected.killed ? 'model-revive' : 'model-kill'"
                                     @click="emit('killChange', selected.id, !selected.killed)"
                                     >{{ selected.killed ? 'Bring it back' : 'Mark killed' }}</Button
+                                >
+                                <Button
+                                    v-if="canAskMove && selected.locked && !selected.marker && !selected.killed"
+                                    size="sm"
+                                    variant="outline"
+                                    data-testid="ask-move"
+                                    @click="startAskMove(selected)"
+                                    >Ask {{ slotName(selected.side === 'a' ? 1 : 2) }} to move it</Button
                                 >
                                 <Button size="sm" variant="outline" data-testid="layer-front" @click="layerMove(selected.id, 'front')"
                                     >Bring to front</Button

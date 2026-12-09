@@ -9,12 +9,12 @@ use App\Models\Campaign\CampaignArsenalModelInjury;
 use App\Models\Campaign\CampaignCrew;
 use App\Models\Campaign\CampaignGame;
 use App\Models\User;
+use App\Services\Campaign\CampaignGameRemover;
 use App\Services\Campaign\CampaignStandings;
 use App\Traits\Campaign\AuthorizesCampaignAccess;
 use Illuminate\Database\Eloquent\Collection;
 use Illuminate\Http\Request;
 use Illuminate\Support\Collection as SupportCollection;
-use Illuminate\Support\Facades\DB;
 
 /**
  * Campaign recap: standings plus a week-by-week list of the games played so far, from which a player or the organizer can delete a game
@@ -101,24 +101,7 @@ class CampaignRecapController extends Controller
         $crewById = $campaign->crews()->get()->keyBy('id');
         abort_unless($this->canDeleteGame($request->user(), $campaign, $game, $crewById), 403);
 
-        DB::transaction(function () use ($game) {
-            $scripByCrew = CampaignAftermath::query()->where('campaign_game_id', $game->id)->get(['campaign_crew_id', 'scrip_earned'])
-                ->groupBy('campaign_crew_id')->map(fn ($rows) => (int) $rows->sum('scrip_earned'));
-
-            foreach ($scripByCrew as $crewId => $earned) {
-                $crew = CampaignCrew::query()->lockForUpdate()->find($crewId);
-                $crew?->update(['scrip' => max(0, $crew->scrip - $earned)]);
-            }
-
-            if ($game->winner_crew_id) {
-                $winner = CampaignCrew::query()->lockForUpdate()->find($game->winner_crew_id);
-                $winner?->update(['total_wins' => max(0, $winner->total_wins - 1)]);
-            }
-
-            // The Aftermath's phase records go with it (their foreign keys cascade); injuries, equipment and advancements it granted only lose the link.
-            CampaignAftermath::query()->where('campaign_game_id', $game->id)->delete();
-            $game->delete();
-        });
+        app(CampaignGameRemover::class)->remove($game);
 
         return redirect()->route('campaigns.recap', $campaign)->withMessage('Game deleted.');
     }

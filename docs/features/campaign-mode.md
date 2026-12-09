@@ -59,6 +59,9 @@ arsenal, aftermath, concurrency edges.
 - **Recap standings** (`App\Services\Campaign\CampaignStandings`) are scored like the tournament tracker, from the games (not `campaign_crews.total_wins`):
   TP per the default ruleset's `ScoringEngine` (3 win / 1 tie / 0 loss), then its tiebreakers (DIFF, VP) through `StandingsRanker`, with joint places.
   The recorded `winner_crew_id` decides win/loss (a withdrawal can lose on level VP); with no winner, level VP is a tie. Games in `setup` are left out.
+- **Admin → Campaign games** (`Admin\Campaign\CampaignGamesAdminController`, `admin.campaign.games.*`, permission `manage_campaign_games`, super_admin included):
+  every campaign, then per player the games their crews are in (a game shows under both players), with Remove. Removal goes through
+  `CampaignGameRemover`, the same code as the Recap delete (takes back the scrip and win; arsenal changes stay).
 - **Recap**: crew names link to the Arsenal sheet, each result shows when it was played (the live game's start, else when it was logged), and a player of
   the game or the organizer can delete it (`campaigns.recap.games.destroy`). Deleting takes back the scrip the game paid (`scrip_earned`, never below 0) and the win;
   injuries, equipment and advancements it already gave stay (their `acquired_aftermath_id` only loses the link).

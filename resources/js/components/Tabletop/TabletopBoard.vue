@@ -128,6 +128,7 @@ import {
     TriangleAlert,
     User,
     Users,
+    Sparkles,
 } from 'lucide-vue-next';
 import { useFactionColor } from '@/composables/useFactionColor';
 import { GAME_ICONS } from '@/lib/gameIcons';
@@ -171,6 +172,8 @@ const props = withDefaults(
         markers?: MarkerOption[];
         /** The sides this viewer may place markers for. Each side can have MARKERS_PER_KIND of each marker on the table. The sandbox offers both. */
         placeAs?: { side: 'a' | 'b'; label: string }[];
+        /** Offer "Summon" in the Add menu (a game in progress): the page opens its own summon dialog for the side. */
+        canSummon?: boolean;
         /** Auras players have chosen to show both sides, saved with the game. Without it, auras are private to this browser. */
         sharedAuras?: Aura[];
         /** Which way round the deployment zones sit, when the game keeps it for both players. */
@@ -233,6 +236,8 @@ const emit = defineEmits<{
     replaceModel: [id: string];
     /** Mark a model killed, or bring it back. */
     killChange: [id: string, killed: boolean];
+    /** Summon a model for this side. */
+    summon: [side: 'a' | 'b'];
     /** Pick (or put down) a model or marker as what a scheme points at. */
     schemeTarget: [kind: 'model' | 'marker', slot: number, name: string | null];
     /** Sandbox: swap a model for another character, keeping what it has picked up. */
@@ -4092,6 +4097,15 @@ const fmt = (n: number) => (Math.round(n * 10) / 10).toString();
                                 <DropdownMenuItem v-if="markers && markerSides.length" data-testid="marker-open" @select="openMarkerDialog"
                                     ><MapPin class="mr-2 size-4" />Marker</DropdownMenuItem
                                 >
+                                <template v-if="canSummon && !sandbox">
+                                    <DropdownMenuItem
+                                        v-for="s in markerSides"
+                                        :key="`summon-${s.side}`"
+                                        :data-testid="`summon-open-${s.side}`"
+                                        @select="emit('summon', s.side)"
+                                        ><Sparkles class="mr-2 size-4" />Summon{{ markerSides.length > 1 ? ` for ${s.label}` : '' }}</DropdownMenuItem
+                                    >
+                                </template>
                                 <DropdownMenuItem v-if="sandbox" data-testid="add-terrain" @select="mode = 'terrain'"
                                     ><Mountain class="mr-2 size-4" />Terrain piece</DropdownMenuItem
                                 >

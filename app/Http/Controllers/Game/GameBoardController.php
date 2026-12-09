@@ -108,6 +108,10 @@ class GameBoardController extends Controller
                 'reference_upgrade_ids' => ! $readOnly && $this->controls($p, $game)
                     ? collect($p->crewBuild?->references['upgrades'] ?? [])->pluck('id')->map(fn ($id) => (int) $id)->values()->all()
                     : [],
+                // the models this player's crew build says it can summon, offered first in the Summon list (their own crew only)
+                'reference_characters' => ! $readOnly && $this->controls($p, $game)
+                    ? array_values($p->crewBuild?->references['characters'] ?? [])
+                    : [],
                 // a scheme is hidden information: only its own player is given the notes
                 'scheme_notes' => ! $readOnly && $this->controls($p, $game) ? ($p->scheme_notes ?? null) : null,
             ])->values(),

@@ -8,6 +8,7 @@ import BoardSchemeDialog, { type Opening, type SchemeChoice } from '@/components
 import BoardTurnDialog, { type SideScoring, type TurnSubmission } from '@/components/Tabletop/BoardTurnDialog.vue';
 import GameCrewUpgrades from '@/components/Game/GameCrewUpgrades.vue';
 import GameReplaceDialog from '@/components/Game/GameReplaceDialog.vue';
+import GameSummonDialog from '@/components/Game/GameSummonDialog.vue';
 import GameReplaceOnDeathDialog from '@/components/Game/GameReplaceOnDeathDialog.vue';
 import GameRoundClock, { type RoundClock } from '@/components/Game/GameRoundClock.vue';
 import GameTurnBar, { type TurnState } from '@/components/Game/GameTurnBar.vue';
@@ -105,6 +106,8 @@ const props = defineProps<{
         soulstone_pool?: number;
         scheme_notes?: SchemeNotes | null;
         reference_upgrade_ids?: number[];
+        /** Models this player's crew build lists as summons or replacements (their own crew only). */
+        reference_characters?: SummonOption[];
     }[];
     /** What can be attached to a model (the play screen's lists); deferred, and empty for a watcher. */
     character_upgrades?: { id: number; name: string; front_image: string | null; back_image: string | null }[];
@@ -630,6 +633,59 @@ function replaceWith(character: { id: number }) {
             },
         },
     );
+}
+
+// Summon a model from the Add menu: it joins the crew with the Summon and Slow tokens and waits, unplaced, to be set down within range of its summoner.
+type SummonOption = { id: number; name?: string; display_name?: string; front_image: string | null; station?: string | null; type?: string | null };
+const summonOpen = ref(false);
+const summonSlot = ref(1);
+const summonSearch = ref('');
+const summonResults = ref<SummonOption[]>([]);
+const summonLoading = ref(false);
+let summonTimer: ReturnType<typeof setTimeout> | null = null;
+const summonReferences = computed(() => props.players.find((p) => p.slot === summonSlot.value)?.reference_characters ?? []);
+function openSummon(side: 'a' | 'b') {
+    if (props.read_only) return;
+    summonSlot.value = side === 'a' ? 1 : 2;
+    summonOpen.value = true;
+}
+function searchSummon(q: string) {
+    summonSearch.value = q;
+    if (summonTimer) clearTimeout(summonTimer);
+    if (q.length < 2) {
+        summonResults.value = [];
+        return;
+    }
+    summonLoading.value = true;
+    summonTimer = setTimeout(async () => {
+        try {
+            const res = await fetch(route('api.characters.search') + '?q=' + encodeURIComponent(q));
+            if (!res.ok) throw new Error(`status ${res.status}`);
+            summonResults.value = await res.json();
+        } catch {
+            summonResults.value = [];
+            toast.error('Character search failed', { description: 'Try again in a moment.' });
+        }
+        summonLoading.value = false;
+    }, 300);
+}
+const summonCrewCount = (characterId: number) =>
+    crew.value.filter((m) => m.slot === summonSlot.value && (m as { character_id?: number }).character_id === characterId && !m.is_killed).length;
+async function summonModel(character: SummonOption) {
+    const name = character.display_name ?? character.name ?? 'Model';
+    const res = await gameApi.post<{ at_limit?: boolean; member_id?: number }>(route('games.play.crew.summon', props.game.uuid), {
+        character_id: character.id,
+        slot: summonSlot.value,
+    });
+    summonOpen.value = false;
+    summonSearch.value = '';
+    summonResults.value = [];
+    if (res.ok) {
+        toast.success(`${name} summoned`, { description: 'It waits beside the table: drag it into place.' });
+        router.reload({ only: ['models'] });
+    } else if (res.data?.at_limit) {
+        toast.error(`${name} is at its limit`);
+    }
 }
 
 // End of turn, scored on the table: strategy VP, what happens to the scheme, the next scheme. The same request the play screen's Submit Turn sends.
@@ -1224,6 +1280,8 @@ function moved(t: Token) {
             :game-info="gameTabInfo"
             @model-change="modelChange"
             @replace-model="openReplace"
+            :can-summon="!read_only && game.status === 'in_progress'"
+            @summon="openSummon"
             @kill-change="killChange"
             :scheme-notes="schemeNotes"
             @scheme-target="schemeTarget"
@@ -1277,6 +1335,18 @@ function moved(t: Token) {
         "
         @confirm="confirmDeath"
         @dismiss="dismissDeath"
+    />
+    <GameSummonDialog
+        v-if="!read_only"
+        :open="summonOpen"
+        :reference-characters="summonReferences"
+        :results="summonResults"
+        :search="summonSearch"
+        :loading="summonLoading"
+        :crew-count="summonCrewCount"
+        @update:open="summonOpen = $event"
+        @update:search="searchSummon"
+        @select="summonModel"
     />
     <GameReplaceDialog
         v-if="!read_only"

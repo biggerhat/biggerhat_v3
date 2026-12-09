@@ -828,7 +828,8 @@ function describeSight(r: ReturnType<typeof lineOfSight>, who: string, whom: str
 const sideLines = computed(() => {
     const from = sightFrom.value;
     const aim = sight.value?.aim;
-    const lines = from && aim ? sideSightLines(from, aim) : null;
+    const target = sight.value?.toId ? tokens.value.find((t) => t.id === sight.value?.toId) : undefined;
+    const lines = from && aim ? sideSightLines(from, aim, target?.baseMm) : null;
     if (!from || !lines) return [];
     return lines.map((l) => {
         const trace = traceLine(from, l.start, l.end, tokens.value, worldTerrain.value);
@@ -2562,7 +2563,17 @@ const measure = computed(() => {
     else if (a) inches = Math.max(0, centres - baseRadius(a.baseMm));
     else if (b) inches = Math.max(0, centres - baseRadius(b.baseMm));
     const rise = a && b ? elevationOf(b) - elevationOf(a) : null;
-    return { inches, rise, cover: a && b ? heightCover(elevationOf(a), elevationOf(b)) : false };
+    // the line is drawn from base edge to base edge (the distance the rules measure), not from centre to centre
+    const dx = r.to.x - r.from.x;
+    const dy = r.to.y - r.from.y;
+    const len = Math.hypot(dx, dy) || 1;
+    const ra = a ? baseRadius(a.baseMm) : 0;
+    const rb = b ? baseRadius(b.baseMm) : 0;
+    const clip = ra + rb < len;
+    const line = clip
+        ? { x1: r.from.x + (dx / len) * ra, y1: r.from.y + (dy / len) * ra, x2: r.to.x - (dx / len) * rb, y2: r.to.y - (dy / len) * rb }
+        : { x1: r.from.x, y1: r.from.y, x2: r.to.x, y2: r.to.y };
+    return { inches, rise, line, cover: a && b ? heightCover(elevationOf(a), elevationOf(b)) : false };
 });
 
 const characterDialog = ref(false);
@@ -3691,20 +3702,25 @@ const fmt = (n: number) => (Math.round(n * 10) / 10).toString();
                     </g>
                     <g v-if="ruler" pointer-events="none">
                         <line
-                            :x1="ruler.from.x"
-                            :y1="ruler.from.y"
-                            :x2="ruler.to.x"
-                            :y2="ruler.to.y"
+                            :x1="measure?.line.x1 ?? ruler.from.x"
+                            :y1="measure?.line.y1 ?? ruler.from.y"
+                            :x2="measure?.line.x2 ?? ruler.to.x"
+                            :y2="measure?.line.y2 ?? ruler.to.y"
                             stroke="hsl(var(--foreground))"
                             stroke-width="0.14"
                             stroke-dasharray="0.5 0.3"
                         />
-                        <circle :cx="ruler.from.x" :cy="ruler.from.y" r="0.25" fill="hsl(var(--foreground))" />
-                        <circle :cx="ruler.to.x" :cy="ruler.to.y" r="0.25" fill="hsl(var(--foreground))" />
+                        <circle
+                            :cx="measure?.line.x1 ?? ruler.from.x"
+                            :cy="measure?.line.y1 ?? ruler.from.y"
+                            r="0.25"
+                            fill="hsl(var(--foreground))"
+                        />
+                        <circle :cx="measure?.line.x2 ?? ruler.to.x" :cy="measure?.line.y2 ?? ruler.to.y" r="0.25" fill="hsl(var(--foreground))" />
                         <text
                             v-if="measure"
-                            :x="(ruler.from.x + ruler.to.x) / 2 + 0.4"
-                            :y="(ruler.from.y + ruler.to.y) / 2 - 0.4"
+                            :x="(measure.line.x1 + measure.line.x2) / 2 + 0.4"
+                            :y="(measure.line.y1 + measure.line.y2) / 2 - 0.4"
                             font-size="1.1"
                             font-weight="700"
                             fill="hsl(var(--foreground))"

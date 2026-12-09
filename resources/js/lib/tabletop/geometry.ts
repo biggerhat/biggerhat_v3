@@ -1202,21 +1202,23 @@ export interface SideLine {
 }
 
 /**
- * The two lines that leave the sides of `owner`'s base (the points square to the aim) and point straight at `aim`.
+ * The two lines that leave the sides of `owner`'s base (the points square to the aim) and point straight at `aim`. When the aim is another model,
+ * pass its base size: each line then ends at the matching side of that base, so the pair narrows from a big base to a small one (or widens).
  * Null when the aim is inside the base, where there is no direction to speak of.
  */
-export function sideSightLines(owner: Pick<Token, 'x' | 'y' | 'baseMm'>, aim: Pt): SideLine[] | null {
+export function sideSightLines(owner: Pick<Token, 'x' | 'y' | 'baseMm'>, aim: Pt, targetBaseMm?: number): SideLine[] | null {
     const dx = aim.x - owner.x;
     const dy = aim.y - owner.y;
     const d = Math.hypot(dx, dy);
     const r = baseRadius(owner.baseMm);
     if (d <= r + 1e-6) return null;
+    const rt = targetBaseMm === undefined ? r : baseRadius(targetBaseMm);
     // square to the aim: left and right as seen looking from the model toward the aim
     const nx = -dy / d;
     const ny = dx / d;
     return [
-        { side: 'left', start: { x: owner.x + nx * r, y: owner.y + ny * r }, end: { x: owner.x + nx * r + dx, y: owner.y + ny * r + dy } },
-        { side: 'right', start: { x: owner.x - nx * r, y: owner.y - ny * r }, end: { x: owner.x - nx * r + dx, y: owner.y - ny * r + dy } },
+        { side: 'left', start: { x: owner.x + nx * r, y: owner.y + ny * r }, end: { x: aim.x + nx * rt, y: aim.y + ny * rt } },
+        { side: 'right', start: { x: owner.x - nx * r, y: owner.y - ny * r }, end: { x: aim.x - nx * rt, y: aim.y - ny * rt } },
     ];
 }
 

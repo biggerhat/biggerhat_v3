@@ -681,6 +681,16 @@ test('side lines leave the two sides of the base square to the aim and run paral
     assert.equal(sideSightLines(a, { x: 10.2, y: 18 }), null); // inside its own base
 });
 
+test('side lines aimed at a model end on the matching sides of its base, so they narrow from a big base to a small one', () => {
+    const big = { x: 10, y: 18, baseMm: 50 };
+    const [left, right] = sideSightLines(big, { x: 20, y: 18 }, 30);
+    assert.ok(Math.abs(left.start.y - right.start.y) > Math.abs(left.end.y - right.end.y));
+    assert.ok(Math.abs(Math.abs(left.end.y - right.end.y) - 2 * baseRadius(30)) < 1e-9);
+    assert.ok(Math.abs(left.end.x - 20) < 1e-9 && Math.abs(right.end.x - 20) < 1e-9);
+    // the left line stays on the same side of the aim at both ends
+    assert.ok(Math.sign(left.start.y - 18) === Math.sign(left.end.y - 18));
+});
+
 test('a line sees the models it reaches, nearest first, and is stopped by tall terrain', () => {
     const a = man('a', 'a', 4, 18);
     const b = man('b', 'b', 16, 18);

@@ -173,6 +173,11 @@ const props = withDefaults(
         markers?: MarkerOption[];
         /** The sides this viewer may place markers for. Each side can have MARKERS_PER_KIND of each marker on the table. The sandbox offers both. */
         placeAs?: { side: 'a' | 'b'; label: string }[];
+        /** Pings (Alt+click, or right-click then Ping here) and the other player's measuring, passed in by the page; they fade by themselves. */
+        remotePings?: { id: string; x: number; y: number; side: 'a' | 'b' }[];
+        remoteMeasures?: { id: string; points: Point[]; text: string; side: 'a' | 'b' }[];
+        /** A game with someone to show them to: pings and measuring are sent (the Table tab can turn the measuring off). */
+        canSignal?: boolean;
         /** Asks for a move of a model: the owner of each answers. Only a game with two players has them. */
         moveRequests?: { id: string; member_id: number; by_slot: number; x: number; y: number; note?: string }[];
         /** Offer "Summon" in the Add menu (a game in progress): the page opens its own summon dialog for the side. */
@@ -241,6 +246,10 @@ const emit = defineEmits<{
     killChange: [id: string, killed: boolean];
     /** Add or take away a soulstone for a crew (the counter beside its models). */
     soulstones: [slot: number, delta: number];
+    /** Point at a place on the table for the other player. */
+    ping: [at: Point];
+    /** What this player is measuring right now (a move or the ruler), shown to the other player; null when it is put away. */
+    measure: [m: { points: Point[]; text: string } | null];
     /** Ask the owner of an opponent's model to move it to here. */
     askMove: [id: string, to: { x: number; y: number }];
     /** The owner's answer to an ask: move it there, or not. */
@@ -611,6 +620,23 @@ watch(cardWithOptions, (on) => {
         // ignore
     }
 });
+/** Show the other player what you are measuring (a move's distance, the ruler). On by default; kept on this device. */
+const SHARE_MEASURE_KEY = 'tabletop-share-measure';
+const shareMeasure = ref(true);
+onMounted(() => {
+    try {
+        shareMeasure.value = localStorage.getItem(SHARE_MEASURE_KEY) !== '0';
+    } catch {
+        // storage unavailable: shared
+    }
+});
+watch(shareMeasure, (on) => {
+    try {
+        localStorage.setItem(SHARE_MEASURE_KEY, on ? '1' : '0');
+    } catch {
+        // ignore
+    }
+});
 const HEIGHTS_KEY = 'tabletop-heights';
 const showHeights = ref(true);
 const showBadges = ref(true);
@@ -798,6 +824,38 @@ const trailCost = computed(() => {
 const trailPoints = computed<Point[]>(() => trailPointsOf(trail.value));
 const trailLength = computed(() => pathLength(trailPoints.value));
 const trailLegLabels = computed(() => legLabels(trailPoints.value));
+// What this player measures is also shown to the other player (a few times a second while it changes).
+let measureTimer: ReturnType<typeof setTimeout> | null = null;
+const sharedMeasure = computed<{ points: Point[]; text: string } | null>(() => {
+    if (!props.canSignal || !shareMeasure.value) return null;
+    const t = trail.value;
+    if (t && t.kind !== 'place' && trailPoints.value.length > 1) {
+        const text = `${fmt(trailCost.value?.cost.total ?? trailLength.value)}"${t.sp !== undefined ? ` of ${t.sp}"` : ''}`;
+        return { points: trailPoints.value.map((q) => ({ x: q.x, y: q.y })), text };
+    }
+    const m = measure.value;
+    if (m && ruler.value)
+        return {
+            points: [
+                { x: m.line.x1, y: m.line.y1 },
+                { x: m.line.x2, y: m.line.y2 },
+            ],
+            text: `${fmt(m.inches)}"`,
+        };
+    return null;
+});
+let sharing = false;
+watch(sharedMeasure, (m) => {
+    if (!m && !sharing) return;
+    if (measureTimer) clearTimeout(measureTimer);
+    measureTimer = setTimeout(
+        () => {
+            sharing = !!sharedMeasure.value;
+            emit('measure', sharedMeasure.value);
+        },
+        sharedMeasure.value ? 120 : 0,
+    );
+});
 /** Line of sight: press on a model and drag to another. Each model draws its own sight lines, so both directions are checked. */
 const sight = ref<{ fromId: string; toId: string | null; aim: Point | null } | null>(null);
 /**
@@ -2142,6 +2200,10 @@ function ctxActivated(on: boolean) {
     for (const t of ctxModels.value) emit('modelChange', t.id, { activated: on });
     closeContext();
 }
+function ctxPing() {
+    if (ctx.value) emit('ping', ctx.value.at);
+    closeContext();
+}
 function ctxPlaceMarker() {
     if (!ctx.value) return;
     markerAt.value = ctx.value.at;
@@ -2177,6 +2239,10 @@ function onDown(e: PointerEvent) {
     const p = toBoard(e.clientX, e.clientY);
     const hit = keyTarget ?? tokenAt(p);
     note.value = '';
+    if (e.altKey && props.canSignal && mode.value === 'move') {
+        emit('ping', p);
+        return;
+    }
     if (askMoveId.value && mode.value === 'move') {
         const t = tokens.value.find((x) => x.id === askMoveId.value);
         askMoveId.value = null;
@@ -3919,6 +3985,35 @@ const fmt = (n: number) => (Math.round(n * 10) / 10).toString();
                             stroke-dasharray="0.4 0.3"
                         />
                     </g>
+                    <!-- the other player's pings and what they are measuring -->
+                    <g v-for="m in remoteMeasures ?? []" :key="`rm-${m.id}`" pointer-events="none" :data-testid="`remote-measure-${m.id}`">
+                        <polyline
+                            :points="m.points.map((q) => `${q.x},${q.y}`).join(' ')"
+                            fill="none"
+                            :stroke="sideColour(m.side)"
+                            stroke-width="0.16"
+                            stroke-dasharray="0.5 0.3"
+                        />
+                        <text
+                            :x="m.points[m.points.length - 1].x + 0.5"
+                            :y="m.points[m.points.length - 1].y - 0.5"
+                            font-size="1"
+                            font-weight="700"
+                            :fill="sideColour(m.side)"
+                            stroke="hsl(var(--background))"
+                            stroke-width="0.25"
+                            paint-order="stroke"
+                        >
+                            {{ m.text }}
+                        </text>
+                    </g>
+                    <g v-for="p in remotePings ?? []" :key="`ping-${p.id}`" pointer-events="none" :data-testid="`ping-${p.id}`">
+                        <circle :cx="p.x" :cy="p.y" r="0.4" :fill="sideColour(p.side)" />
+                        <circle :cx="p.x" :cy="p.y" r="0.5" fill="none" :stroke="sideColour(p.side)" stroke-width="0.2">
+                            <animate attributeName="r" from="0.5" to="3" dur="1.2s" repeatCount="indefinite" />
+                            <animate attributeName="opacity" from="1" to="0" dur="1.2s" repeatCount="indefinite" />
+                        </circle>
+                    </g>
                     <g v-if="ruler" pointer-events="none">
                         <line
                             :x1="measure?.line.x1 ?? ruler.from.x"
@@ -4356,6 +4451,14 @@ const fmt = (n: number) => (Math.round(n * 10) / 10).toString();
                             >
                                 <input v-model="compactRows" type="checkbox" class="size-6 shrink-0" data-testid="compact-toggle" />
                                 <span>Compact model list <span class="text-muted-foreground">(one line each)</span></span>
+                            </label>
+                            <label
+                                v-if="canSignal"
+                                class="flex min-h-10 cursor-pointer items-center gap-2 text-sm"
+                                title="The other player sees the distance of a move and what the ruler measures"
+                            >
+                                <input v-model="shareMeasure" type="checkbox" class="size-6 shrink-0" data-testid="share-measure-toggle" />
+                                <span>Show my measuring <span class="text-muted-foreground">(to the other player)</span></span>
                             </label>
                             <label
                                 class="flex min-h-10 cursor-pointer items-center gap-2 text-sm"
@@ -5430,6 +5533,7 @@ const fmt = (n: number) => (Math.round(n * 10) / 10).toString();
                         >Pick up</Button
                     >
                 </div>
+                <Button v-if="canSignal" size="sm" variant="outline" class="w-full" data-testid="context-ping" @click="ctxPing">Ping here</Button>
                 <Button
                     v-if="!ctxTokens.length && markers && markerSides.length"
                     size="sm"
@@ -5439,7 +5543,9 @@ const fmt = (n: number) => (Math.round(n * 10) / 10).toString();
                     @click="ctxPlaceMarker"
                     ><MapPin class="mr-1 size-4" />Add a marker here</Button
                 >
-                <p v-if="!ctxTokens.length && !(markers && markerSides.length)" class="text-xs text-muted-foreground">Nothing to do here.</p>
+                <p v-if="!ctxTokens.length && !canSignal && !(markers && markerSides.length)" class="text-xs text-muted-foreground">
+                    Nothing to do here.
+                </p>
             </div>
             <GameAttachedUpgradeDrawer :open="upgradeDrawer" :upgrade="upgradeCard" @update:open="upgradeDrawer = $event" />
             <GameCardFullscreenDialog

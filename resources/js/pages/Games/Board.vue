@@ -286,6 +286,15 @@ onMounted(async () => {
     const channel = props.read_only ? echo.channel(`game-observe.${props.game.uuid}`) : echo.join(`game.${props.game.uuid}`);
     joined = true;
     listening = channel;
+    if (!props.read_only) {
+        // pings and measuring are passed player to player on the channel (a client event): nothing is saved
+        const presence = channel as unknown as {
+            whisper: (event: string, data: unknown) => unknown;
+            listenForWhisper: (event: string, cb: (data: Signal) => void) => unknown;
+        };
+        whisper = (data) => presence.whisper('signal', data);
+        presence.listenForWhisper('signal', receiveSignal);
+    }
     channel
         .listen('.GameBoardMoved', (e: { positions: Record<string, { x: number; y: number; under?: boolean; ignores?: string[] }> }) => {
             live.value = { ...live.value, ...e.positions };
@@ -675,6 +684,51 @@ function answerMove(requestId: string, accept: boolean) {
         { accept },
         { preserveScroll: true, preserveState: true, only: ['move_requests', 'positions'] },
     );
+}
+
+// Pings and measuring: whispered to the other player, shown for a few seconds, never saved.
+type Signal =
+    | { kind: 'ping'; id: string; slot: number; x: number; y: number }
+    | { kind: 'measure'; slot: number; points: { x: number; y: number }[] | null; text?: string };
+let whisper: ((data: Signal) => unknown) | null = null;
+const pings = ref<{ id: string; x: number; y: number; side: 'a' | 'b' }[]>([]);
+const measures = ref<{ id: string; points: { x: number; y: number }[]; text: string; side: 'a' | 'b' }[]>([]);
+const mySlot = computed(() => props.players.find((p) => p.mine)?.slot ?? 1);
+const sideOfSlot = (slot: number): 'a' | 'b' => (slot === 2 ? 'b' : 'a');
+const measureTimers = new Map<string, ReturnType<typeof setTimeout>>();
+function showPing(sig: { id: string; slot: number; x: number; y: number }) {
+    pings.value = [...pings.value.slice(-5), { id: sig.id, x: sig.x, y: sig.y, side: sideOfSlot(sig.slot) }];
+    setTimeout(() => (pings.value = pings.value.filter((p) => p.id !== sig.id)), 3600);
+}
+function showMeasure(slot: number, points: { x: number; y: number }[] | null, text = '') {
+    const id = `s${slot}`;
+    clearTimeout(measureTimers.get(id));
+    measures.value = measures.value.filter((m) => m.id !== id);
+    if (!points || points.length < 2) return;
+    measures.value = [...measures.value, { id, points, text, side: sideOfSlot(slot) }];
+    // a measure nobody updates fades after a few seconds
+    measureTimers.set(
+        id,
+        setTimeout(() => (measures.value = measures.value.filter((m) => m.id !== id)), 6000),
+    );
+}
+function receiveSignal(sig: Signal) {
+    if (sig.kind === 'ping') showPing(sig);
+    else showMeasure(sig.slot, sig.points, sig.text);
+}
+function sendPing(at: { x: number; y: number }) {
+    const sig = {
+        kind: 'ping' as const,
+        id: `p${Date.now().toString(36)}${Math.floor(Math.random() * 1296).toString(36)}`,
+        slot: mySlot.value,
+        x: at.x,
+        y: at.y,
+    };
+    showPing(sig);
+    whisper?.(sig);
+}
+function sendMeasure(m: { points: { x: number; y: number }[]; text: string } | null) {
+    whisper?.({ kind: 'measure', slot: mySlot.value, points: m?.points ?? null, text: m?.text });
 }
 
 // Summon a model from the Add menu: it joins the crew with the Summon and Slow tokens and waits, unplaced, to be set down within range of its summoner.
@@ -1313,6 +1367,11 @@ function moved(t: Token) {
             :can-summon="!read_only && game.status === 'in_progress'"
             @summon="openSummon"
             :move-requests="game.is_solo || read_only ? undefined : moveRequests"
+            :remote-pings="pings"
+            :remote-measures="measures"
+            :can-signal="!read_only && !game.is_solo"
+            @ping="sendPing"
+            @measure="sendMeasure"
             @ask-move="askMove"
             @answer-move="answerMove"
             @kill-change="killChange"

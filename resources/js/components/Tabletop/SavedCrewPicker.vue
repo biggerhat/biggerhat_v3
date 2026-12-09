@@ -58,7 +58,7 @@ async function pick(crew: SavedCrew) {
 </script>
 
 <template>
-    <section class="space-y-2 border-t pt-3" data-testid="saved-crews">
+    <section class="min-w-0 space-y-2 border-t pt-3" data-testid="saved-crews">
         <h3 class="text-sm font-medium">From a saved crew</h3>
         <p v-if="loading" class="text-xs text-muted-foreground">Loading your crews…</p>
         <p v-else-if="failed" class="text-xs text-destructive">Your crews could not be loaded.</p>

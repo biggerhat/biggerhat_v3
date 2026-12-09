@@ -498,6 +498,19 @@ async function awardSoulstone(slot: number, name: string) {
         toast.error(res.data.error ?? 'The soulstone was not saved.');
     }
 }
+/** The counter beside a crew's models: one more or one less, saved as the play screen saves it. */
+async function changeSoulstones(slot: number, delta: number) {
+    if (props.read_only) return;
+    const before = soulstones.value[slot] ?? 0;
+    const next = Math.max(0, before + delta);
+    if (next === before) return;
+    soulstones.value = { ...soulstones.value, [slot]: next };
+    const res = await gameApi.patch<{ error?: string }>(route('games.play.soulstones', props.game.uuid), { soulstone_pool: next, slot });
+    if (!res.ok) {
+        soulstones.value = { ...soulstones.value, [slot]: before };
+        toast.error(res.data.error ?? 'The soulstone was not saved.');
+    }
+}
 async function killChange(id: string, killed: boolean) {
     if (props.read_only) return;
     const model = liveModels.value.find((m) => String(m.id) === id);
@@ -1266,6 +1279,7 @@ function moved(t: Token) {
             :can-summon="!read_only && game.status === 'in_progress'"
             @summon="openSummon"
             @kill-change="killChange"
+            @soulstones="changeSoulstones"
             :scheme-notes="schemeNotes"
             @scheme-target="schemeTarget"
             @aura-change="auraChange"

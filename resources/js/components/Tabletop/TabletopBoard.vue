@@ -60,7 +60,6 @@ import {
     surfaceAt,
     whereabouts,
     terrainAlongPath,
-    IGNORABLE_TRAITS,
     OFFERED_IGNORES,
     traceLine,
     modelsWithin,
@@ -237,6 +236,8 @@ const emit = defineEmits<{
     replaceModel: [id: string];
     /** Mark a model killed, or bring it back. */
     killChange: [id: string, killed: boolean];
+    /** Add or take away a soulstone for a crew (the counter beside its models). */
+    soulstones: [slot: number, delta: number];
     /** Summon a model for this side. */
     summon: [side: 'a' | 'b'];
     /** Pick (or put down) a model or marker as what a scheme points at. */
@@ -2689,7 +2690,7 @@ const markersOut = (side: 'a' | 'b') => props.tokens.filter((t) => t.marker && t
  * it is lost among the markers already there, and keeps a yellow dotted outline until it is picked up and moved.
  */
 const spawnedAt = ref<Record<string, Point>>({});
-let spawnsExpected: { at: Point }[] = [];
+const spawnsExpected: { at: Point }[] = [];
 const isFresh = (t: Token) => {
     const at = spawnedAt.value[t.id];
     return !!at && Math.hypot(at.x - t.x, at.y - t.y) < 0.05;
@@ -4268,7 +4269,38 @@ const fmt = (n: number) => (Math.round(n * 10) / 10).toString();
             >
                 <template v-for="side in crewSides" :key="side.slot">
                     <div class="space-y-1">
-                        <div class="text-xs font-medium text-muted-foreground">{{ side.name }}</div>
+                        <div class="flex items-center justify-between gap-2">
+                            <div class="text-xs font-medium text-muted-foreground">{{ side.name }}</div>
+                            <div
+                                v-if="gameInfo?.sides.some((g) => g.slot === side.slot)"
+                                class="flex items-center gap-1 text-xs"
+                                :data-testid="`soulstones-${side.slot}`"
+                            >
+                                <span class="text-muted-foreground">Soulstones</span>
+                                <Button
+                                    v-if="!readOnly && markerSides.some((m) => (m.side === 'a' ? 1 : 2) === side.slot)"
+                                    size="icon"
+                                    variant="outline"
+                                    class="size-6"
+                                    :aria-label="`Take a soulstone from ${side.name}`"
+                                    :disabled="(gameInfo?.sides.find((g) => g.slot === side.slot)?.soulstones ?? 0) <= 0"
+                                    @click="emit('soulstones', side.slot, -1)"
+                                    ><Minus class="size-3"
+                                /></Button>
+                                <span class="min-w-4 text-center font-medium" data-testid="soulstone-count">{{
+                                    gameInfo?.sides.find((g) => g.slot === side.slot)?.soulstones ?? 0
+                                }}</span>
+                                <Button
+                                    v-if="!readOnly && markerSides.some((m) => (m.side === 'a' ? 1 : 2) === side.slot)"
+                                    size="icon"
+                                    variant="outline"
+                                    class="size-6"
+                                    :aria-label="`Give ${side.name} a soulstone`"
+                                    @click="emit('soulstones', side.slot, 1)"
+                                    ><Plus class="size-3"
+                                /></Button>
+                            </div>
+                        </div>
                         <!-- the crew card (the crew upgrade in play) comes first, above the models -->
                         <div
                             v-if="crewCards?.[side.slot]"
@@ -5041,7 +5073,7 @@ const fmt = (n: number) => (Math.round(n * 10) / 10).toString();
                 @remove="removeModelToken"
             />
             <Dialog v-if="characterSearchUrl" v-model:open="characterDialog">
-                <DialogContent class="max-w-md" data-testid="character-dialog">
+                <DialogContent class="max-w-md overflow-x-hidden" data-testid="character-dialog">
                     <DialogHeader>
                         <DialogTitle>{{ replacing ? 'Replace with another character' : 'Add a character' }}</DialogTitle>
                         <DialogDescription>Puts the card on the table at its real base size, with its Sz and Sp.</DialogDescription>

@@ -76,6 +76,19 @@ it('does not use the stored win counter for standings, and counts the recorded w
     expect($standings->first()['name'])->toBe('Theirs')->and($standings->first()['tp'])->toBe(3);
 });
 
+it('decides a game with no recorded winner by the VP, or by who withdrew, so the higher score is never a loss', function () {
+    [$user, $campaign, $mine, $theirs] = recapFixture();
+    $game = fn (array $with) => CampaignGame::factory()->create(['campaign_id' => $campaign->id, 'week_number' => 1, 'crew_a_id' => $mine->id, 'crew_b_id' => $theirs->id, 'status' => 'aftermath', 'winner_crew_id' => null, ...$with]);
+    $game(['vp_a' => 5, 'vp_b' => 0]);                              // no winner recorded: the higher score wins
+    $game(['vp_a' => 2, 'vp_b' => 2]);                              // level: a tie
+    $game(['vp_a' => 9, 'vp_b' => 1, 'withdrew_crew_id' => $mine->id]); // a withdrawal loses whatever the score
+
+    $standings = collect($this->actingAs($user)->get(route('campaigns.recap', $campaign))->viewData('page')['props']['standings'])->keyBy('name');
+
+    expect($standings['Mine'])->toMatchArray(['wins' => 1, 'ties' => 1, 'losses' => 1])
+        ->and($standings['Theirs'])->toMatchArray(['wins' => 1, 'ties' => 1, 'losses' => 1]);
+});
+
 it('refuses non-members and guests', function () {
     [, $campaign] = recapFixture();
     $outsider = User::factory()->create(['email_verified_at' => now()]);

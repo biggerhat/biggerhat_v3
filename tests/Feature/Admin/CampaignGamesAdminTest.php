@@ -86,6 +86,22 @@ it('shows each player their games, a game appearing under both players', functio
             ->has('unassigned', 0));
 });
 
+it('shows how each game went for each crew, the way the standings count it, and flags a game still in setup', function () {
+    [$campaign, $mine, $theirs, $game] = adminCampaign();
+    CampaignGame::factory()->create(['campaign_id' => $campaign->id, 'week_number' => 2, 'crew_a_id' => $mine->id, 'crew_b_id' => $theirs->id, 'status' => 'setup']);
+    $noWinner = CampaignGame::factory()->create(['campaign_id' => $campaign->id, 'week_number' => 3, 'crew_a_id' => $mine->id, 'crew_b_id' => $theirs->id, 'status' => 'aftermath', 'winner_crew_id' => null, 'vp_a' => 6, 'vp_b' => 0]);
+
+    $this->actingAs(campaignGamesAdmin())->get(route('admin.campaign.games.show', $campaign))
+        ->assertInertia(fn ($page) => $page
+            ->where('players.0.games.0.id', $game->id)
+            ->where('players.0.games.0.results', [['crew' => 'Alice Crew', 'result' => 'win'], ['crew' => 'Bob Crew', 'result' => 'loss']])
+            ->where('players.0.games.0.counted', true)
+            ->where('players.0.games.1.counted', false)
+            ->where('players.0.games.2.id', $noWinner->id)
+            ->where('players.0.games.2.results.0.result', 'win')
+            ->where('players.0.games.2.results.1.result', 'loss'));
+});
+
 it('removes a game and takes back the scrip it paid and the win it counted', function () {
     [$campaign, $mine, $theirs, $game] = adminCampaign();
     CampaignAftermath::factory()->create(['campaign_game_id' => $game->id, 'campaign_crew_id' => $mine->id, 'scrip_earned' => 4]);

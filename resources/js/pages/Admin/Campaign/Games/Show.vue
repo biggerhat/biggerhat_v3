@@ -19,6 +19,8 @@ interface AdminGame {
     played_at: string | null;
     game_uuid: string | null;
     scrip_paid: number;
+    counted: boolean;
+    results: { crew: string | null; result: 'win' | 'tie' | 'loss' }[];
 }
 
 const props = defineProps<{
@@ -30,6 +32,7 @@ const props = defineProps<{
 const confirm = useConfirm();
 const playedOn = (iso: string | null) =>
     iso ? new Date(iso).toLocaleDateString(undefined, { year: 'numeric', month: 'short', day: 'numeric' }) : null;
+const resultLabel = { win: 'Win', tie: 'Tie', loss: 'Loss' } as const;
 const label = (g: AdminGame) => `${g.crew_a} ${g.vp_a} – ${g.vp_b} ${g.crew_b}`;
 
 async function remove(g: AdminGame) {
@@ -79,6 +82,11 @@ async function remove(g: AdminGame) {
                         <span class="font-medium">{{ label(g) }}</span>
                         <span class="block text-xs text-muted-foreground">
                             <template v-if="g.winner">Won by {{ g.winner }}. </template><template v-else>No winner recorded. </template>
+                            <span data-testid="game-results"
+                                ><template v-for="(r, i) in g.results" :key="i"
+                                    >{{ i ? ' · ' : '' }}{{ r.crew }}: {{ resultLabel[r.result] }}</template
+                                >. </span
+                            ><template v-if="!g.counted">Not counted in the standings (still in setup). </template>
                             <template v-if="playedOn(g.played_at)">{{ playedOn(g.played_at) }}. </template>
                             <span class="capitalize">{{ g.status }}</span>.
                         </span>

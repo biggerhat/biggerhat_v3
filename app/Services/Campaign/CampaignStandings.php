@@ -51,7 +51,7 @@ class CampaignStandings
                 }
                 $mine = (int) ($isA ? $game->vp_a : $game->vp_b);
                 $theirs = (int) ($isA ? $game->vp_b : $game->vp_a);
-                $result = $scoring->forOutcome($this->outcome($game, $crew, $mine, $theirs), $mine, $theirs);
+                $result = $scoring->forOutcome(self::resultFor($game, $crew->id), $mine, $theirs);
 
                 $row['games']++;
                 $row['tp'] += $result['tp'];
@@ -100,16 +100,25 @@ class CampaignStandings
         ], $ranked);
     }
 
-    /** The recorded winner decides it; with no winner a level score is a tie and anything else a loss. */
-    private function outcome(CampaignGame $game, CampaignCrew $crew, int $mine, int $theirs): string
+    /**
+     * How a game went for one crew: 'win', 'tie' or 'loss'. The recorded winner decides it; a crew that withdrew loses; with neither, the VP
+     * decide (more wins, level is a tie), so a score never counts as a loss for the crew that scored more. The admin screen uses this too.
+     *
+     * @return 'win'|'tie'|'loss'
+     */
+    public static function resultFor(CampaignGame $game, int $crewId): string
     {
-        if ($game->winner_crew_id === $crew->id) {
-            return 'win';
+        $isA = $game->crew_a_id === $crewId;
+        $mine = (int) ($isA ? $game->vp_a : $game->vp_b);
+        $theirs = (int) ($isA ? $game->vp_b : $game->vp_a);
+
+        if ($game->winner_crew_id !== null) {
+            return $game->winner_crew_id === $crewId ? 'win' : 'loss';
         }
-        if ($game->winner_crew_id === null && $mine === $theirs) {
-            return 'tie';
+        if ($game->withdrew_crew_id !== null) {
+            return $game->withdrew_crew_id === $crewId ? 'loss' : 'win';
         }
 
-        return 'loss';
+        return $mine === $theirs ? 'tie' : ($mine > $theirs ? 'win' : 'loss');
     }
 }

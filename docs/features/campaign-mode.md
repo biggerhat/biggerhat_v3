@@ -58,7 +58,7 @@ arsenal, aftermath, concurrency edges.
   `scrip_override` replaces the calculated amount for a table ruling. The corrected ratings are written back to the game.
 - **Recap standings** (`App\Services\Campaign\CampaignStandings`) are scored like the tournament tracker, from the games (not `campaign_crews.total_wins`):
   TP per the default ruleset's `ScoringEngine` (3 win / 1 tie / 0 loss), then its tiebreakers (DIFF, VP) through `StandingsRanker`, with joint places.
-  The recorded `winner_crew_id` decides win/loss (a withdrawal can lose on level VP); with no winner, level VP is a tie. Games in `setup` are left out.
+  `CampaignStandings::resultFor()` decides win/loss/tie per crew: the recorded `winner_crew_id`, else the crew that withdrew loses, else the VP (more wins, level is a tie). Games in `setup` are left out. Admin → Campaign games shows the same result per crew.
 - **Admin → Campaign games** (`Admin\Campaign\CampaignGamesAdminController`, `admin.campaign.games.*`, permission `manage_campaign_games`, super_admin included):
   every campaign, then per player the games their crews are in (a game shows under both players), with Remove. Removal goes through
   `CampaignGameRemover`, the same code as the Recap delete (takes back the scrip and win; arsenal changes stay).

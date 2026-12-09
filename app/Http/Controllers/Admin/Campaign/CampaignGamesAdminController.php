@@ -9,6 +9,7 @@ use App\Models\Campaign\CampaignAftermath;
 use App\Models\Campaign\CampaignCrew;
 use App\Models\Campaign\CampaignGame;
 use App\Services\Campaign\CampaignGameRemover;
+use App\Services\Campaign\CampaignStandings;
 use Illuminate\Http\RedirectResponse;
 use Illuminate\Http\Request;
 use Illuminate\Support\Collection;
@@ -66,6 +67,9 @@ class CampaignGamesAdminController extends Controller
             'winner' => $crewName($g->winner_crew_id),
             'played_at' => ($g->baseGame->started_at ?? $g->created_at)?->toIso8601String(),
             'game_uuid' => $g->baseGame?->uuid,
+            // how it went for each crew, scored the way the standings score it; a game still in setup is not counted
+            'counted' => $g->status !== 'setup',
+            'results' => collect([$g->crew_a_id, $g->crew_b_id])->filter()->map(fn (int $id) => ['crew' => $crewName($id), 'result' => CampaignStandings::resultFor($g, $id)])->values()->all(),
             'scrip_paid' => (int) $scrip->where('campaign_game_id', $g->id)->sum('scrip_earned'),
         ];
 

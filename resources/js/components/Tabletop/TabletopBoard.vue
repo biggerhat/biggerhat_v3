@@ -836,7 +836,7 @@ function describeSide(l: (typeof sideLines.value)[number]): string {
 }
 const ruler = ref<{ from: Point; to: Point; fromToken: string | null; toToken: string | null } | null>(null);
 
-const levels = computed(() => [0, ...new Set(terrain.value.flatMap((p) => p.surfaces.map((s) => s.top)))].sort((a, b) => a - b));
+const levels = computed(() => [...new Set([0, ...terrain.value.flatMap((p) => p.surfaces.map((s) => s.top))])].sort((a, b) => a - b));
 const supports = computed(() => new Map(tokens.value.map((t) => [t.id, restingSupport(t, terrain.value)])));
 const elevationOf = (t: Token) => supports.value.get(t.id)?.elevation ?? 0;
 /**
@@ -1401,6 +1401,8 @@ const baseFill = (t: Token) => {
 const badgeR = (t: Token) => (t.baseMm <= 30 ? 0.27 : 0.34);
 /** The current health as a number inside the base, on bases big enough to hold it beside the label (40 mm and up); the ring says it on the rest. */
 const healthNumber = (t: Token): number | null => (!t.marker && t.info?.maxHealth && t.baseMm >= 40 ? (t.info.health ?? t.info.maxHealth) : null);
+/** A 30mm base is too small to hold its health beside the name, so the number sits just under it instead. */
+const smallHealthNumber = (t: Token): number | null => (!t.marker && t.info?.maxHealth && t.baseMm < 40 ? (t.info.health ?? t.info.maxHealth) : null);
 /** Up to this many wounds the health ring is one segment each; past it the ring is smooth. */
 const HEALTH_PIPS_MAX = 12;
 const healthRing = (t: Token) => ({ r: baseRadius(t.baseMm) - 0.11, width: 0.16 });
@@ -3106,6 +3108,67 @@ const fmt = (n: number) => (Math.round(n * 10) / 10).toString();
                                 </template>
                             </template>
                         </g>
+                        <text
+                            :x="t.x"
+                            :y="t.y + (healthNumber(t) !== null ? -0.02 : 0.3)"
+                            text-anchor="middle"
+                            font-size="0.85"
+                            fill="white"
+                            font-weight="600"
+                            stroke="rgb(0 0 0 / 0.55)"
+                            stroke-width="0.14"
+                            paint-order="stroke"
+                            pointer-events="none"
+                        >
+                            {{ tokenLabel(t) }}{{ elevationOf(t) > 0 ? `+${elevationOf(t)}` : '' }}
+                        </text>
+                        <text
+                            v-if="healthNumber(t) !== null"
+                            :x="t.x"
+                            :y="t.y + 0.5"
+                            text-anchor="middle"
+                            font-size="0.5"
+                            fill="white"
+                            font-weight="700"
+                            stroke="rgb(0 0 0 / 0.65)"
+                            stroke-width="0.12"
+                            paint-order="stroke"
+                            pointer-events="none"
+                            :data-testid="`hp-number-${t.id}`"
+                        >
+                            {{ healthNumber(t) }}
+                        </text>
+                    </g>
+                    <!-- the zones' dashed edges again, above the terrain and the models, so they stay readable where something stands on them -->
+                    <g v-if="zones" pointer-events="none" data-testid="deployment-zone-edges">
+                        <g clip-path="url(#table-clip)">
+                            <component
+                                :is="shapeTag(zones.a)"
+                                v-bind="shapeAttrs(zones.a)"
+                                fill="none"
+                                :stroke="sideColour('a')"
+                                stroke-dasharray="0.6 0.4"
+                                stroke-width="0.1"
+                                stroke-opacity="0.9"
+                            />
+                            <component
+                                :is="shapeTag(zones.b)"
+                                v-bind="shapeAttrs(zones.b)"
+                                fill="none"
+                                :stroke="sideColour('b')"
+                                stroke-dasharray="0.6 0.4"
+                                stroke-width="0.1"
+                                stroke-opacity="0.9"
+                            />
+                        </g>
+                    </g>
+                    <!-- badges and chips are drawn after every model, so a big base never covers a small one's tokens -->
+                    <g
+                        v-for="t in tokens"
+                        :key="`over-${t.id}`"
+                        :opacity="dimmed(elevationOf(t)) ? DIMMED_OPACITY : t.killed ? 0.35 : t.info?.activated ? 0.7 : 1"
+                        pointer-events="none"
+                    >
                         <g v-if="showBadges && badgesOf(t.info).chips.length" pointer-events="none" :data-testid="`badges-${t.id}`">
                             <g v-for="(c, i) in badgesOf(t.info).chips" :key="c.label">
                                 <circle
@@ -3128,6 +3191,21 @@ const fmt = (n: number) => (Math.round(n * 10) / 10).toString();
                                 </text>
                             </g>
                         </g>
+                        <text
+                            v-if="smallHealthNumber(t) !== null"
+                            :x="t.x"
+                            :y="t.y + baseRadius(t.baseMm) + 0.62"
+                            text-anchor="middle"
+                            font-size="0.6"
+                            fill="white"
+                            font-weight="700"
+                            stroke="rgb(0 0 0 / 0.7)"
+                            stroke-width="0.14"
+                            paint-order="stroke"
+                            :data-testid="`hp-number-${t.id}`"
+                        >
+                            {{ smallHealthNumber(t) }}
+                        </text>
                         <g v-if="showBadges && t.info?.activated" pointer-events="none" :data-testid="`activated-${t.id}`">
                             <circle
                                 :cx="t.x - baseRadius(t.baseMm) * 0.8"
@@ -3195,36 +3273,6 @@ const fmt = (n: number) => (Math.round(n * 10) / 10).toString();
                                 {{ flipBadge(t.id)!.glyph }}
                             </text>
                         </g>
-                        <text
-                            :x="t.x"
-                            :y="t.y + (healthNumber(t) !== null ? -0.02 : 0.3)"
-                            text-anchor="middle"
-                            font-size="0.85"
-                            fill="white"
-                            font-weight="600"
-                            stroke="rgb(0 0 0 / 0.55)"
-                            stroke-width="0.14"
-                            paint-order="stroke"
-                            pointer-events="none"
-                        >
-                            {{ tokenLabel(t) }}{{ elevationOf(t) > 0 ? `+${elevationOf(t)}` : '' }}
-                        </text>
-                        <text
-                            v-if="healthNumber(t) !== null"
-                            :x="t.x"
-                            :y="t.y + 0.5"
-                            text-anchor="middle"
-                            font-size="0.5"
-                            fill="white"
-                            font-weight="700"
-                            stroke="rgb(0 0 0 / 0.65)"
-                            stroke-width="0.12"
-                            paint-order="stroke"
-                            pointer-events="none"
-                            :data-testid="`hp-number-${t.id}`"
-                        >
-                            {{ healthNumber(t) }}
-                        </text>
                     </g>
                     <!-- where a replacement may go: the dashed ring is where its centre can be, base to base with where the original stood -->
                     <g

@@ -1208,7 +1208,7 @@ test('a model unaffected by a terrain trait ignores it: sight lines and walks', 
     assert.deepEqual(terrainAlongLeg({ x: 10, y: 10 }, { x: 22, y: 10 }, 30, [acid], ['hazardous']).hazardous, []);
     const m = man('m', 'a', 15, 10, 2, { ignores: ['hazardous', 'severe'] });
     assert.deepEqual(placementProblems(m, [m], [acid, river]), [], 'standing in terrain it is unaffected by raises nothing');
-    assert.deepEqual(IGNORABLE_TRAITS.length, 6);
+    assert.deepEqual(IGNORABLE_TRAITS.length, 7);
 });
 
 test('a jump (p.22): no higher than it began, at most 1" lower, and over nothing taller than where it started', () => {

@@ -160,7 +160,9 @@ export interface CardEffects {
 }
 
 /** The terrain traits a model can be made unaffected by. */
-export const IGNORABLE_TRAITS = ['blocking', 'concealing', 'dense', 'hazardous', 'severe', 'impassable'] as const;
+export const IGNORABLE_TRAITS = ['blocking', 'concealing', 'dense', 'hazardous', 'severe', 'impassable', 'vertical'] as const;
+/** What the model's panel offers: concealing is left out (it matters to sight lines only), and "vertical" is Vertical Distance (Expert Climber). */
+export const OFFERED_IGNORES = ['blocking', 'dense', 'hazardous', 'severe', 'impassable', 'vertical'] as const;
 
 export const mmToInches = (mm: number): number => mm / MM_PER_INCH;
 export const baseRadius = (baseMm: number): number => mmToInches(baseMm) / 2;

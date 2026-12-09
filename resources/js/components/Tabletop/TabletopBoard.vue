@@ -61,6 +61,7 @@ import {
     whereabouts,
     terrainAlongPath,
     IGNORABLE_TRAITS,
+    OFFERED_IGNORES,
     traceLine,
     modelsWithin,
     type Aura,
@@ -737,7 +738,8 @@ const trailCost = computed(() => {
     const token = t ? tokens.value.find((x) => x.id === t.id) : undefined;
     if (!t || !token) return null;
     // a Charge is measured like a Walk (severe terrain costs double), but it cannot climb: see `climbed` below
-    const flat = t.kind !== 'walk' && t.kind !== 'charge';
+    // A model that ignores vertical distance (Expert Climber) measures a climb or a drop as flat, like Flight
+    const flat = (t.kind !== 'walk' && t.kind !== 'charge') || effectiveIgnores(token).includes('vertical');
     const raw = [...t.path, { x: t.to.x, y: t.to.y, elev: elevationOf(token) }].map((q) => (flat ? { ...q, elev: 0 } : q));
     // a leg over stairs or a ramp costs no climb and is no fall
     const marked: { x: number; y: number; elev: number; spent?: number; ramp?: boolean }[] = flat
@@ -2351,9 +2353,21 @@ function toggleIgnore(t: Token, trait: string) {
     else delete token.ignores;
     emit('moved', { ...token });
 }
+/** "All": every offered kind on, or all off again when they already are. */
+function toggleIgnoreAll(t: Token) {
+    const token = tokens.value.find((x) => x.id === t.id);
+    if (!token || token.locked) return;
+    const all = OFFERED_IGNORES.every((x) => token.ignores?.includes(x));
+    const keep = (token.ignores ?? []).filter((x) => !(OFFERED_IGNORES as readonly string[]).includes(x));
+    const next = all ? keep : [...keep, ...OFFERED_IGNORES];
+    if (next.length) token.ignores = next;
+    else delete token.ignores;
+    emit('moved', { ...token });
+}
 const IGNORE_HINTS: Record<string, string> = {
     blocking: 'Blocking terrain cannot block its sight lines',
     concealing: 'It ignores concealing terrain when drawing sight lines',
+    vertical: 'Vertical distance is not counted when it moves (Expert Climber): a climb or a drop costs no movement',
     dense: 'Dense terrain cannot block its sight lines',
     hazardous: 'It does not suffer hazardous terrain',
     severe: 'Severe terrain does not cost it double',
@@ -4581,8 +4595,18 @@ const fmt = (n: number) => (Math.round(n * 10) / 10).toString();
                                     <ChevronDown class="size-4 transition-transform group-open:rotate-180" />
                                 </summary>
                                 <div class="mt-1 flex flex-wrap gap-1">
+                                    <button
+                                        type="button"
+                                        class="rounded-md border px-2 py-1 text-xs"
+                                        :class="OFFERED_IGNORES.every((x) => selected?.ignores?.includes(x)) ? 'border-primary bg-primary/10' : ''"
+                                        :disabled="selected.locked"
+                                        data-testid="ignore-all"
+                                        @click="toggleIgnoreAll(selected)"
+                                    >
+                                        All
+                                    </button>
                                     <label
-                                        v-for="trait in IGNORABLE_TRAITS"
+                                        v-for="trait in OFFERED_IGNORES"
                                         :key="trait"
                                         class="flex cursor-pointer items-center gap-1 rounded-md border px-2 py-1 text-xs"
                                         :class="selected.ignores?.includes(trait) ? 'border-primary bg-primary/10' : ''"

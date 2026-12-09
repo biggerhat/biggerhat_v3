@@ -9,10 +9,13 @@ use App\Enums\GameStatusEnum;
 use App\Events\GameBoardAurasChanged;
 use App\Events\GameBoardMarkersChanged;
 use App\Events\GameBoardMoved;
+use App\Events\GameBoardMoveRequestsChanged;
 use App\Events\GameBoardSetupChanged;
 use App\Events\GameBoardTerrainChanged;
 use App\Http\Controllers\Controller;
 use App\Http\Controllers\Game\Concerns\BroadcastsGameEvents;
+use App\Http\Requests\Games\RespondMoveRequestRequest;
+use App\Http\Requests\Games\StoreMoveRequestRequest;
 use App\Http\Requests\Games\UpdateAurasRequest;
 use App\Http\Requests\Games\UpdateBoardRequest;
 use App\Http\Requests\Games\UpdateBoardSetupRequest;
@@ -42,6 +45,7 @@ use App\Support\Tabletop\TokenCatalogue;
 use Illuminate\Http\RedirectResponse;
 use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Facades\Gate;
+use Illuminate\Support\Str;
 use Illuminate\Validation\ValidationException;
 use Inertia\Inertia;
 use Inertia\Response;
@@ -132,6 +136,8 @@ class GameBoardController extends Controller
             'markers' => MarkerCatalogue::options(),
             'placed_markers' => $game->board_state['markers'] ?? [],
             'shared_auras' => $game->board_state['auras'] ?? [],
+            // asks to move a model: "your opponent wants this model of yours moved here" (kept until it is answered)
+            'move_requests' => array_values($game->board_state['move_requests'] ?? []),
             'deployment_variant' => (int) ($game->board_state['deployment_variant'] ?? 0),
             // the deployment step: whose turn, what is being placed; null once play (or an earlier step) is under way
             // (and, just after it, the "finished: choose schemes" state)
@@ -650,6 +656,94 @@ class GameBoardController extends Controller
         }
 
         $this->broadcastToOpponents($game, new GameBoardAurasChanged($game, $result));
+
+        return redirect()->back();
+    }
+
+    /**
+     * An action or trigger can move an opponent's model, but only its owner moves it on the table. The active player proposes where
+     * (a ghost on the table), the owner sees the ask and accepts, which moves the model, or declines. One ask per model: a new one
+     * replaces the old.
+     */
+    public function storeMoveRequest(StoreMoveRequestRequest $request, Game $game): RedirectResponse
+    {
+        $this->guard();
+        abort_unless($game->status === GameStatusEnum::InProgress && ! $game->is_solo, 403, 'There is no one to ask.');
+
+        $game->load('players.crewMembers:id,game_player_id');
+        $memberId = (int) $request->validated('member_id');
+        $owner = $game->players->first(fn (GamePlayer $p) => $p->crewMembers->contains('id', $memberId));
+        $asker = $game->players->first(fn (GamePlayer $p) => $this->controls($p, $game));
+        abort_if($owner === null || $asker === null || $owner->is($asker), 403, 'You can only ask for a move of your opponent\'s models.');
+
+        $requests = [];
+        DB::transaction(function () use ($game, $request, $memberId, $asker, &$requests) {
+            $locked = Game::query()->lockForUpdate()->findOrFail($game->id);
+            $requests = collect($locked->board_state['move_requests'] ?? [])
+                ->reject(fn (array $r) => (int) $r['member_id'] === $memberId)
+                ->push(array_filter([
+                    'id' => (string) Str::ulid(),
+                    'member_id' => $memberId,
+                    'by_slot' => (int) $asker->slot,
+                    'x' => round((float) $request->validated('x'), 2),
+                    'y' => round((float) $request->validated('y'), 2),
+                    'note' => $request->validated('note'),
+                ], fn ($v) => $v !== null))
+                ->take(-10)
+                ->values()
+                ->all();
+            $locked->update(['board_state' => array_merge($locked->board_state ?? [], ['move_requests' => $requests])]);
+        });
+
+        $this->broadcastToOpponents($game, new GameBoardMoveRequestsChanged($game, $requests));
+
+        return redirect()->back();
+    }
+
+    /** The owner of the model answers: accept moves it to where the ask said; either way the ask is gone. */
+    public function respondMoveRequest(RespondMoveRequestRequest $request, Game $game, string $moveRequest): RedirectResponse
+    {
+        $this->guard();
+
+        $game->load('players.crewMembers:id,game_player_id');
+        $accept = $request->boolean('accept');
+        $outcome = 'missing';
+        $requests = [];
+        $moved = null;
+
+        DB::transaction(function () use ($game, $moveRequest, $accept, &$outcome, &$requests, &$moved) {
+            $locked = Game::query()->lockForUpdate()->findOrFail($game->id);
+            $all = collect($locked->board_state['move_requests'] ?? []);
+            $ask = $all->firstWhere('id', $moveRequest);
+            if ($ask === null) {
+                return;
+            }
+            $owner = $game->players->first(fn (GamePlayer $p) => $p->crewMembers->contains('id', (int) $ask['member_id']));
+            if ($owner === null || ! $this->controls($owner, $game)) {
+                $outcome = 'forbidden';
+
+                return;
+            }
+            $requests = $all->reject(fn (array $r) => $r['id'] === $moveRequest)->values()->all();
+            $state = array_merge($locked->board_state ?? [], ['move_requests' => $requests]);
+            if ($accept) {
+                $position = ['x' => $ask['x'], 'y' => $ask['y']];
+                $state['positions'] = array_replace($state['positions'] ?? [], [(string) $ask['member_id'] => $position]);
+                $moved = [(string) $ask['member_id'] => $position];
+            }
+            $locked->update(['board_state' => $state]);
+            $outcome = 'ok';
+        });
+
+        abort_if($outcome === 'forbidden', 403, 'Only the owner of the model can answer.');
+        if ($outcome === 'missing') {
+            return redirect()->back();
+        }
+
+        $this->broadcastToOpponents($game, new GameBoardMoveRequestsChanged($game, $requests));
+        if ($moved !== null) {
+            $this->broadcastToOpponents($game, new GameBoardMoved($game, $moved));
+        }
 
         return redirect()->back();
     }

@@ -511,6 +511,8 @@ Route::prefix('games')->name('games.')->middleware(['auth', 'tracked.game'])->gr
     Route::put('/{game:uuid}/board/markers', [GameBoardController::class, 'updateMarkers'])->name('board.markers')->middleware('throttle:120,1');
     Route::put('/{game:uuid}/board/setup', [GameBoardController::class, 'updateSetup'])->name('board.setup')->middleware('throttle:60,1');
     Route::put('/{game:uuid}/board/auras', [GameBoardController::class, 'updateAuras'])->name('board.auras')->middleware('throttle:120,1');
+    Route::post('/{game:uuid}/board/move-requests', [GameBoardController::class, 'storeMoveRequest'])->name('board.move_requests.store')->middleware('throttle:60,1');
+    Route::post('/{game:uuid}/board/move-requests/{moveRequest}', [GameBoardController::class, 'respondMoveRequest'])->name('board.move_requests.respond')->middleware('throttle:60,1');
     Route::post('/{game:uuid}/join', [GameController::class, 'confirmJoin'])->name('join.confirm')->middleware('throttle:20,1');
     Route::post('/{game:uuid}/abandon', [GameController::class, 'abandon'])->name('abandon');
     Route::post('/{game:uuid}/toggle-observable', [GameController::class, 'toggleObservable'])->name('toggle_observable');

@@ -4174,7 +4174,7 @@ const fmt = (n: number) => (Math.round(n * 10) / 10).toString();
 
             <div
                 v-if="activeTab === 'move' && (sandbox || (markers && markerSides.length))"
-                class="space-y-2 rounded-md border p-2"
+                class="sticky top-0 z-20 space-y-2 rounded-md border bg-background p-2"
                 data-testid="add-panel"
             >
                 <div class="flex items-center justify-between gap-2">

@@ -979,14 +979,24 @@ export interface MarkerOption {
     strategy?: boolean;
 }
 
-/** Search the marker list: every word typed must appear in the name, in any order, ignoring case. Names starting with the text come first. */
+/** The markers a game uses most come first in the list: strategy markers, then Scheme, Remains and Scrap, then the rest. */
+function markerPriority(o: MarkerOption): number {
+    if (o.strategy) return 0;
+    const name = o.name.toLowerCase();
+    if (/^scheme\b/.test(name)) return 1;
+    if (/^remains\b/.test(name)) return 2;
+    if (/^scrap\b/.test(name)) return 3;
+    return 4;
+}
+
+/** Search the marker list: every word typed must appear in the name, in any order, ignoring case. Names starting with the text come first, then the common markers (strategy, scheme, remains, scrap). */
 export function searchMarkers(options: MarkerOption[], query: string, limit = 12): MarkerOption[] {
     const words = query.toLowerCase().split(/\s+/).filter(Boolean);
     const hits = options.filter((o) => words.every((w) => o.name.toLowerCase().includes(w)));
     const first = query.trim().toLowerCase();
     return hits
         .map((o) => ({ o, rank: o.name.toLowerCase().startsWith(first) ? 0 : 1 }))
-        .sort((a, b) => a.rank - b.rank || a.o.name.localeCompare(b.o.name))
+        .sort((a, b) => a.rank - b.rank || markerPriority(a.o) - markerPriority(b.o) || a.o.name.localeCompare(b.o.name))
         .slice(0, limit)
         .map((x) => x.o);
 }

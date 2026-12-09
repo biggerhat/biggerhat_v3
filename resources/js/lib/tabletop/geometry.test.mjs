@@ -409,6 +409,20 @@ test('turning a piece a quarter swaps the sides of a rectangle about the piece c
     assert.ok(b.minX >= 0 && b.minY >= 0);
 });
 
+test('with nothing typed the common markers come first: strategy, scheme, remains, scrap', () => {
+    const list = [
+        { id: 1, name: 'Alpha', base_mm: 30 },
+        { id: 2, name: 'Scrap', base_mm: 30 },
+        { id: 3, name: 'Remains', base_mm: 30 },
+        { id: 4, name: 'Scheme', base_mm: 30 },
+        { id: 5, name: 'Zed Strat', base_mm: 40, strategy: true },
+    ];
+    assert.deepEqual(
+        searchMarkers(list, '').map((o) => o.id),
+        [5, 4, 3, 2, 1],
+    );
+});
+
 test('marker search needs every word, in any order, and puts names that start with the text first', () => {
     const list = [
         { id: 1, name: 'Scheme Marker', base_mm: 30 },
@@ -419,7 +433,7 @@ test('marker search needs every word, in any order, and puts names that start wi
     ];
     assert.deepEqual(
         searchMarkers(list, 'marker').map((o) => o.id),
-        [4, 3, 5, 1, 2],
+        [4, 1, 3, 5, 2],
     );
     assert.deepEqual(
         searchMarkers(list, 'mark dead').map((o) => o.id),

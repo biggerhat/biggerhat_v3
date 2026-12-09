@@ -98,6 +98,8 @@ class GameBoardController extends Controller
             ],
             'read_only' => $readOnly,
             'token_options' => TokenCatalogue::options(),
+            // the tokens to offer first when adding one to a model: what the two crew cards and the strategy bring
+            'reference_token_ids' => fn () => $this->referenceTokenIds($game),
             // what can be attached to a model (the same lists as the play screen); loaded after the board is up, and only for someone who can attach
             'character_upgrades' => Inertia::defer(fn () => ! $readOnly && $game->status === GameStatusEnum::InProgress ? CrewUpgradeCatalog::equipment($game)->values() : []),
             'character_injuries' => Inertia::defer(fn () => ! $readOnly && $game->status === GameStatusEnum::InProgress ? CrewUpgradeCatalog::injuries($game)->values() : []),
@@ -357,6 +359,22 @@ class GameBoardController extends Controller
     }
 
     /**
+     * The tokens the game is likely to use: those printed on the two players' crew cards and those the strategy introduces.
+     *
+     * @return list<int>
+     */
+    private function referenceTokenIds(Game $game): array
+    {
+        $game->loadMissing(['strategy.tokens:id', 'players']);
+        $upgradeIds = $game->players->pluck('active_crew_upgrade_id')->filter()->unique()->values();
+        $fromCards = $upgradeIds->isEmpty()
+            ? collect()
+            : Upgrade::query()->whereIn('id', $upgradeIds)->with('tokens:id')->get()->flatMap(fn (Upgrade $u) => $u->tokens->pluck('id'));
+
+        return $fromCards->merge($game->strategy?->tokens->pluck('id') ?? [])->map(fn ($id) => (int) $id)->unique()->values()->all();
+    }
+
+    /**
      * Each player's crew card: the crew upgrade they have active, by slot. A player without one is left out.
      *
      * @return array<int, array{id: int, name: string, front_image: string|null, back_image: string|null}>
@@ -523,10 +541,16 @@ class GameBoardController extends Controller
         $problem = null;
         $result = [];
 
-        DB::transaction(function () use ($game, $upsert, $remove, $mine, &$problem, &$result) {
+        // Strategy markers are shared: neutral until a side takes them, and either player may move, turn over, count on or pick one up.
+        $shared = Marker::query()->where('is_strategy', true)->pluck('id')->map(fn ($id) => (int) $id)->all();
+
+        DB::transaction(function () use ($game, $upsert, $remove, $mine, $shared, &$problem, &$result) {
             $locked = Game::query()->lockForUpdate()->findOrFail($game->id);
             $placed = collect($locked->board_state['markers'] ?? [])->keyBy('id');
-            $allowed = fn (?array $existing): bool => $existing === null || ! isset($existing['owner']) || in_array((int) $existing['owner'], $mine, true);
+            $allowed = fn (?array $existing): bool => $existing === null
+                || ! isset($existing['owner'])
+                || in_array((int) $existing['owner'], $mine, true)
+                || ($mine !== [] && in_array((int) ($existing['marker_id'] ?? 0), $shared, true));
 
             foreach ($remove as $id) {
                 if (! $allowed($placed->get($id))) {
@@ -538,12 +562,20 @@ class GameBoardController extends Controller
             }
             foreach ($upsert as $m) {
                 $existing = $placed->get($m['id']);
-                $owner = $existing['owner'] ?? (int) $m['owner'];
+                $markerId = (int) ($existing['marker_id'] ?? $m['marker_id'] ?? 0);
+                $isShared = in_array($markerId, $shared, true);
+                // a shared marker takes the side it is turned to (0 is neutral); any other keeps its owner for good
+                $owner = $isShared ? (int) $m['owner'] : ($existing['owner'] ?? (int) $m['owner']);
                 // The counter on a marker is shared: either player may change it, as long as the marker itself stays where it is.
                 $counterOnly = $existing !== null && ! $allowed($existing)
                     && abs((float) $existing['x'] - (float) $m['x']) < 0.011 && abs((float) $existing['y'] - (float) $m['y']) < 0.011;
                 // Moving one of yours, or placing a new one for a side you play. Never someone else's.
-                if (! $counterOnly && (! $allowed($existing) || ($existing === null && ! in_array((int) $owner, $mine, true)))) {
+                if (! $counterOnly && (! $allowed($existing) || ($existing === null && ! $isShared && ! in_array((int) $owner, $mine, true)))) {
+                    $problem = 'forbidden';
+
+                    return;
+                }
+                if ($owner === 0 && ! $isShared) {
                     $problem = 'forbidden';
 
                     return;
@@ -552,7 +584,7 @@ class GameBoardController extends Controller
                 // a generic model (no card) keeps its own base, name and health instead of a marker kind
                 $generic = ($existing['base_mm'] ?? $m['base_mm'] ?? null) !== null && ($existing['marker_id'] ?? $m['marker_id'] ?? null) === null;
                 $kept = fn (string $key) => $counterOnly || ! array_key_exists($key, $m) ? ($existing[$key] ?? null) : $m[$key];
-                $placed->put($m['id'], array_filter([
+                $row = array_filter([
                     'id' => $m['id'],
                     'marker_id' => $generic ? null : (int) ($existing['marker_id'] ?? $m['marker_id']),
                     'base_mm' => $generic ? (int) ($existing['base_mm'] ?? $m['base_mm']) : null,
@@ -563,12 +595,19 @@ class GameBoardController extends Controller
                     'x' => $counterOnly ? $existing['x'] : round((float) $m['x'], 2),
                     'y' => $counterOnly ? $existing['y'] : round((float) $m['y'], 2),
                     'count' => $count !== null && (int) $count > 0 ? (int) $count : null,
-                ], fn ($v) => $v !== null));
+                ], fn ($v) => $v !== null);
+                $counts = $isShared ? ($m['counts'] ?? $existing['counts'] ?? null) : null;
+                if (is_array($counts)) {
+                    $row['counts'] = [(int) ($counts[0] ?? 0), (int) ($counts[1] ?? 0)];
+                }
+                $placed->put($m['id'], $row);
             }
 
-            // Strategy markers do not count towards the limit of five of a kind (p.45).
-            $strategy = Marker::query()->whereIn('id', $placed->pluck('marker_id')->filter()->unique())->where('is_strategy', true)->pluck('id')->all();
-            $limited = $placed->reject(fn ($m) => ($m['marker_id'] ?? null) === null || in_array((int) $m['marker_id'], $strategy, true));
+            // Strategy markers and Scheme markers do not count towards the limit of five of a kind: how many there are is the game's to say
+            // (Aetheric Conduit puts out extra schemes). A generic model has no marker kind and is not limited.
+            $unlimited = Marker::query()->whereIn('id', $placed->pluck('marker_id')->filter()->unique())
+                ->where(fn ($q) => $q->where('is_strategy', true)->orWhere('name', 'like', '%scheme%'))->pluck('id')->all();
+            $limited = $placed->reject(fn ($m) => ($m['marker_id'] ?? null) === null || in_array((int) $m['marker_id'], $unlimited, true));
             if ($limited->groupBy(fn ($m) => ($m['owner'] ?? 0).'-'.$m['marker_id'])->contains(fn ($group) => $group->count() > self::MARKERS_PER_PLAYER)) {
                 $problem = 'limit';
 

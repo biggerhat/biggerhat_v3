@@ -12,7 +12,7 @@ const props = defineProps<{
 const emit = defineEmits<{ add: [marker: MarkerOption] }>();
 
 const query = ref('');
-const results = computed(() => searchMarkers(props.markers, query.value, 12));
+const results = computed(() => searchMarkers(props.markers, query.value, 60));
 const total = computed(() => props.markers.length);
 </script>
 
@@ -31,18 +31,18 @@ const total = computed(() => props.markers.length);
                 data-testid="marker-search"
             />
         </label>
-        <ul v-if="results.length" class="max-h-72 divide-y overflow-y-auto rounded-md border" data-testid="marker-results">
+        <ul v-if="results.length" class="max-h-[30dvh] divide-y overflow-y-auto rounded-md border" data-testid="marker-results">
             <li v-for="m in results" :key="m.id" class="flex items-center gap-2 px-2 py-1.5" data-testid="marker-result">
                 <MapPin class="size-4 shrink-0 text-muted-foreground" />
                 <span class="min-w-0 flex-1 truncate">{{ m.name }}</span>
                 <span class="shrink-0 text-muted-foreground" data-testid="marker-base">{{ m.base_mm }} mm</span>
-                <span v-if="limit !== undefined" class="shrink-0 text-xs text-muted-foreground" data-testid="marker-used"
+                <span v-if="limit !== undefined && !m.unlimited" class="shrink-0 text-xs text-muted-foreground" data-testid="marker-used"
                     >{{ used?.[m.id] ?? 0 }}/{{ limit }}</span
                 >
                 <Button
                     size="sm"
                     variant="outline"
-                    :disabled="limit !== undefined && (used?.[m.id] ?? 0) >= limit"
+                    :disabled="!m.unlimited && limit !== undefined && (used?.[m.id] ?? 0) >= limit"
                     :aria-label="`Add ${m.name}`"
                     data-testid="marker-add"
                     @click="emit('add', m)"

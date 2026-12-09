@@ -30,7 +30,11 @@ class UpdateMarkersRequest extends FormRequest
             'upsert.*.name' => ['nullable', 'string', 'max:40'],
             'upsert.*.health' => ['nullable', 'integer', 'between:0,99'],
             'upsert.*.max_health' => ['nullable', 'integer', 'between:1,99'],
-            'upsert.*.owner' => ['required', 'integer', 'in:1,2'],
+            // 0 is neutral, for a Strategy marker (it may then be turned over to either side)
+            'upsert.*.owner' => ['required', 'integer', 'in:0,1,2'],
+            // what each player has counted on it (Voting): slot 1 then slot 2
+            'upsert.*.counts' => ['sometimes', 'array', 'size:2'],
+            'upsert.*.counts.*' => ['integer', 'between:0,99'],
             'upsert.*.x' => ['required', 'numeric', 'between:0,36'],
             'upsert.*.y' => ['required', 'numeric', 'between:0,36'],
             // A counter on the marker (votes, tokens, progress): either player may change it.

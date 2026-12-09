@@ -281,7 +281,8 @@ class GamePlayController extends Controller
         // Idempotent: if already killed, skip DB write + broadcast but
         // still return replacements so the UI can handle the state.
         if (! $gameCrewMember->is_killed) {
-            $gameCrewMember->update(['is_killed' => true, 'current_health' => 0]);
+            // a model that leaves play keeps no tokens
+            $gameCrewMember->update(['is_killed' => true, 'current_health' => 0, 'attached_tokens' => []]);
         }
 
         $this->broadcastToOpponents($game, new GameCrewMemberUpdated($game, 'killed'));
@@ -1105,6 +1106,23 @@ class GamePlayController extends Controller
 
         try {
             app(TurnSequence::class)->pass($game, $player);
+        } catch (FateException $e) {
+            return response()->json(['error' => $e->getMessage()], 422);
+        }
+        $this->broadcastToOpponents($game, new GameCrewMemberUpdated($game, 'turn_order'));
+
+        return response()->json(['success' => true, 'turn' => app(TurnSequence::class)->state($game->fresh())]);
+    }
+
+    /** Accomplice: the player whose model just ended its activation activates a friendly model next, so the turn comes back to them. */
+    public function accompliceTurn(PassTurnRequest $request, Game $game): JsonResponse
+    {
+        $this->assertInProgress($game);
+        $slot = $request->integer('slot');
+        $player = ($game->is_solo && $slot) ? $this->getPlayerForSlot($game, $slot) : $this->getMyPlayer($game);
+
+        try {
+            app(TurnSequence::class)->accomplice($game, $player);
         } catch (FateException $e) {
             return response()->json(['error' => $e->getMessage()], 422);
         }

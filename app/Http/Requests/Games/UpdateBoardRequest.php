@@ -25,8 +25,8 @@ class UpdateBoardRequest extends FormRequest
             // Beneath the archway of a bridge rather than on top of it.
             'positions.*.under' => ['nullable', 'boolean'],
             // Terrain traits the model is unaffected by (p.57).
-            'positions.*.ignores' => ['nullable', 'array', 'max:6'],
-            'positions.*.ignores.*' => ['string', 'in:blocking,concealing,dense,hazardous,severe,impassable', 'distinct'],
+            'positions.*.ignores' => ['nullable', 'array', 'max:7'],
+            'positions.*.ignores.*' => ['string', 'in:blocking,concealing,dense,hazardous,severe,impassable,vertical', 'distinct'],
         ];
     }
 }

@@ -1,0 +1,110 @@
+O:23:"PHPStan\Cache\CacheItem":2:{s:11:"variableKey";s:82:"v2-1a3b2462bb50ea91f7518d2e848ca90710f313bcb3de61d949d4c71fad599a15-8.2.1-6.75.0.6";s:4:"data";a:22:{s:13:"locatedSource";a:2:{s:5:"class";s:60:"PHPStan\BetterReflection\SourceLocator\Located\LocatedSource";s:4:"data";a:2:{s:4:"name";s:27:"App\Models\IdeHelperUpgrade";s:8:"filename";s:53:"/var/www/personal/biggerhat-v3/_ide_helper_models.php";}}s:9:"namespace";s:10:"App\Models";s:4:"name";s:27:"App\Models\IdeHelperUpgrade";s:9:"shortName";s:16:"IdeHelperUpgrade";s:11:"isInterface";b:0;s:7:"isTrait";b:0;s:6:"isEnum";b:0;s:12:"isBackedEnum";b:0;s:9:"modifiers";i:0;s:10:"docComment";s:7745:"/**
+ * 
+ *
+ * @property int $id
+ * @property \App\Enums\GameModeTypeEnum $game_mode_type
+ * @property string $name
+ * @property string $slug
+ * @property \App\Enums\UpgradeDomainTypeEnum $domain
+ * @property string|null $description
+ * @property array<array-key, mixed>|null $hiring_rules
+ * @property int|null $power_bar_count
+ * @property string|null $front_image
+ * @property string|null $back_image
+ * @property string|null $combination_image
+ * @property \Illuminate\Support\Carbon|null $created_at
+ * @property \Illuminate\Support\Carbon|null $updated_at
+ * @property string|null $deleted_at
+ * @property int|null $plentiful
+ * @property \App\Enums\UpgradeLimitationEnum|null $limitations
+ * @property \App\Enums\FactionEnum|null $faction
+ * @property \App\Enums\UpgradeTypeEnum|null $type
+ * @property string|null $campaign_upgrade_kind
+ * @property int|null $campaign_br
+ * @property int|null $campaign_cc
+ * @property string|null $campaign_pool_suit_a
+ * @property string|null $campaign_pool_suit_b
+ * @property bool $campaign_is_always_available
+ * @property bool $campaign_ttw_only
+ * @property bool $campaign_is_omens_mark
+ * @property bool $campaign_is_unique
+ * @property bool $campaign_leader_only
+ * @property bool $campaign_non_unique_only
+ * @property bool $campaign_annihilate_after_game
+ * @property bool $campaign_is_red_joker_entry
+ * @property int|null $campaign_flip_value
+ * @property string|null $campaign_suit_pool
+ * @property bool $campaign_is_traitor
+ * @property bool $campaign_is_close_call
+ * @property bool $campaign_annihilates_model
+ * @property bool $campaign_reflip_if_no_triggers
+ * @property bool $campaign_reflip_if_master_or_totem
+ * @property-read \Illuminate\Database\Eloquent\Collection<int, \App\Models\Ability> $abilities
+ * @property-read int|null $abilities_count
+ * @property-read \Illuminate\Database\Eloquent\Collection<int, \App\Models\Action> $actions
+ * @property-read int|null $actions_count
+ * @property-read \Illuminate\Database\Eloquent\Collection<int, \Spatie\Activitylog\Models\Activity> $activities
+ * @property-read int|null $activities_count
+ * @property-read \Illuminate\Database\Eloquent\Collection<int, \App\Models\Character> $characters
+ * @property-read int|null $characters_count
+ * @property-read \Illuminate\Database\Eloquent\Collection<int, \App\Models\Keyword> $keywords
+ * @property-read int|null $keywords_count
+ * @property-read \Illuminate\Database\Eloquent\Collection<int, \App\Models\Marker> $markers
+ * @property-read int|null $markers_count
+ * @property-read \Illuminate\Database\Eloquent\Collection<int, \App\Models\Character> $masters
+ * @property-read int|null $masters_count
+ * @property-read \Illuminate\Database\Eloquent\Collection<int, \App\Models\PodLink> $podLinks
+ * @property-read int|null $pod_links_count
+ * @property-read \Illuminate\Database\Eloquent\Collection<int, \App\Models\Token> $tokens
+ * @property-read int|null $tokens_count
+ * @property-read \Illuminate\Database\Eloquent\Collection<int, \App\Models\Trigger> $triggers
+ * @property-read int|null $triggers_count
+ * @method static \Database\Factories\UpgradeFactory factory($count = null, $state = [])
+ * @method static \Illuminate\Database\Eloquent\Builder<static>|Upgrade forCharacters()
+ * @method static \Illuminate\Database\Eloquent\Builder<static>|Upgrade forCrews()
+ * @method static \Illuminate\Database\Eloquent\Builder<static>|Upgrade forGameMode(\App\Enums\GameModeTypeEnum $mode)
+ * @method static \Illuminate\Database\Eloquent\Builder<static>|Upgrade newModelQuery()
+ * @method static \Illuminate\Database\Eloquent\Builder<static>|Upgrade newQuery()
+ * @method static \Illuminate\Database\Eloquent\Builder<static>|Upgrade query()
+ * @method static \Illuminate\Database\Eloquent\Builder<static>|Upgrade standard()
+ * @method static \Illuminate\Database\Eloquent\Builder<static>|Upgrade toSelectOptions(string $column, $primaryKeyColumn = 'id')
+ * @method static \Illuminate\Database\Eloquent\Builder<static>|Upgrade whereBackImage($value)
+ * @method static \Illuminate\Database\Eloquent\Builder<static>|Upgrade whereCampaignAnnihilateAfterGame($value)
+ * @method static \Illuminate\Database\Eloquent\Builder<static>|Upgrade whereCampaignAnnihilatesModel($value)
+ * @method static \Illuminate\Database\Eloquent\Builder<static>|Upgrade whereCampaignBr($value)
+ * @method static \Illuminate\Database\Eloquent\Builder<static>|Upgrade whereCampaignCc($value)
+ * @method static \Illuminate\Database\Eloquent\Builder<static>|Upgrade whereCampaignFlipValue($value)
+ * @method static \Illuminate\Database\Eloquent\Builder<static>|Upgrade whereCampaignIsAlwaysAvailable($value)
+ * @method static \Illuminate\Database\Eloquent\Builder<static>|Upgrade whereCampaignIsCloseCall($value)
+ * @method static \Illuminate\Database\Eloquent\Builder<static>|Upgrade whereCampaignIsOmensMark($value)
+ * @method static \Illuminate\Database\Eloquent\Builder<static>|Upgrade whereCampaignIsRedJokerEntry($value)
+ * @method static \Illuminate\Database\Eloquent\Builder<static>|Upgrade whereCampaignIsTraitor($value)
+ * @method static \Illuminate\Database\Eloquent\Builder<static>|Upgrade whereCampaignIsUnique($value)
+ * @method static \Illuminate\Database\Eloquent\Builder<static>|Upgrade whereCampaignLeaderOnly($value)
+ * @method static \Illuminate\Database\Eloquent\Builder<static>|Upgrade whereCampaignNonUniqueOnly($value)
+ * @method static \Illuminate\Database\Eloquent\Builder<static>|Upgrade whereCampaignPoolSuitA($value)
+ * @method static \Illuminate\Database\Eloquent\Builder<static>|Upgrade whereCampaignPoolSuitB($value)
+ * @method static \Illuminate\Database\Eloquent\Builder<static>|Upgrade whereCampaignReflipIfMasterOrTotem($value)
+ * @method static \Illuminate\Database\Eloquent\Builder<static>|Upgrade whereCampaignReflipIfNoTriggers($value)
+ * @method static \Illuminate\Database\Eloquent\Builder<static>|Upgrade whereCampaignSuitPool($value)
+ * @method static \Illuminate\Database\Eloquent\Builder<static>|Upgrade whereCampaignTtwOnly($value)
+ * @method static \Illuminate\Database\Eloquent\Builder<static>|Upgrade whereCampaignUpgradeKind($value)
+ * @method static \Illuminate\Database\Eloquent\Builder<static>|Upgrade whereCombinationImage($value)
+ * @method static \Illuminate\Database\Eloquent\Builder<static>|Upgrade whereCreatedAt($value)
+ * @method static \Illuminate\Database\Eloquent\Builder<static>|Upgrade whereDeletedAt($value)
+ * @method static \Illuminate\Database\Eloquent\Builder<static>|Upgrade whereDescription($value)
+ * @method static \Illuminate\Database\Eloquent\Builder<static>|Upgrade whereDomain($value)
+ * @method static \Illuminate\Database\Eloquent\Builder<static>|Upgrade whereFaction($value)
+ * @method static \Illuminate\Database\Eloquent\Builder<static>|Upgrade whereFrontImage($value)
+ * @method static \Illuminate\Database\Eloquent\Builder<static>|Upgrade whereGameModeType($value)
+ * @method static \Illuminate\Database\Eloquent\Builder<static>|Upgrade whereHiringRules($value)
+ * @method static \Illuminate\Database\Eloquent\Builder<static>|Upgrade whereId($value)
+ * @method static \Illuminate\Database\Eloquent\Builder<static>|Upgrade whereLimitations($value)
+ * @method static \Illuminate\Database\Eloquent\Builder<static>|Upgrade whereName($value)
+ * @method static \Illuminate\Database\Eloquent\Builder<static>|Upgrade wherePlentiful($value)
+ * @method static \Illuminate\Database\Eloquent\Builder<static>|Upgrade wherePowerBarCount($value)
+ * @method static \Illuminate\Database\Eloquent\Builder<static>|Upgrade whereSlug($value)
+ * @method static \Illuminate\Database\Eloquent\Builder<static>|Upgrade whereType($value)
+ * @method static \Illuminate\Database\Eloquent\Builder<static>|Upgrade whereUpdatedAt($value)
+ * @mixin \Eloquent
+ */";s:10:"attributes";a:1:{i:0;a:3:{s:4:"name";s:22:"AllowDynamicProperties";s:10:"isRepeated";b:0;s:9:"arguments";a:0:{}}}s:9:"startLine";i:4207;s:7:"endLine";i:4208;s:11:"startColumn";i:2;s:9:"endColumn";i:26;s:15:"parentClassName";N;s:20:"implementsClassNames";a:0:{}s:15:"traitClassNames";a:0:{}s:18:"immediateConstants";a:0:{}s:19:"immediateProperties";a:0:{}s:16:"immediateMethods";a:0:{}s:10:"traitsData";a:4:{s:7:"aliases";a:0:{}s:9:"modifiers";a:0:{}s:11:"precedences";a:0:{}s:6:"hashes";a:0:{}}}}

@@ -777,6 +777,19 @@ it('makes the lowest total cheat first in a duel, then the other player, and nob
     expect($done[$attack]['duel']['cheat_turn'])->toBeNull();
 });
 
+it('lets a player cheat only their own result in a duel', function () {
+    [$game, $p1, $p2, $a, $b] = fateGame();
+    [$attack, $resist] = startDuel($game, $p1, $p2, $a, $b);
+    $this->actingAs($a)->postJson(fateUrl($game, 'total'), ['flip' => $attack, 'total' => 12])->assertOk();
+    $this->actingAs($b)->postJson(fateUrl($game, 'total'), ['flip' => $resist, 'total' => 9])->assertOk();
+
+    // it is the resister's turn, but the attacker's result is not theirs to cheat or pass on
+    $this->actingAs($b)->postJson(fateUrl($game, 'cheat'), ['flip' => $attack, 'card' => 16])->assertUnprocessable()
+        ->assertJsonPath('error', 'In an opposed duel you can only cheat your own result.');
+    $this->actingAs($b)->postJson(fateUrl($game, 'cheat.decline'), ['flip' => $attack])->assertUnprocessable();
+    $this->actingAs($b)->postJson(fateUrl($game, 'cheat'), ['flip' => $resist, 'card' => 16])->assertOk();
+});
+
 it('lets the resister cheat first on a tied total', function () {
     [$game, $p1, $p2, $a, $b] = fateGame();
     [$attack, $resist] = startDuel($game, $p1, $p2, $a, $b);

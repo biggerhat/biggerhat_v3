@@ -1,0 +1,128 @@
+O:23:"PHPStan\Cache\CacheItem":2:{s:11:"variableKey";s:82:"v2-1a3b2462bb50ea91f7518d2e848ca90710f313bcb3de61d949d4c71fad599a15-8.2.1-6.75.0.6";s:4:"data";a:22:{s:13:"locatedSource";a:2:{s:5:"class";s:60:"PHPStan\BetterReflection\SourceLocator\Located\LocatedSource";s:4:"data";a:2:{s:4:"name";s:29:"App\Models\IdeHelperCharacter";s:8:"filename";s:53:"/var/www/personal/biggerhat-v3/_ide_helper_models.php";}}s:9:"namespace";s:10:"App\Models";s:4:"name";s:29:"App\Models\IdeHelperCharacter";s:9:"shortName";s:18:"IdeHelperCharacter";s:11:"isInterface";b:0;s:7:"isTrait";b:0;s:6:"isEnum";b:0;s:12:"isBackedEnum";b:0;s:9:"modifiers";i:0;s:10:"docComment";s:8714:"/**
+ * 
+ *
+ * @property int $id
+ * @property \App\Enums\GameModeTypeEnum $game_mode_type
+ * @property string $name
+ * @property string|null $title
+ * @property string|null $title_group_key
+ * @property string $display_name
+ * @property string $slug
+ * @property string|null $nicknames
+ * @property \App\Enums\FactionEnum $faction
+ * @property \App\Enums\FactionEnum|null $second_faction
+ * @property \App\Enums\CharacterStationEnum|null $station
+ * @property int $station_sort_order
+ * @property int|null $cost
+ * @property int $health
+ * @property int $size
+ * @property \App\Enums\BaseSizeEnum $base
+ * @property int $defense
+ * @property \App\Enums\SuitEnum|null $defense_suit
+ * @property int $willpower
+ * @property \App\Enums\SuitEnum|null $willpower_suit
+ * @property int $speed
+ * @property int $count
+ * @property int|null $summon_target_number
+ * @property int|null $has_totem_id
+ * @property int|null $crew_upgrade_id
+ * @property bool $generates_stone
+ * @property bool $is_unhirable
+ * @property \App\Enums\CrewUpgradeModeEnum $crew_upgrade_mode
+ * @property bool $is_beta
+ * @property bool $is_hidden
+ * @property string|null $deleted_at
+ * @property \Illuminate\Support\Carbon|null $created_at
+ * @property \Illuminate\Support\Carbon|null $updated_at
+ * @property-read \Illuminate\Database\Eloquent\Collection<int, \App\Models\Ability> $abilities
+ * @property-read int|null $abilities_count
+ * @property-read \Illuminate\Database\Eloquent\Collection<int, \App\Models\Action> $actions
+ * @property-read int|null $actions_count
+ * @property-read \Illuminate\Database\Eloquent\Collection<int, \Spatie\Activitylog\Models\Activity> $activities
+ * @property-read int|null $activities_count
+ * @property-read \Illuminate\Database\Eloquent\Collection<int, \App\Models\BlogPost> $blogPosts
+ * @property-read int|null $blog_posts_count
+ * @property-read \Illuminate\Database\Eloquent\Collection<int, \App\Models\Blueprint> $blueprints
+ * @property-read int|null $blueprints_count
+ * @property-read \Illuminate\Database\Eloquent\Collection<int, \App\Models\Upgrade> $characterUpgrades
+ * @property-read int|null $character_upgrades_count
+ * @property-read \Illuminate\Database\Eloquent\Collection<int, \App\Models\Characteristic> $characteristics
+ * @property-read int|null $characteristics_count
+ * @property-read \Illuminate\Database\Eloquent\Collection<int, \App\Models\Upgrade> $crewUpgrades
+ * @property-read int|null $crew_upgrades_count
+ * @property-read string $faction_color
+ * @property-read Character|null $isTotemFor
+ * @property-read \Illuminate\Database\Eloquent\Collection<int, \App\Models\Keyword> $keywords
+ * @property-read int|null $keywords_count
+ * @property-read \Illuminate\Database\Eloquent\Collection<int, \App\Models\Lore> $lores
+ * @property-read int|null $lores_count
+ * @property-read \Illuminate\Database\Eloquent\Collection<int, \App\Models\Marker> $markers
+ * @property-read int|null $markers_count
+ * @property-read \Illuminate\Database\Eloquent\Collection<int, \App\Models\Miniature> $miniatures
+ * @property-read int|null $miniatures_count
+ * @property-read \Illuminate\Database\Eloquent\Collection<int, \App\Models\Package> $packages
+ * @property-read int|null $packages_count
+ * @property-read \Illuminate\Database\Eloquent\Collection<int, \App\Models\Miniature> $promotionalMiniatures
+ * @property-read int|null $promotional_miniatures_count
+ * @property-read \Illuminate\Database\Eloquent\Collection<int, Character> $replacedBy
+ * @property-read int|null $replaced_by_count
+ * @property-read \Illuminate\Database\Eloquent\Collection<int, Character> $replacesInto
+ * @property-read int|null $replaces_into_count
+ * @property-read \Illuminate\Database\Eloquent\Collection<int, Character> $replacesOnDeath
+ * @property-read int|null $replaces_on_death_count
+ * @property-read \Illuminate\Database\Eloquent\Collection<int, \App\Models\Miniature> $standardMiniatures
+ * @property-read int|null $standard_miniatures_count
+ * @property-read \Illuminate\Database\Eloquent\Collection<int, Character> $summonedBy
+ * @property-read int|null $summoned_by_count
+ * @property-read \Illuminate\Database\Eloquent\Collection<int, Character> $summons
+ * @property-read int|null $summons_count
+ * @property-read \Illuminate\Database\Eloquent\Collection<int, \App\Models\Token> $tokens
+ * @property-read int|null $tokens_count
+ * @property-read Character|null $totem
+ * @property-read \Illuminate\Database\Eloquent\Collection<int, \App\Models\Transmission> $transmissions
+ * @property-read int|null $transmissions_count
+ * @property-read \Illuminate\Database\Eloquent\Collection<int, \App\Models\Upgrade> $upgrades
+ * @property-read int|null $upgrades_count
+ * @method static \Database\Factories\CharacterFactory factory($count = null, $state = [])
+ * @method static \Illuminate\Database\Eloquent\Builder<static>|Character forGameMode(\App\Enums\GameModeTypeEnum $mode)
+ * @method static \Illuminate\Database\Eloquent\Builder<static>|Character forStation(\App\Enums\CharacterStationEnum $station)
+ * @method static \Illuminate\Database\Eloquent\Builder<static>|Character newModelQuery()
+ * @method static \Illuminate\Database\Eloquent\Builder<static>|Character newQuery()
+ * @method static \Illuminate\Database\Eloquent\Builder<static>|Character query()
+ * @method static \Illuminate\Database\Eloquent\Builder<static>|Character standard()
+ * @method static \Illuminate\Database\Eloquent\Builder<static>|Character toSelectOptions(string $column, $primaryKeyColumn = 'id')
+ * @method static \Illuminate\Database\Eloquent\Builder<static>|Character whereBase($value)
+ * @method static \Illuminate\Database\Eloquent\Builder<static>|Character whereCost($value)
+ * @method static \Illuminate\Database\Eloquent\Builder<static>|Character whereCount($value)
+ * @method static \Illuminate\Database\Eloquent\Builder<static>|Character whereCreatedAt($value)
+ * @method static \Illuminate\Database\Eloquent\Builder<static>|Character whereCrewUpgradeId($value)
+ * @method static \Illuminate\Database\Eloquent\Builder<static>|Character whereCrewUpgradeMode($value)
+ * @method static \Illuminate\Database\Eloquent\Builder<static>|Character whereDefense($value)
+ * @method static \Illuminate\Database\Eloquent\Builder<static>|Character whereDefenseSuit($value)
+ * @method static \Illuminate\Database\Eloquent\Builder<static>|Character whereDeletedAt($value)
+ * @method static \Illuminate\Database\Eloquent\Builder<static>|Character whereDisplayName($value)
+ * @method static \Illuminate\Database\Eloquent\Builder<static>|Character whereFaction($value)
+ * @method static \Illuminate\Database\Eloquent\Builder<static>|Character whereGameModeType($value)
+ * @method static \Illuminate\Database\Eloquent\Builder<static>|Character whereGeneratesStone($value)
+ * @method static \Illuminate\Database\Eloquent\Builder<static>|Character whereHasTotemId($value)
+ * @method static \Illuminate\Database\Eloquent\Builder<static>|Character whereHealth($value)
+ * @method static \Illuminate\Database\Eloquent\Builder<static>|Character whereId($value)
+ * @method static \Illuminate\Database\Eloquent\Builder<static>|Character whereIsBeta($value)
+ * @method static \Illuminate\Database\Eloquent\Builder<static>|Character whereIsHidden($value)
+ * @method static \Illuminate\Database\Eloquent\Builder<static>|Character whereIsUnhirable($value)
+ * @method static \Illuminate\Database\Eloquent\Builder<static>|Character whereName($value)
+ * @method static \Illuminate\Database\Eloquent\Builder<static>|Character whereNicknames($value)
+ * @method static \Illuminate\Database\Eloquent\Builder<static>|Character whereSecondFaction($value)
+ * @method static \Illuminate\Database\Eloquent\Builder<static>|Character whereSize($value)
+ * @method static \Illuminate\Database\Eloquent\Builder<static>|Character whereSlug($value)
+ * @method static \Illuminate\Database\Eloquent\Builder<static>|Character whereSpeed($value)
+ * @method static \Illuminate\Database\Eloquent\Builder<static>|Character whereStation($value)
+ * @method static \Illuminate\Database\Eloquent\Builder<static>|Character whereStationSortOrder($value)
+ * @method static \Illuminate\Database\Eloquent\Builder<static>|Character whereSummonTargetNumber($value)
+ * @method static \Illuminate\Database\Eloquent\Builder<static>|Character whereTitle($value)
+ * @method static \Illuminate\Database\Eloquent\Builder<static>|Character whereTitleGroupKey($value)
+ * @method static \Illuminate\Database\Eloquent\Builder<static>|Character whereUpdatedAt($value)
+ * @method static \Illuminate\Database\Eloquent\Builder<static>|Character whereWillpower($value)
+ * @method static \Illuminate\Database\Eloquent\Builder<static>|Character whereWillpowerSuit($value)
+ * @mixin \Eloquent
+ */";s:10:"attributes";a:1:{i:0;a:3:{s:4:"name";s:22:"AllowDynamicProperties";s:10:"isRepeated";b:0;s:9:"arguments";a:0:{}}}s:9:"startLine";i:1595;s:7:"endLine";i:1596;s:11:"startColumn";i:2;s:9:"endColumn";i:28;s:15:"parentClassName";N;s:20:"implementsClassNames";a:0:{}s:15:"traitClassNames";a:0:{}s:18:"immediateConstants";a:0:{}s:19:"immediateProperties";a:0:{}s:16:"immediateMethods";a:0:{}s:10:"traitsData";a:4:{s:7:"aliases";a:0:{}s:9:"modifiers";a:0:{}s:11:"precedences";a:0:{}s:6:"hashes";a:0:{}}}}

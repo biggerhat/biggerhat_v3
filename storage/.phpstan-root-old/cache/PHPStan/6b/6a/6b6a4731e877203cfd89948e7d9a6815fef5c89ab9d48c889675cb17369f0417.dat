@@ -1,0 +1,66 @@
+O:23:"PHPStan\Cache\CacheItem":2:{s:11:"variableKey";s:82:"v2-1a3b2462bb50ea91f7518d2e848ca90710f313bcb3de61d949d4c71fad599a15-8.2.1-6.75.0.6";s:4:"data";a:22:{s:13:"locatedSource";a:2:{s:5:"class";s:60:"PHPStan\BetterReflection\SourceLocator\Located\LocatedSource";s:4:"data";a:2:{s:4:"name";s:30:"App\Models\IdeHelperGamePlayer";s:8:"filename";s:53:"/var/www/personal/biggerhat-v3/_ide_helper_models.php";}}s:9:"namespace";s:10:"App\Models";s:4:"name";s:30:"App\Models\IdeHelperGamePlayer";s:9:"shortName";s:19:"IdeHelperGamePlayer";s:11:"isInterface";b:0;s:7:"isTrait";b:0;s:6:"isEnum";b:0;s:12:"isBackedEnum";b:0;s:9:"modifiers";i:0;s:10:"docComment";s:4272:"/**
+ * 
+ *
+ * @property User $user
+ * @property int $id
+ * @property int $game_id
+ * @property int|null $user_id
+ * @property int $slot
+ * @property string|null $opponent_name
+ * @property \App\Enums\FactionEnum|null $faction
+ * @property string|null $master_name
+ * @property int|null $master_id
+ * @property int|null $crew_build_id
+ * @property int|null $active_crew_upgrade_id
+ * @property array<array-key, mixed>|null $crew_upgrade_power_bars
+ * @property bool $crew_skipped
+ * @property \App\Enums\GameRoleEnum|null $role
+ * @property int|null $current_scheme_id
+ * @property int|null $next_scheme_id
+ * @property array<array-key, mixed>|null $scheme_notes
+ * @property array<array-key, mixed>|null $scheme_pool
+ * @property int $total_points
+ * @property int $soulstone_pool
+ * @property bool $is_turn_complete
+ * @property bool $is_game_complete
+ * @property \Illuminate\Support\Carbon|null $hidden_at
+ * @property \Illuminate\Support\Carbon|null $created_at
+ * @property \Illuminate\Support\Carbon|null $updated_at
+ * @property-read \App\Models\CrewBuild|null $crewBuild
+ * @property-read \Illuminate\Database\Eloquent\Collection<int, \App\Models\GameCrewMember> $crewMembers
+ * @property-read int|null $crew_members_count
+ * @property-read \App\Models\Scheme|null $currentScheme
+ * @property-read \App\Models\Game $game
+ * @property-read \App\Models\Character|null $master
+ * @property-read \Illuminate\Database\Eloquent\Collection<int, \App\Models\GameTurn> $turns
+ * @property-read int|null $turns_count
+ * @method static \Database\Factories\GamePlayerFactory factory($count = null, $state = [])
+ * @method static \Illuminate\Database\Eloquent\Builder<static>|GamePlayer newModelQuery()
+ * @method static \Illuminate\Database\Eloquent\Builder<static>|GamePlayer newQuery()
+ * @method static \Illuminate\Database\Eloquent\Builder<static>|GamePlayer query()
+ * @method static \Illuminate\Database\Eloquent\Builder<static>|GamePlayer whereActiveCrewUpgradeId($value)
+ * @method static \Illuminate\Database\Eloquent\Builder<static>|GamePlayer whereCreatedAt($value)
+ * @method static \Illuminate\Database\Eloquent\Builder<static>|GamePlayer whereCrewBuildId($value)
+ * @method static \Illuminate\Database\Eloquent\Builder<static>|GamePlayer whereCrewSkipped($value)
+ * @method static \Illuminate\Database\Eloquent\Builder<static>|GamePlayer whereCrewUpgradePowerBars($value)
+ * @method static \Illuminate\Database\Eloquent\Builder<static>|GamePlayer whereCurrentSchemeId($value)
+ * @method static \Illuminate\Database\Eloquent\Builder<static>|GamePlayer whereFaction($value)
+ * @method static \Illuminate\Database\Eloquent\Builder<static>|GamePlayer whereGameId($value)
+ * @method static \Illuminate\Database\Eloquent\Builder<static>|GamePlayer whereHiddenAt($value)
+ * @method static \Illuminate\Database\Eloquent\Builder<static>|GamePlayer whereId($value)
+ * @method static \Illuminate\Database\Eloquent\Builder<static>|GamePlayer whereIsGameComplete($value)
+ * @method static \Illuminate\Database\Eloquent\Builder<static>|GamePlayer whereIsTurnComplete($value)
+ * @method static \Illuminate\Database\Eloquent\Builder<static>|GamePlayer whereMasterId($value)
+ * @method static \Illuminate\Database\Eloquent\Builder<static>|GamePlayer whereMasterName($value)
+ * @method static \Illuminate\Database\Eloquent\Builder<static>|GamePlayer whereNextSchemeId($value)
+ * @method static \Illuminate\Database\Eloquent\Builder<static>|GamePlayer whereOpponentName($value)
+ * @method static \Illuminate\Database\Eloquent\Builder<static>|GamePlayer whereRole($value)
+ * @method static \Illuminate\Database\Eloquent\Builder<static>|GamePlayer whereSchemeNotes($value)
+ * @method static \Illuminate\Database\Eloquent\Builder<static>|GamePlayer whereSchemePool($value)
+ * @method static \Illuminate\Database\Eloquent\Builder<static>|GamePlayer whereSlot($value)
+ * @method static \Illuminate\Database\Eloquent\Builder<static>|GamePlayer whereSoulstonePool($value)
+ * @method static \Illuminate\Database\Eloquent\Builder<static>|GamePlayer whereTotalPoints($value)
+ * @method static \Illuminate\Database\Eloquent\Builder<static>|GamePlayer whereUpdatedAt($value)
+ * @method static \Illuminate\Database\Eloquent\Builder<static>|GamePlayer whereUserId($value)
+ * @mixin \Eloquent
+ */";s:10:"attributes";a:1:{i:0;a:3:{s:4:"name";s:22:"AllowDynamicProperties";s:10:"isRepeated";b:0;s:9:"arguments";a:0:{}}}s:9:"startLine";i:2217;s:7:"endLine";i:2218;s:11:"startColumn";i:2;s:9:"endColumn";i:29;s:15:"parentClassName";N;s:20:"implementsClassNames";a:0:{}s:15:"traitClassNames";a:0:{}s:18:"immediateConstants";a:0:{}s:19:"immediateProperties";a:0:{}s:16:"immediateMethods";a:0:{}s:10:"traitsData";a:4:{s:7:"aliases";a:0:{}s:9:"modifiers";a:0:{}s:11:"precedences";a:0:{}s:6:"hashes";a:0:{}}}}

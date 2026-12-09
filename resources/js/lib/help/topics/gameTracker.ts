@@ -185,7 +185,7 @@ const gameTracker: HelpTopic = {
             items: [
                 {
                     title: 'The turn bar',
-                    body: 'Shows the turn, who has initiative, who is to activate and how many models each side has left to activate, with Pass. When everyone has activated it offers "Everyone has activated: end phase". In tournament rounds a round clock shows the time left and calls the end.',
+                    body: 'Shows the turn, who has initiative, who is to activate and how many models each side has left to activate, with Pass. Right after one of your models ends its activation, Accomplice: activate another appears; use it when that model has the Accomplice ability, to keep the turn for the friendly model that activates next. When everyone has activated it offers "Everyone has activated: end phase". In tournament rounds a round clock shows the time left and calls the end.',
                 },
                 {
                     title: 'Scoring a turn',

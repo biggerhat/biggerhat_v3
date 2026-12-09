@@ -1,0 +1,19 @@
+O:23:"PHPStan\Cache\CacheItem":2:{s:11:"variableKey";s:82:"v2-1a3b2462bb50ea91f7518d2e848ca90710f313bcb3de61d949d4c71fad599a15-8.2.1-6.75.0.6";s:4:"data";a:22:{s:13:"locatedSource";a:2:{s:5:"class";s:60:"PHPStan\BetterReflection\SourceLocator\Located\LocatedSource";s:4:"data";a:2:{s:4:"name";s:44:"App\Models\TOS\IdeHelperUnitSpecialRulePivot";s:8:"filename";s:53:"/var/www/personal/biggerhat-v3/_ide_helper_models.php";}}s:9:"namespace";s:14:"App\Models\TOS";s:4:"name";s:44:"App\Models\TOS\IdeHelperUnitSpecialRulePivot";s:9:"shortName";s:29:"IdeHelperUnitSpecialRulePivot";s:11:"isInterface";b:0;s:7:"isTrait";b:0;s:6:"isEnum";b:0;s:12:"isBackedEnum";b:0;s:9:"modifiers";i:0;s:10:"docComment";s:1156:"/**
+ * Pivot for tos_unit_special_rule. Custom because the `parameters` JSON column
+ * needs casting on both reads AND writes (`withCasts` on the relation only
+ * handles reads, so sync/attach calls would otherwise hit "Array to string
+ * conversion" when persisting).
+ *
+ * @property int $id
+ * @property int $unit_id
+ * @property int $special_unit_rule_id
+ * @property array<array-key, mixed>|null $parameters
+ * @method static \Illuminate\Database\Eloquent\Builder<static>|UnitSpecialRulePivot newModelQuery()
+ * @method static \Illuminate\Database\Eloquent\Builder<static>|UnitSpecialRulePivot newQuery()
+ * @method static \Illuminate\Database\Eloquent\Builder<static>|UnitSpecialRulePivot query()
+ * @method static \Illuminate\Database\Eloquent\Builder<static>|UnitSpecialRulePivot whereId($value)
+ * @method static \Illuminate\Database\Eloquent\Builder<static>|UnitSpecialRulePivot whereParameters($value)
+ * @method static \Illuminate\Database\Eloquent\Builder<static>|UnitSpecialRulePivot whereSpecialUnitRuleId($value)
+ * @method static \Illuminate\Database\Eloquent\Builder<static>|UnitSpecialRulePivot whereUnitId($value)
+ * @mixin \Eloquent
+ */";s:10:"attributes";a:1:{i:0;a:3:{s:4:"name";s:22:"AllowDynamicProperties";s:10:"isRepeated";b:0;s:9:"arguments";a:0:{}}}s:9:"startLine";i:3626;s:7:"endLine";i:3627;s:11:"startColumn";i:2;s:9:"endColumn";i:39;s:15:"parentClassName";N;s:20:"implementsClassNames";a:0:{}s:15:"traitClassNames";a:0:{}s:18:"immediateConstants";a:0:{}s:19:"immediateProperties";a:0:{}s:16:"immediateMethods";a:0:{}s:10:"traitsData";a:4:{s:7:"aliases";a:0:{}s:9:"modifiers";a:0:{}s:11:"precedences";a:0:{}s:6:"hashes";a:0:{}}}}

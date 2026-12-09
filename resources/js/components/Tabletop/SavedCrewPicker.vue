@@ -58,14 +58,14 @@ async function pick(crew: SavedCrew) {
 </script>
 
 <template>
-    <section class="space-y-2 border-t pt-3" data-testid="saved-crews">
+    <section class="min-w-0 space-y-2 border-t pt-3" data-testid="saved-crews">
         <h3 class="text-sm font-medium">From a saved crew</h3>
         <p v-if="loading" class="text-xs text-muted-foreground">Loading your crews…</p>
         <p v-else-if="failed" class="text-xs text-destructive">Your crews could not be loaded.</p>
         <p v-else-if="!crews.length" class="text-xs text-muted-foreground">
             You have no saved crews yet. Build one in the Crew Builder and it shows up here.
         </p>
-        <ul v-else class="max-h-52 space-y-1 overflow-y-auto" data-testid="saved-crew-list">
+        <ul v-else class="max-h-[26dvh] space-y-1 overflow-y-auto" data-testid="saved-crew-list">
             <li v-for="c in crews" :key="c.id" class="flex items-center gap-2 rounded-md border px-2 py-1.5 text-sm">
                 <span class="min-w-0 flex-1">
                     <span class="block truncate font-medium">{{ c.name }}</span>

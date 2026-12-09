@@ -1,1 +1,0 @@
-O:23:"PHPStan\Cache\CacheItem":2:{s:11:"variableKey";s:73:"v2-365c7707f6cdb25df7883d656c6e5a4bdc35fca072ac5e95bb84f562906f411a-8.2.1";s:4:"data";a:3:{s:7:"classes";a:1:{s:53:"laravel\pennant\contracts\cansetmanyfeaturesforscopes";b:1;}s:9:"functions";a:0:{}s:9:"constants";a:0:{}}}

@@ -24,3 +24,6 @@ yarn-error.log
 /.nova
 /.vscode
 /.zed
+
+# PHPStan caches left by a root-owned run (local only)
+/storage/.phpstan-root-old/

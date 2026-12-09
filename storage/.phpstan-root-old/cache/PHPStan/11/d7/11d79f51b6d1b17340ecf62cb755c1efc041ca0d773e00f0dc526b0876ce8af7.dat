@@ -1,1 +1,0 @@
-O:23:"PHPStan\Cache\CacheItem":2:{s:11:"variableKey";s:73:"v2-472ec54e0e37ae17c09a8f862339bd64620cb1d8d9e0407042e009bfc150113b-8.2.1";s:4:"data";a:3:{s:7:"classes";a:1:{s:54:"illuminate\database\eloquent\concerns\guardsattributes";b:1;}s:9:"functions";a:0:{}s:9:"constants";a:0:{}}}

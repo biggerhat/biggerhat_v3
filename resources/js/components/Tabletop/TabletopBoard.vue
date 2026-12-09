@@ -3294,33 +3294,6 @@ const fmt = (n: number) => (Math.round(n * 10) / 10).toString();
                             />
                         </g>
                     </template>
-                    <g v-if="tableLines" pointer-events="none" data-testid="table-lines">
-                        <path
-                            :d="`M${TABLE_SIZE / 2} 0V${TABLE_SIZE}M0 ${TABLE_SIZE / 2}H${TABLE_SIZE}`"
-                            fill="none"
-                            stroke="hsl(var(--foreground))"
-                            stroke-opacity="0.55"
-                            stroke-width="0.09"
-                            stroke-dasharray="0.7 0.5"
-                            data-testid="table-axes"
-                        />
-                        <g v-for="(q, i) in QUARTER_CENTRES" :key="i" data-testid="quarter-centre" :data-x="q.x" :data-y="q.y">
-                            <path
-                                :d="`M${q.x - 0.7} ${q.y}H${q.x + 0.7}M${q.x} ${q.y - 0.7}V${q.y + 0.7}`"
-                                stroke="hsl(var(--background))"
-                                stroke-width="0.3"
-                                stroke-linecap="round"
-                            />
-                            <path
-                                :d="`M${q.x - 0.7} ${q.y}H${q.x + 0.7}M${q.x} ${q.y - 0.7}V${q.y + 0.7}`"
-                                stroke="hsl(var(--foreground))"
-                                stroke-opacity="0.85"
-                                stroke-width="0.12"
-                                stroke-linecap="round"
-                            />
-                            <circle :cx="q.x" :cy="q.y" r="0.2" fill="hsl(var(--foreground))" />
-                        </g>
-                    </g>
                     <g v-if="handles.length || rotateGrip" pointer-events="none" data-testid="terrain-handles">
                         <template v-if="rotateGrip">
                             <line
@@ -3545,6 +3518,34 @@ const fmt = (n: number) => (Math.round(n * 10) / 10).toString();
                             {{ healthNumber(t) }}
                         </text>
                     </g>
+                    <!-- table lines (the centre axes and the middle of each quarter) go above the terrain and the models, so nothing hides them -->
+                    <g v-if="tableLines" pointer-events="none" data-testid="table-lines">
+                        <path
+                            :d="`M${TABLE_SIZE / 2} 0V${TABLE_SIZE}M0 ${TABLE_SIZE / 2}H${TABLE_SIZE}`"
+                            fill="none"
+                            stroke="hsl(var(--foreground))"
+                            stroke-opacity="0.55"
+                            stroke-width="0.09"
+                            stroke-dasharray="0.7 0.5"
+                            data-testid="table-axes"
+                        />
+                        <g v-for="(q, i) in QUARTER_CENTRES" :key="i" data-testid="quarter-centre" :data-x="q.x" :data-y="q.y">
+                            <path
+                                :d="`M${q.x - 0.7} ${q.y}H${q.x + 0.7}M${q.x} ${q.y - 0.7}V${q.y + 0.7}`"
+                                stroke="hsl(var(--background))"
+                                stroke-width="0.3"
+                                stroke-linecap="round"
+                            />
+                            <path
+                                :d="`M${q.x - 0.7} ${q.y}H${q.x + 0.7}M${q.x} ${q.y - 0.7}V${q.y + 0.7}`"
+                                stroke="hsl(var(--foreground))"
+                                stroke-opacity="0.85"
+                                stroke-width="0.12"
+                                stroke-linecap="round"
+                            />
+                            <circle :cx="q.x" :cy="q.y" r="0.2" fill="hsl(var(--foreground))" />
+                        </g>
+                    </g>
                     <!-- the zones' dashed edges again, above the terrain and the models, so they stay readable where something stands on them -->
                     <g v-if="zones" pointer-events="none" data-testid="deployment-zone-edges">
                         <g clip-path="url(#table-clip)">
@@ -3567,6 +3568,16 @@ const fmt = (n: number) => (Math.round(n * 10) / 10).toString();
                                 stroke-opacity="0.9"
                             />
                         </g>
+                        <line
+                            :x1="zones.centerline[0][0]"
+                            :y1="zones.centerline[0][1]"
+                            :x2="zones.centerline[1][0]"
+                            :y2="zones.centerline[1][1]"
+                            stroke="hsl(var(--foreground))"
+                            stroke-opacity="0.8"
+                            stroke-width="0.12"
+                            stroke-dasharray="0.7 0.5"
+                        />
                     </g>
                     <!-- a move someone has asked for: a dashed ghost where the model would go, joined to where it is -->
                     <g v-for="r in askRows" :key="`ask-${r.id}`" pointer-events="none" :data-testid="`ask-ghost-${r.id}`">

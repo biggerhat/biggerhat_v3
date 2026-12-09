@@ -116,7 +116,7 @@ const tabletop: HelpTopic = {
                 },
                 {
                     title: 'Table lines and zones',
-                    body: 'Show table lines draws the centre axes and the middle of each 18 inch quarter. Snap markers to table lines (beside it) puts a marker you drop within 2 inches of the middle of the table or of a quarter exactly on it, so setup is not done by eye. Levels you have hidden with Level shown stay on the table as a faint fill with a dashed outline. Choosing a deployment draws its zones. Show terrain heights turns the "Ht 3" labels on the terrain on or off (these switches, and the surface and deployment, are on the Table tab under Surface and zones).',
+                    body: 'Show table lines draws the centre axes and the middle of each 18 inch quarter. The table lines, the edges of the deployment zones and the centre line are drawn above the terrain and the models, so nothing hides them. Snap markers to table lines (beside it) puts a marker you drop within 2 inches of the middle of the table or of a quarter exactly on it, so setup is not done by eye. Levels you have hidden with Level shown stay on the table as a faint fill with a dashed outline. Choosing a deployment draws its zones. Show terrain heights turns the "Ht 3" labels on the terrain on or off (these switches, and the surface and deployment, are on the Table tab under Surface and zones).',
                 },
             ],
         },

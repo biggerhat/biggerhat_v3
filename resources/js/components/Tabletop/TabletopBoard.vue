@@ -861,6 +861,28 @@ watch(sharedMeasure, (m) => {
         sharedMeasure.value ? 120 : 0,
     );
 });
+// While a marker is being moved, how far it is from the model that was chosen before it (range checks for schemes and strategies).
+const liftedMarkerId = ref<string | null>(null);
+const lastModelId = ref<string | null>(null);
+watch(selectedId, (id) => {
+    const t = id ? tokens.value.find((x) => x.id === id) : null;
+    if (t && !t.marker && !t.generic) lastModelId.value = t.id;
+});
+const liftedRange = computed(() => {
+    const m = liftedMarkerId.value ? tokens.value.find((t) => t.id === liftedMarkerId.value) : null;
+    const from = lastModelId.value ? tokens.value.find((t) => t.id === lastModelId.value && !t.killed) : null;
+    if (!m || !from) return null;
+    const dx = m.x - from.x;
+    const dy = m.y - from.y;
+    const len = Math.hypot(dx, dy) || 1;
+    const ra = baseRadius(from.baseMm);
+    const rb = baseRadius(m.baseMm);
+    return {
+        name: from.name,
+        inches: edgeDistance(from, m),
+        line: { x1: from.x + (dx / len) * ra, y1: from.y + (dy / len) * ra, x2: m.x - (dx / len) * rb, y2: m.y - (dy / len) * rb },
+    };
+});
 /** Line of sight: press on a model and drag to another. Each model draws its own sight lines, so both directions are checked. */
 const sight = ref<{ fromId: string; toId: string | null; aim: Point | null } | null>(null);
 /**
@@ -929,6 +951,17 @@ const sideLines = computed(() => {
         });
         return { ...l, trace, reached };
     });
+});
+/** How far the aim is from the guided model: edge to edge when it is on a model or marker, else from the edge of its base to the point. */
+const aimRange = computed(() => {
+    const from = sightFrom.value;
+    const aim = sight.value?.aim;
+    if (!from || !aim) return null;
+    const target = sight.value?.toId ? tokens.value.find((t) => t.id === sight.value?.toId) : undefined;
+    return {
+        inches: target ? edgeDistance(from, target) : Math.max(0, Math.hypot(aim.x - from.x, aim.y - from.y) - baseRadius(from.baseMm)),
+        target: target?.name ?? null,
+    };
 });
 /**
  * Whether the guidelines are aimed at something outside the part of the table in view, and if so an arrow at the edge of the view that points
@@ -1095,13 +1128,15 @@ function removeAura(id: string) {
     privateAuras.value = privateAuras.value.filter((a) => a.id !== id);
 }
 /** Auras drawn on the board: each with its owner, centre, radius and the models inside it. An aura whose model is gone is dropped. */
+/** What an aura catches: a killed model is out of play, so it is not inside anything. */
+const livingTokens = computed(() => tokens.value.filter((t) => !t.killed));
 const activeAuras = computed(() =>
     auras.value.flatMap((aura) => {
         const owner = ownerOf(aura);
         if (!owner) return [];
         const origin = auraOrigin(aura, owner);
         const nth = aurasOf(owner.id).indexOf(aura);
-        return [{ aura, owner, origin, nth, radius: auraRadius(owner, aura.range), inside: modelsWithin(aura, owner, tokens.value) }];
+        return [{ aura, owner, origin, nth, radius: auraRadius(owner, aura.range), inside: modelsWithin(aura, owner, livingTokens.value) }];
     }),
 );
 /** What sight, walks and placement see: the terrain, and any aura that counts as terrain. */
@@ -1178,7 +1213,7 @@ const toggleCrewCard = (id: number) => {
     openCrewCards.value = next;
 };
 const slotEls = shallowReactive<Record<string, HTMLElement>>({});
-const setSlot = (id: number, el: unknown) => {
+const setSlot = (id: number | string, el: unknown) => {
     if (el instanceof HTMLElement) slotEls[String(id)] = el;
     else delete slotEls[String(id)];
 };
@@ -1223,7 +1258,19 @@ const crewSides = computed(() =>
         .filter((side) => side.living.length || side.killed.length),
 );
 const canEditCrew = (m: CrewMember) => !props.readOnly && !tokens.value.find((t) => t.id === String(m.id))?.locked;
-const panelTarget = computed(() => (crewRows.value.length && selected.value && !selected.value.marker ? (slotEls[selected.value.id] ?? null) : null));
+const panelTarget = computed(() => {
+    const t = selected.value;
+    if (!t) return null;
+    // a marker or generic model's options open under its row in the list (when it has one); a crew model's under its own
+    if (t.marker || t.generic) return slotEls[t.id] ?? null;
+    return crewRows.value.length ? (slotEls[t.id] ?? null) : null;
+});
+/** The list's rows for markers: strategy (neutral) ones first, then each side's own markers and generic models under its crew. */
+const isNeutralMarker = (t: Token) => !!t.marker && (!!t.strategy || t.side === 'n');
+const strategyRows = computed(() => tokens.value.filter(isNeutralMarker));
+const sideMarkerRows = (slot: number) =>
+    tokens.value.filter((t) => (t.marker || t.generic) && !isNeutralMarker(t) && (t.side === 'a' ? 1 : 2) === slot);
+const toggleMarkerRow = (t: Token) => (selectedId.value = selectedId.value === t.id ? null : t.id);
 const toggleSelect = (m: CrewMember) => (selectedId.value = selectedId.value === String(m.id) ? null : String(m.id));
 const toggleCard = (m: CrewMember) => {
     const next = new Set(openCards.value);
@@ -1310,8 +1357,8 @@ function scrollWithinList(row: Element | null) {
 }
 // on a wide screen the table stays put, so choosing a model on it brings its row into view in the list
 watch(selectedId, (id) => {
-    if (!id || !crewRows.value.length || typeof window === 'undefined' || !window.matchMedia('(min-width: 1024px)').matches) return;
-    void nextTick(() => scrollWithinList(document.querySelector(`[data-testid="crew-${id}"]`)));
+    if (!id || typeof window === 'undefined' || !window.matchMedia('(min-width: 1024px)').matches) return;
+    void nextTick(() => scrollWithinList(document.querySelector(`[data-testid="crew-${id}"], [data-testid="marker-row-${id}"]`)));
 });
 
 // ----- a scheme's model or marker, picked on the board (the notes are private to their player) -----
@@ -2371,6 +2418,7 @@ function onDown(e: PointerEvent) {
             startElevation: elevationOf(hit),
             before: { x: hit.x, y: hit.y, under: hit.under },
         };
+        liftedMarkerId.value = hit.marker ? hit.id : null;
         legActive.value = true;
         const here = { x: hit.x, y: hit.y, elev: elevationOf(hit) };
         if (carryOn && trail.value) {
@@ -2808,7 +2856,10 @@ function onUp(e: PointerEvent) {
     }
     // a still click on bare table lets go of the chosen model; a drag (moving the view) does not, and neither does a click while Sight guidelines are on
     if (drag?.kind === 'pan' && drag.tap && (drag.travel ?? 0) < 4 && !guidedId.value) selectedId.value = null;
-    if (pointers.size === 0) drag = null;
+    if (pointers.size === 0) {
+        drag = null;
+        liftedMarkerId.value = null;
+    }
 }
 
 function onWheel(e: WheelEvent) {
@@ -4038,6 +4089,29 @@ const fmt = (n: number) => (Math.round(n * 10) / 10).toString();
                             stroke-dasharray="0.4 0.3"
                         />
                     </g>
+                    <g v-if="liftedRange" pointer-events="none" data-testid="marker-range">
+                        <line
+                            :x1="liftedRange.line.x1"
+                            :y1="liftedRange.line.y1"
+                            :x2="liftedRange.line.x2"
+                            :y2="liftedRange.line.y2"
+                            stroke="hsl(var(--foreground))"
+                            stroke-width="0.12"
+                            stroke-dasharray="0.4 0.3"
+                        />
+                        <text
+                            :x="(liftedRange.line.x1 + liftedRange.line.x2) / 2 + 0.4"
+                            :y="(liftedRange.line.y1 + liftedRange.line.y2) / 2 - 0.4"
+                            font-size="1"
+                            font-weight="700"
+                            fill="hsl(var(--foreground))"
+                            stroke="hsl(var(--background))"
+                            stroke-width="0.25"
+                            paint-order="stroke"
+                        >
+                            {{ fmt(liftedRange.inches) }}" from {{ liftedRange.name }}
+                        </text>
+                    </g>
                     <!-- the other player's pings and what they are measuring -->
                     <g v-for="m in remoteMeasures ?? []" :key="`rm-${m.id}`" pointer-events="none" :data-testid="`remote-measure-${m.id}`">
                         <polyline
@@ -4308,6 +4382,9 @@ const fmt = (n: number) => (Math.round(n * 10) / 10).toString();
                         <Button size="sm" variant="outline" data-testid="aim-show" @click="showAim">Show it</Button>
                     </p>
                     <div v-if="sideLines.length" data-testid="side-readout">
+                        <div v-if="aimRange" class="font-semibold" data-testid="aim-range">
+                            Range: {{ fmt(aimRange.inches) }}"<template v-if="aimRange.target"> to {{ aimRange.target }}</template>
+                        </div>
                         <div v-for="l in sideLines" :key="l.side" data-testid="side-summary">
                             <span class="font-semibold capitalize">{{ l.side }} side:</span> {{ describeSide(l) }}
                         </div>
@@ -4651,6 +4728,28 @@ const fmt = (n: number) => (Math.round(n * 10) / 10).toString();
                     <Button v-else size="sm" variant="ghost" data-testid="move-withdraw" @click="emit('answerMove', r.id, false)">Withdraw</Button>
                 </div>
             </div>
+            <div v-if="strategyRows.length && activeTab === 'move'" class="space-y-1" data-testid="strategy-list">
+                <div class="text-xs font-medium text-muted-foreground">Strategy markers</div>
+                <template v-for="t in strategyRows" :key="`st-${t.id}`">
+                    <button
+                        type="button"
+                        class="flex w-full items-center gap-2 rounded-md border px-2 py-1.5 text-left text-sm"
+                        :class="selectedId === t.id ? 'border-primary bg-primary/10' : 'border-border/60'"
+                        :data-testid="`marker-row-${t.id}`"
+                        :aria-pressed="selectedId === t.id"
+                        @click="toggleMarkerRow(t)"
+                        @mouseenter="hoverId = t.id"
+                        @mouseleave="hoverId = null"
+                    >
+                        <span class="size-2.5 shrink-0 rounded-full" :style="{ background: sideColour(t.side) }" aria-hidden="true"></span>
+                        <span class="min-w-0 flex-1 truncate">{{ t.name }}</span>
+                        <span v-if="t.generic && t.info" class="text-xs text-muted-foreground">{{ t.info.health }}/{{ t.info.maxHealth }}</span>
+                        <span v-if="t.count" class="rounded bg-muted px-1.5 text-xs font-medium">{{ t.count }}</span>
+                        <span class="shrink-0 text-xs text-muted-foreground">{{ t.generic ? 'model' : 'marker' }}</span>
+                    </button>
+                    <div :ref="(el) => setSlot(t.id, el)"></div>
+                </template>
+            </div>
             <div
                 v-if="crewRows.length && activeTab === 'move'"
                 id="tabletop-models"
@@ -4859,6 +4958,27 @@ const fmt = (n: number) => (Math.round(n * 10) / 10).toString();
                         >
                             {{ m.display_name }}
                         </button>
+                        <template v-for="t in sideMarkerRows(side.slot)" :key="`mk-${t.id}`">
+                            <button
+                                type="button"
+                                class="flex w-full items-center gap-2 rounded-md border px-2 py-1.5 text-left text-sm"
+                                :class="selectedId === t.id ? 'border-primary bg-primary/10' : 'border-border/60'"
+                                :data-testid="`marker-row-${t.id}`"
+                                :aria-pressed="selectedId === t.id"
+                                @click="toggleMarkerRow(t)"
+                                @mouseenter="hoverId = t.id"
+                                @mouseleave="hoverId = null"
+                            >
+                                <span class="size-2.5 shrink-0 rounded-full" :style="{ background: sideColour(t.side) }" aria-hidden="true"></span>
+                                <span class="min-w-0 flex-1 truncate">{{ t.name }}</span>
+                                <span v-if="t.generic && t.info" class="text-xs text-muted-foreground"
+                                    >{{ t.info.health }}/{{ t.info.maxHealth }}</span
+                                >
+                                <span v-if="t.count" class="rounded bg-muted px-1.5 text-xs font-medium">{{ t.count }}</span>
+                                <span class="shrink-0 text-xs text-muted-foreground">{{ t.generic ? 'model' : 'marker' }}</span>
+                            </button>
+                            <div :ref="(el) => setSlot(t.id, el)"></div>
+                        </template>
                     </div>
                 </template>
             </div>

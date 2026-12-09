@@ -146,6 +146,13 @@ class AdminNav
                 ],
             ],
             [
+                'title' => 'Campaign — Games',
+                'description' => 'Each campaign\'s games by player, and removing one.',
+                'items' => [
+                    ['key' => 'campaign_games', 'title' => 'Campaign Games', 'href' => route('admin.campaign.games.index'), 'icon' => 'Swords', 'permission' => 'manage_campaign_games', 'external' => false, 'count' => null],
+                ],
+            ],
+            [
                 'title' => 'Campaign — Advancement',
                 'description' => 'Index of the Untold advancement charts.',
                 'items' => [

@@ -578,6 +578,7 @@ Route::prefix('games')->name('games.')->middleware(['auth', 'tracked.game'])->gr
         Route::post('/crew/summon', [GamePlayController::class, 'summonCrewMember'])->name('crew.summon');
         Route::post('/crew/{gameCrewMember}/replace', [GamePlayController::class, 'replaceCrewMember'])->name('crew.replace');
         Route::post('/turn/pass', [GamePlayController::class, 'passTurn'])->name('turn.pass');
+        Route::post('/turn/accomplice', [GamePlayController::class, 'accompliceTurn'])->name('turn.accomplice');
         Route::post('/turn/initiative', [GamePlayController::class, 'chooseInitiative'])->name('turn.initiative');
         Route::patch('/soulstones', [GamePlayController::class, 'updateSoulstonePool'])->name('soulstones');
         Route::patch('/crew-upgrade', [GamePlayController::class, 'swapCrewUpgrade'])->name('crew-upgrade');

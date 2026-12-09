@@ -227,7 +227,7 @@ const tabletop: HelpTopic = {
             items: [
                 {
                     title: 'The turn bar',
-                    body: 'Shows the turn, whose activation it is, and who picks initiative, with a Pass button. In tournament rounds the round clock shows too.',
+                    body: 'Shows the turn, whose activation it is, and who picks initiative, with a Pass button. Right after one of your models ends its activation, an Accomplice button appears: use it when that model has the Accomplice ability, to keep the turn for the friendly model within 6 inches that activates next (it discards a card to do so). In tournament rounds the round clock shows too.',
                 },
                 {
                     title: 'Look back',

@@ -991,7 +991,7 @@ async function submitScheme(c: SchemeChoice) {
 
 // The turn bar: pass, and choose initiative (the server keeps the rules)
 const turnBusy = ref(false);
-async function turnCall(name: 'pass' | 'initiative', body: Record<string, unknown>) {
+async function turnCall(name: 'pass' | 'accomplice' | 'initiative', body: Record<string, unknown>) {
     if (props.read_only) return;
     turnBusy.value = true;
     const res = await gameApi.post<{ error?: string }>(route(`games.play.turn.${name}`, props.game.uuid), body);
@@ -1000,6 +1000,7 @@ async function turnCall(name: 'pass' | 'initiative', body: Record<string, unknow
     router.reload({ only: ['turn', 'models'] });
 }
 const passTurn = (slot: number) => turnCall('pass', { slot });
+const accompliceTurn = (slot: number) => turnCall('accomplice', { slot });
 const chooseInitiative = (chooser: number, initiative: number) => turnCall('initiative', { slot: chooser, initiative });
 
 // Scheme notes (private to the player): a model or marker picked on the board is saved into the scheme notes the play screen shows.
@@ -1300,6 +1301,7 @@ function moved(t: Token) {
                 :mine="players.filter((p) => p.mine).map((p) => p.slot)"
                 :busy="turnBusy"
                 @pass="passTurn"
+                @accomplice="accompliceTurn"
                 @initiative="chooseInitiative"
             />
             <!-- a look back at where everything stood at the end of each turn -->

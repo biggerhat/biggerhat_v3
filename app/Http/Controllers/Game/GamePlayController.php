@@ -1114,6 +1114,23 @@ class GamePlayController extends Controller
         return response()->json(['success' => true, 'turn' => app(TurnSequence::class)->state($game->fresh())]);
     }
 
+    /** Accomplice: the player whose model just ended its activation activates a friendly model next, so the turn comes back to them. */
+    public function accompliceTurn(PassTurnRequest $request, Game $game): JsonResponse
+    {
+        $this->assertInProgress($game);
+        $slot = $request->integer('slot');
+        $player = ($game->is_solo && $slot) ? $this->getPlayerForSlot($game, $slot) : $this->getMyPlayer($game);
+
+        try {
+            app(TurnSequence::class)->accomplice($game, $player);
+        } catch (FateException $e) {
+            return response()->json(['error' => $e->getMessage()], 422);
+        }
+        $this->broadcastToOpponents($game, new GameCrewMemberUpdated($game, 'turn_order'));
+
+        return response()->json(['success' => true, 'turn' => app(TurnSequence::class)->state($game->fresh())]);
+    }
+
     /** From turn 2 the player who did not activate last chooses who has initiative. */
     public function chooseInitiative(ChooseInitiativeRequest $request, Game $game): JsonResponse
     {

@@ -535,14 +535,15 @@ it('lets only the model\'s player share, change or withdraw its auras', function
     expect($saved->keys()->all())->toEqual(['a1', 'b1'])->and($saved['a1']['range'])->toEqual(9)->and($saved['a1']['owner_id'])->toBe((string) $m1->id);
 });
 
-it('shares auras cast by your markers, and drops them when the marker is picked up', function () {
+it('shares auras cast by any marker, and drops them when the marker is picked up', function () {
     [$game] = boardGame($a = User::factory()->create(), $b = User::factory()->create());
     $marker = Marker::factory()->create();
     $this->actingAs($a)->put(route('games.board.markers', $game->uuid), ['upsert' => [placed('m1', $marker->id)]]);
 
-    $this->actingAs($b)->put(route('games.board.auras', $game->uuid), ['upsert' => [sharedAura('x', 'm1')]])->assertForbidden();
+    // either player may share an aura on a marker, whoever placed it (strategy markers are neutral)
+    $this->actingAs($b)->put(route('games.board.auras', $game->uuid), ['upsert' => [sharedAura('x', 'm1')]])->assertRedirect();
     $this->actingAs($a)->put(route('games.board.auras', $game->uuid), ['upsert' => [sharedAura('a1', 'm1')]])->assertRedirect();
-    expect($game->fresh()->board_state['auras'])->toHaveCount(1);
+    expect($game->fresh()->board_state['auras'])->toHaveCount(2);
 
     $this->actingAs($a)->put(route('games.board.markers', $game->uuid), ['remove' => ['m1']]);
 

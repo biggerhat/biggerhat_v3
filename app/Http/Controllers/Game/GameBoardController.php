@@ -580,26 +580,26 @@ class GameBoardController extends Controller
         $game->load('players.crewMembers:id,game_player_id');
         $mine = $game->players->filter(fn (GamePlayer $p) => $this->controls($p, $game));
         $myModels = $mine->flatMap(fn (GamePlayer $p) => $p->crewMembers->pluck('id'))->map(fn ($id) => (string) $id)->all();
-        $mySlots = $mine->pluck('slot')->map(fn ($s) => (int) $s)->all();
         $upsert = collect($request->validated('upsert') ?? []);
         $remove = collect($request->validated('remove') ?? [])->all();
         $problem = null;
         $result = [];
 
-        DB::transaction(function () use ($game, $upsert, $remove, $myModels, $mySlots, &$problem, &$result) {
+        DB::transaction(function () use ($game, $upsert, $remove, $myModels, &$problem, &$result) {
             $locked = Game::query()->lockForUpdate()->findOrFail($game->id);
             $markers = collect($locked->board_state['markers'] ?? [])->keyBy('id');
             $auras = collect($locked->board_state['auras'] ?? [])->keyBy('id');
             $modelIds = $game->players->flatMap(fn (GamePlayer $p) => $p->crewMembers->pluck('id'))->map(fn ($id) => (string) $id)->all();
 
-            // Yours when you control the model, or placed the marker (a marker with no owner belongs to either player).
-            $isMine = function (string $ownerId) use ($myModels, $mySlots, $markers, $modelIds): bool {
+            // Yours when you control the model. Any marker is open to both players (a strategy marker is neutral, and a scheme marker's
+            // aura is about the table, not about whose it is), so either player may share or change an aura on one.
+            $isMine = function (string $ownerId) use ($myModels, $markers, $modelIds): bool {
                 if (in_array($ownerId, $modelIds, true)) {
                     return in_array($ownerId, $myModels, true);
                 }
                 $marker = $markers->get($ownerId);
 
-                return $marker !== null && (! isset($marker['owner']) || in_array((int) $marker['owner'], $mySlots, true));
+                return $marker !== null;
             };
 
             foreach ($remove as $id) {

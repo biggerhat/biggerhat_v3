@@ -1,0 +1,34 @@
+O:23:"PHPStan\Cache\CacheItem":2:{s:11:"variableKey";s:82:"v2-1a3b2462bb50ea91f7518d2e848ca90710f313bcb3de61d949d4c71fad599a15-8.2.1-6.75.0.6";s:4:"data";a:22:{s:13:"locatedSource";a:2:{s:5:"class";s:60:"PHPStan\BetterReflection\SourceLocator\Located\LocatedSource";s:4:"data";a:2:{s:4:"name";s:40:"App\Models\Campaign\IdeHelperWeeklyEvent";s:8:"filename";s:53:"/var/www/personal/biggerhat-v3/_ide_helper_models.php";}}s:9:"namespace";s:19:"App\Models\Campaign";s:4:"name";s:40:"App\Models\Campaign\IdeHelperWeeklyEvent";s:9:"shortName";s:20:"IdeHelperWeeklyEvent";s:11:"isInterface";b:0;s:7:"isTrait";b:0;s:6:"isEnum";b:0;s:12:"isBackedEnum";b:0;s:9:"modifiers";i:0;s:10:"docComment";s:2192:"/**
+ * Catalog entry for a Weekly Event (pg 148–149). Rolled at the start of a
+ * week when the campaign has the weekly_events optional rule enabled. Some
+ * events place special terrain markers; "Bullet with Your Name on It" only
+ * fires once per campaign (reflips on second occurrence).
+ *
+ * @property int $id
+ * @property string $name
+ * @property string $body
+ * @property int|null $flip_value
+ * @property bool $is_black_joker
+ * @property bool $is_red_joker
+ * @property array<array-key, mixed>|null $terrain_marker_def
+ * @property bool $requires_placement
+ * @property bool $is_one_time
+ * @property \Illuminate\Support\Carbon|null $created_at
+ * @property \Illuminate\Support\Carbon|null $updated_at
+ * @method static \Database\Factories\Campaign\WeeklyEventFactory factory($count = null, $state = [])
+ * @method static \Illuminate\Database\Eloquent\Builder<static>|WeeklyEvent newModelQuery()
+ * @method static \Illuminate\Database\Eloquent\Builder<static>|WeeklyEvent newQuery()
+ * @method static \Illuminate\Database\Eloquent\Builder<static>|WeeklyEvent query()
+ * @method static \Illuminate\Database\Eloquent\Builder<static>|WeeklyEvent whereBody($value)
+ * @method static \Illuminate\Database\Eloquent\Builder<static>|WeeklyEvent whereCreatedAt($value)
+ * @method static \Illuminate\Database\Eloquent\Builder<static>|WeeklyEvent whereFlipValue($value)
+ * @method static \Illuminate\Database\Eloquent\Builder<static>|WeeklyEvent whereId($value)
+ * @method static \Illuminate\Database\Eloquent\Builder<static>|WeeklyEvent whereIsBlackJoker($value)
+ * @method static \Illuminate\Database\Eloquent\Builder<static>|WeeklyEvent whereIsOneTime($value)
+ * @method static \Illuminate\Database\Eloquent\Builder<static>|WeeklyEvent whereIsRedJoker($value)
+ * @method static \Illuminate\Database\Eloquent\Builder<static>|WeeklyEvent whereName($value)
+ * @method static \Illuminate\Database\Eloquent\Builder<static>|WeeklyEvent whereRequiresPlacement($value)
+ * @method static \Illuminate\Database\Eloquent\Builder<static>|WeeklyEvent whereTerrainMarkerDef($value)
+ * @method static \Illuminate\Database\Eloquent\Builder<static>|WeeklyEvent whereUpdatedAt($value)
+ * @mixin \Eloquent
+ */";s:10:"attributes";a:1:{i:0;a:3:{s:4:"name";s:22:"AllowDynamicProperties";s:10:"isRepeated";b:0;s:9:"arguments";a:0:{}}}s:9:"startLine";i:1430;s:7:"endLine";i:1431;s:11:"startColumn";i:2;s:9:"endColumn";i:30;s:15:"parentClassName";N;s:20:"implementsClassNames";a:0:{}s:15:"traitClassNames";a:0:{}s:18:"immediateConstants";a:0:{}s:19:"immediateProperties";a:0:{}s:16:"immediateMethods";a:0:{}s:10:"traitsData";a:4:{s:7:"aliases";a:0:{}s:9:"modifiers";a:0:{}s:11:"precedences";a:0:{}s:6:"hashes";a:0:{}}}}

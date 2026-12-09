@@ -51,6 +51,31 @@ it('shows standings ordered by wins and games grouped by week, hiding games stil
             ->where('weeks.0.games.0.vp_a', 7));
 });
 
+it('ranks standings like a tournament: TP, then DIFF, then VP, with joint places', function () {
+    [$user, $campaign, $mine, $theirs] = recapFixture();
+    $third = CampaignCrew::factory()->create(['campaign_id' => $campaign->id, 'name' => 'Third']);
+    $game = fn ($a, $b, $winner, $vpA, $vpB) => CampaignGame::factory()->create(['campaign_id' => $campaign->id, 'week_number' => 1, 'crew_a_id' => $a->id, 'crew_b_id' => $b->id, 'status' => 'aftermath', 'winner_crew_id' => $winner?->id, 'vp_a' => $vpA, 'vp_b' => $vpB]);
+    $game($mine, $theirs, $mine, 9, 4);    // Mine +5
+    $game($third, $theirs, $third, 6, 5);  // Third +1
+    $game($mine, $third, null, 3, 3);      // a tie: 1 TP each
+
+    $standings = collect($this->actingAs($user)->get(route('campaigns.recap', $campaign))->assertOk()->viewData('page')['props']['standings'])->keyBy('name');
+
+    expect($standings['Mine'])->toMatchArray(['rank' => 1, 'tp' => 4, 'diff' => 5, 'vp' => 12, 'wins' => 1, 'ties' => 1, 'losses' => 0])
+        ->and($standings['Third'])->toMatchArray(['rank' => 2, 'tp' => 4, 'diff' => 1, 'vp' => 9])
+        ->and($standings['Theirs'])->toMatchArray(['rank' => 3, 'tp' => 0, 'diff' => -6, 'losses' => 2]);
+});
+
+it('does not use the stored win counter for standings, and counts the recorded winner over the VP', function () {
+    [$user, $campaign, $mine, $theirs] = recapFixture(); // total_wins is 2 and 1 on the crews, but no game has been played
+    expect(collect($this->actingAs($user)->get(route('campaigns.recap', $campaign))->viewData('page')['props']['standings'])->pluck('tp')->all())->toBe([0, 0]);
+
+    // a withdrawal: the winner is the other crew even though the score is level
+    CampaignGame::factory()->create(['campaign_id' => $campaign->id, 'week_number' => 1, 'crew_a_id' => $mine->id, 'crew_b_id' => $theirs->id, 'status' => 'aftermath', 'winner_crew_id' => $theirs->id, 'vp_a' => 4, 'vp_b' => 4]);
+    $standings = collect($this->actingAs($user)->get(route('campaigns.recap', $campaign))->viewData('page')['props']['standings']);
+    expect($standings->first()['name'])->toBe('Theirs')->and($standings->first()['tp'])->toBe(3);
+});
+
 it('refuses non-members and guests', function () {
     [, $campaign] = recapFixture();
     $outsider = User::factory()->create(['email_verified_at' => now()]);

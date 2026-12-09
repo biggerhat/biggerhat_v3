@@ -76,7 +76,7 @@ onUnmounted(() => {
 </script>
 
 <template>
-    <div class="space-y-2 text-sm" data-testid="character-picker">
+    <div class="min-w-0 space-y-2 text-sm" data-testid="character-picker">
         <label class="relative block">
             <span class="sr-only">Search characters</span>
             <Search class="pointer-events-none absolute left-2 top-2.5 size-4 text-muted-foreground" />
@@ -89,7 +89,7 @@ onUnmounted(() => {
                 data-testid="character-search"
             />
         </label>
-        <ul v-if="results.length" class="max-h-72 divide-y overflow-y-auto rounded-md border" data-testid="character-results">
+        <ul v-if="results.length" class="max-h-[30dvh] divide-y overflow-y-auto rounded-md border" data-testid="character-results">
             <li v-for="c in results" :key="c.id" class="flex items-center gap-2 px-2 py-1.5" data-testid="character-result">
                 <User class="size-4 shrink-0 text-muted-foreground" />
                 <span class="min-w-0 flex-1">

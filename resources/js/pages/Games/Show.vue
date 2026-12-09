@@ -407,7 +407,7 @@ const fate = useFateGame(props.game.uuid, isObserver.value);
 const turnState = computed(() => (props.game as any).turn_sequence ?? null);
 const mySlots = computed<number[]>(() => (isObserver.value ? [] : isSolo.value ? [1, 2] : myPlayer.value ? [myPlayer.value.slot] : []));
 const turnBusy = ref(false);
-async function turnCall(name: 'pass' | 'initiative', body: Record<string, unknown>) {
+async function turnCall(name: 'pass' | 'accomplice' | 'initiative', body: Record<string, unknown>) {
     turnBusy.value = true;
     const res = await gameApi.post<{ error?: string }>(route(`games.play.turn.${name}`, props.game.uuid), body);
     turnBusy.value = false;
@@ -415,6 +415,7 @@ async function turnCall(name: 'pass' | 'initiative', body: Record<string, unknow
     router.reload({ only: ['game'] });
 }
 const passTurn = (slot: number) => turnCall('pass', { slot });
+const accompliceTurn = (slot: number) => turnCall('accomplice', { slot });
 const chooseInitiative = (chooser: number, initiative: number) => turnCall('initiative', { slot: chooser, initiative });
 const fateNames = computed<Record<number, string>>(() =>
     Object.fromEntries(props.game.players.map((p: any) => [p.slot, p.user?.name ?? p.opponent_name ?? `Player ${p.slot}`])),
@@ -3982,6 +3983,7 @@ const observerSetupLabel = computed(() => {
                                     :mine="mySlots"
                                     :busy="turnBusy"
                                     @pass="passTurn"
+                                    @accomplice="accompliceTurn"
                                     @initiative="chooseInitiative"
                                 />
 

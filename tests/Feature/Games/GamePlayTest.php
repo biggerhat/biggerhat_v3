@@ -195,6 +195,21 @@ it('kills a crew member', function () {
     expect($member->current_health)->toBe(0);
 });
 
+it('clears the tokens of a model that is killed', function () {
+    $member = GameCrewMember::factory()->create([
+        'game_id' => $this->game->id,
+        'game_player_id' => $this->player1->id,
+        'attached_tokens' => ['burning' => 2],
+    ]);
+
+    $this->actingAs($this->user1)->postJson(route('games.play.crew.kill', [
+        'game' => $this->game->uuid,
+        'gameCrewMember' => $member->id,
+    ]))->assertOk();
+
+    expect($member->refresh()->attached_tokens)->toBe([]);
+});
+
 it('revives a crew member at full health', function () {
     $member = GameCrewMember::factory()->killed()->create([
         'game_id' => $this->game->id,

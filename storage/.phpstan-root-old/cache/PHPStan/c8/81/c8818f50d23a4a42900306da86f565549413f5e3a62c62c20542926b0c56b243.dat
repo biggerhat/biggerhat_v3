@@ -1,0 +1,33 @@
+O:23:"PHPStan\Cache\CacheItem":2:{s:11:"variableKey";s:82:"v2-1a3b2462bb50ea91f7518d2e848ca90710f313bcb3de61d949d4c71fad599a15-8.2.1-6.75.0.6";s:4:"data";a:22:{s:13:"locatedSource";a:2:{s:5:"class";s:60:"PHPStan\BetterReflection\SourceLocator\Located\LocatedSource";s:4:"data";a:2:{s:4:"name";s:33:"App\Models\TOS\IdeHelperStratagem";s:8:"filename";s:53:"/var/www/personal/biggerhat-v3/_ide_helper_models.php";}}s:9:"namespace";s:14:"App\Models\TOS";s:4:"name";s:33:"App\Models\TOS\IdeHelperStratagem";s:9:"shortName";s:18:"IdeHelperStratagem";s:11:"isInterface";b:0;s:7:"isTrait";b:0;s:6:"isEnum";b:0;s:12:"isBackedEnum";b:0;s:9:"modifiers";i:0;s:10:"docComment";s:2052:"/**
+ * 
+ *
+ * @property int $id
+ * @property string $slug
+ * @property string $name
+ * @property int|null $allegiance_id
+ * @property \App\Enums\TOS\AllegianceTypeEnum|null $allegiance_type
+ * @property int $tactical_cost
+ * @property string|null $effect
+ * @property string|null $image_path
+ * @property int $sort_order
+ * @property \Illuminate\Support\Carbon|null $created_at
+ * @property \Illuminate\Support\Carbon|null $updated_at
+ * @property-read \App\Models\TOS\Allegiance|null $allegiance
+ * @method static \Illuminate\Database\Eloquent\Builder<static>|Stratagem availableTo(\App\Models\TOS\Allegiance $target)
+ * @method static \Database\Factories\TOS\StratagemFactory factory($count = null, $state = [])
+ * @method static \Illuminate\Database\Eloquent\Builder<static>|Stratagem newModelQuery()
+ * @method static \Illuminate\Database\Eloquent\Builder<static>|Stratagem newQuery()
+ * @method static \Illuminate\Database\Eloquent\Builder<static>|Stratagem query()
+ * @method static \Illuminate\Database\Eloquent\Builder<static>|Stratagem whereAllegianceId($value)
+ * @method static \Illuminate\Database\Eloquent\Builder<static>|Stratagem whereAllegianceType($value)
+ * @method static \Illuminate\Database\Eloquent\Builder<static>|Stratagem whereCreatedAt($value)
+ * @method static \Illuminate\Database\Eloquent\Builder<static>|Stratagem whereEffect($value)
+ * @method static \Illuminate\Database\Eloquent\Builder<static>|Stratagem whereId($value)
+ * @method static \Illuminate\Database\Eloquent\Builder<static>|Stratagem whereImagePath($value)
+ * @method static \Illuminate\Database\Eloquent\Builder<static>|Stratagem whereName($value)
+ * @method static \Illuminate\Database\Eloquent\Builder<static>|Stratagem whereSlug($value)
+ * @method static \Illuminate\Database\Eloquent\Builder<static>|Stratagem whereSortOrder($value)
+ * @method static \Illuminate\Database\Eloquent\Builder<static>|Stratagem whereTacticalCost($value)
+ * @method static \Illuminate\Database\Eloquent\Builder<static>|Stratagem whereUpdatedAt($value)
+ * @mixin \Eloquent
+ */";s:10:"attributes";a:1:{i:0;a:3:{s:4:"name";s:22:"AllowDynamicProperties";s:10:"isRepeated";b:0;s:9:"arguments";a:0:{}}}s:9:"startLine";i:3432;s:7:"endLine";i:3433;s:11:"startColumn";i:2;s:9:"endColumn";i:28;s:15:"parentClassName";N;s:20:"implementsClassNames";a:0:{}s:15:"traitClassNames";a:0:{}s:18:"immediateConstants";a:0:{}s:19:"immediateProperties";a:0:{}s:16:"immediateMethods";a:0:{}s:10:"traitsData";a:4:{s:7:"aliases";a:0:{}s:9:"modifiers";a:0:{}s:11:"precedences";a:0:{}s:6:"hashes";a:0:{}}}}

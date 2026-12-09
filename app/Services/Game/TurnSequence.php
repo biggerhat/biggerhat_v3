@@ -24,7 +24,7 @@ use Illuminate\Support\Facades\DB;
 class TurnSequence
 {
     /**
-     * @return array{turn: int, max_turns: int, initiative: int|null, active: int|null, chooser: int|null, unactivated: array<int, int>, can_pass: array<int, bool>, pass_note: string|null}|null
+     * @return array{turn: int, max_turns: int, initiative: int|null, active: int|null, chooser: int|null, unactivated: array<int, int>, can_pass: array<int, bool>, can_accomplice: array<int, bool>, pass_note: string|null}|null
      */
     public function state(Game $game): ?array
     {
@@ -59,12 +59,15 @@ class TurnSequence
         }
 
         $canPass = [];
+        $canAccomplice = [];
         $note = null;
         foreach ($slots as $slot) {
             $opponent = $this->other($slots, $slot);
             $mine = $left[$slot] ?? 0;
             $theirs = $left[$opponent] ?? 0;
             $passedBack = $game->passed_slot === $opponent;
+            // Accomplice: a model that just ended its activation lets a friendly model that has not activated go next, so the turn comes back
+            $canAccomplice[$slot] = $initiative !== null && $mine > 0 && (int) $game->last_activated_slot === $slot && $active !== $slot;
             $canPass[$slot] = $initiative !== null && $mine > 0 && $mine <= $theirs && ! $passedBack;
             if ($slot === $active && ! $canPass[$slot]) {
                 $note = $passedBack
@@ -81,6 +84,7 @@ class TurnSequence
             'chooser' => $chooser,
             'unactivated' => $left,
             'can_pass' => $canPass,
+            'can_accomplice' => $canAccomplice,
             'pass_note' => $note,
         ];
     }
@@ -99,6 +103,26 @@ class TurnSequence
             $other = $this->other($slots, $slot);
             $next = ($left[$other] ?? 0) > 0 ? $other : (($left[$slot] ?? 0) > 0 ? $slot : null);
             $locked->update(['last_activated_slot' => $slot, 'passed_slot' => null, 'active_slot' => $next]);
+        });
+    }
+
+    /**
+     * Accomplice (a model's ability): when it ends its activation, a friendly model within 6" that has not activated may discard a card to do so.
+     * The next activation is therefore the same player's again, straight after the one that just ended.
+     */
+    public function accomplice(Game $game, GamePlayer $player): void
+    {
+        DB::transaction(function () use ($game, $player) {
+            $locked = Game::query()->lockForUpdate()->findOrFail($game->id);
+            $state = $this->state($locked);
+            if ($state === null || $state['initiative'] === null) {
+                throw new FateException('Choose who has initiative first.');
+            }
+            if (! ($state['can_accomplice'][$player->slot] ?? false)) {
+                throw new FateException('Accomplice is used straight after your own model ends its activation, with a model left to activate.');
+            }
+            $locked->update(['active_slot' => $player->slot, 'passed_slot' => null]);
+            GameLog::query()->create(['game_id' => $locked->id, 'game_player_id' => $player->id, 'action' => 'turn.accomplice', 'payload' => ['turn' => $locked->current_turn], 'created_at' => now()]);
         });
     }
 

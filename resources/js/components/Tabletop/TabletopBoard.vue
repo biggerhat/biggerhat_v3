@@ -1929,8 +1929,48 @@ function undoStep() {
 }
 /** The space bar is held: a drag moves the view, whatever mode the board is in. */
 let spaceHeld = false;
+/** Delete: pick up the chosen markers and Remains (and sandbox models); in a game a chosen model is marked killed (Bring it back undoes it). */
+function deleteSelection() {
+    if (props.readOnly) return;
+    const ids = new Set([...(selectedId.value ? [selectedId.value] : []), ...groupIds.value]);
+    let n = 0;
+    for (const id of ids) {
+        const t = tokens.value.find((x) => x.id === id);
+        if (!t || t.locked) continue;
+        if (t.marker || props.sandbox) emit('remove', id);
+        else if (!t.killed && crewRows.value.length) emit('killChange', id, true);
+        else continue;
+        n++;
+    }
+    if (!n) return;
+    selectedId.value = null;
+    groupIds.value = [];
+    note.value = n === 1 ? 'Removed.' : `${n} removed.`;
+}
+/** Ctrl+D: another of the chosen marker, set just beside it. */
+function duplicateSelection() {
+    const t = selected.value;
+    if (props.readOnly || !t?.marker || t.locked || t.markerId === undefined) return;
+    const side = t.side === 'a' || t.side === 'b' ? t.side : markerSide.value;
+    const used = props.tokens.filter((x) => x.marker && x.markerId === t.markerId && x.side === t.side).length;
+    if (used >= MARKERS_PER_KIND) {
+        note.value = `There are already ${MARKERS_PER_KIND} ${t.name} markers.`;
+        return;
+    }
+    const at = clampToTable({ baseMm: t.baseMm, x: t.x + baseRadius(t.baseMm) * 2 + 0.3, y: t.y });
+    emit('addMarker', { markerId: t.markerId, name: t.name, baseMm: t.baseMm, side, ...at });
+    note.value = `${t.name} duplicated.`;
+}
 function onKey(e: KeyboardEvent) {
+    if ((e.ctrlKey || e.metaKey) && (e.key === 'd' || e.key === 'D') && mode.value !== 'terrain') {
+        e.preventDefault();
+        return duplicateSelection();
+    }
     if (e.ctrlKey || e.metaKey) return;
+    if ((e.key === 'Delete' || e.key === 'Backspace') && mode.value !== 'terrain') {
+        e.preventDefault();
+        return deleteSelection();
+    }
     if (e.key === ' ' && mode.value !== 'terrain') {
         e.preventDefault();
         spaceHeld = true;
@@ -2617,13 +2657,51 @@ const markersUsed = computed(() => {
     return used;
 });
 const markersOut = (side: 'a' | 'b') => props.tokens.filter((t) => t.marker && t.side === side).length;
+/**
+ * A new marker appears in its side's corner (side A's top left, side B's bottom right, next free place along the edge), not in the middle where
+ * it is lost among the markers already there, and keeps a yellow dotted outline until it is picked up and moved.
+ */
+const spawnedAt = ref<Record<string, Point>>({});
+let spawnsExpected: { at: Point }[] = [];
+const isFresh = (t: Token) => {
+    const at = spawnedAt.value[t.id];
+    return !!at && Math.hypot(at.x - t.x, at.y - t.y) < 0.05;
+};
+function spawnSpot(side: 'a' | 'b', baseMm: number): Point {
+    const r = baseRadius(baseMm);
+    const waiting = [...Object.values(spawnedAt.value), ...spawnsExpected.map((s) => s.at)];
+    const forSide = (pt: Point) => (side === 'a' ? pt.y < TABLE_SIZE / 2 : pt.y > TABLE_SIZE / 2);
+    const taken = waiting.filter(forSide).length;
+    const gap = 2 * r + 0.5;
+    const along = r + 0.5 + taken * gap;
+    const x = side === 'a' ? along : TABLE_SIZE - along;
+    return clampToTable({ baseMm, x, y: side === 'a' ? r + 0.5 : TABLE_SIZE - r - 0.5 });
+}
+watch(
+    () => props.tokens.map((t) => t.id).join('|'),
+    () => {
+        if (!spawnsExpected.length) return;
+        const known = new Set(Object.keys(spawnedAt.value));
+        const fresh = props.tokens.filter(
+            (t) => t.marker && !known.has(t.id) && spawnsExpected.some((s) => Math.hypot(s.at.x - t.x, s.at.y - t.y) < 0.05),
+        );
+        if (!fresh.length) return;
+        const next = { ...spawnedAt.value };
+        for (const t of fresh) {
+            next[t.id] = { x: t.x, y: t.y };
+            const i = spawnsExpected.findIndex((s) => Math.hypot(s.at.x - t.x, s.at.y - t.y) < 0.05);
+            if (i >= 0) spawnsExpected.splice(i, 1);
+        }
+        spawnedAt.value = next;
+        selectedId.value = fresh[fresh.length - 1].id;
+    },
+);
 function placeMarker(m: MarkerOption) {
     if ((markersUsed.value[m.id] ?? 0) >= MARKERS_PER_KIND) return;
-    // Fan new markers out a little so several added in a row do not sit exactly on top of each other.
-    const nudge = (tokens.value.filter((t) => t.marker).length % 6) * 1.2;
-    const at = clampToTable({ baseMm: m.base_mm, x: view.value.x + view.value.w / 2 + nudge, y: view.value.y + view.value.w / 2 + nudge });
+    const at = spawnSpot(markerSide.value, m.base_mm);
+    spawnsExpected.push({ at });
     emit('addMarker', { markerId: m.id, name: m.name, baseMm: m.base_mm, side: markerSide.value, ...at });
-    note.value = `${m.name} added (${m.base_mm} mm base). Drag it into place.`;
+    note.value = `${m.name} added in the ${markerSide.value === 'a' ? 'top left' : 'bottom right'} corner, outlined in yellow. Drag it into place.`;
     markerDialog.value = false;
 }
 function removeSelected() {
@@ -3213,6 +3291,17 @@ const fmt = (n: number) => (Math.round(n * 10) / 10).toString();
                         :opacity="dimmed(elevationOf(t)) ? DIMMED_OPACITY : t.killed ? 0.35 : t.info?.activated ? 0.7 : 1"
                         pointer-events="none"
                     >
+                        <circle
+                            v-if="t.marker && isFresh(t)"
+                            :cx="t.x"
+                            :cy="t.y"
+                            :r="baseRadius(t.baseMm) + 0.3"
+                            fill="none"
+                            stroke="hsl(48 96% 53%)"
+                            stroke-width="0.14"
+                            stroke-dasharray="0.35 0.3"
+                            :data-testid="`fresh-${t.id}`"
+                        />
                         <g v-if="showBadges && badgesOf(t.info).chips.length" pointer-events="none" :data-testid="`badges-${t.id}`">
                             <g v-for="(c, i) in badgesOf(t.info).chips" :key="c.label">
                                 <circle

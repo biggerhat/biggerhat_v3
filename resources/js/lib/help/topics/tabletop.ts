@@ -319,6 +319,11 @@ const tabletop: HelpTopic = {
                     keys: ['Ctrl', '+ Z'],
                     does: 'Put the last moved model back where it was (the Undo button above the table does the same). In the Terrain tab it takes back the last terrain change.',
                 },
+                {
+                    keys: ['Delete'],
+                    does: 'Pick up the chosen marker or Remains marker. In a game, a chosen model is marked killed instead (Bring it back in its options undoes it). Every piece in a picked group goes too.',
+                },
+                { keys: ['Ctrl', '+ D'], does: 'Make another of the chosen marker, set just beside it.' },
                 { keys: ['?'], does: 'Open this help.' },
             ],
         },

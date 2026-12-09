@@ -1,0 +1,83 @@
+O:23:"PHPStan\Cache\CacheItem":2:{s:11:"variableKey";s:82:"v2-1a3b2462bb50ea91f7518d2e848ca90710f313bcb3de61d949d4c71fad599a15-8.2.1-6.75.0.6";s:4:"data";a:22:{s:13:"locatedSource";a:2:{s:5:"class";s:60:"PHPStan\BetterReflection\SourceLocator\Located\LocatedSource";s:4:"data";a:2:{s:4:"name";s:30:"App\Models\IdeHelperTournament";s:8:"filename";s:53:"/var/www/personal/biggerhat-v3/_ide_helper_models.php";}}s:9:"namespace";s:10:"App\Models";s:4:"name";s:30:"App\Models\IdeHelperTournament";s:9:"shortName";s:19:"IdeHelperTournament";s:11:"isInterface";b:0;s:7:"isTrait";b:0;s:6:"isEnum";b:0;s:12:"isBackedEnum";b:0;s:9:"modifiers";i:0;s:10:"docComment";s:5299:"/**
+ * 
+ *
+ * @property int $id
+ * @property string $uuid
+ * @property string $name
+ * @property string|null $description
+ * @property int $creator_id
+ * @property int $encounter_size
+ * @property \App\Enums\EncounterTypeEnum $encounter_type
+ * @property int $planned_rounds
+ * @property \App\Enums\PoolSeasonEnum $season
+ * @property \App\Enums\TournamentStatusEnum $status
+ * @property string|null $location
+ * @property \Illuminate\Support\Carbon $event_date
+ * @property int $round_time_limit
+ * @property int $bye_tp
+ * @property int $bye_diff
+ * @property int $bye_vp
+ * @property int $team_size
+ * @property bool $require_crew_lists
+ * @property array<array-key, mixed>|null $details
+ * @property int|null $cut_size
+ * @property string|null $discord_webhook_url
+ * @property int|null $series_id
+ * @property int|null $max_players
+ * @property \Illuminate\Support\Carbon|null $registration_closes_at
+ * @property string|null $announcement
+ * @property \Illuminate\Support\Carbon|null $announced_at
+ * @property \App\Enums\TournamentTiebreakerEnum $tiebreaker_mode
+ * @property \Illuminate\Support\Carbon|null $created_at
+ * @property \Illuminate\Support\Carbon|null $updated_at
+ * @property \Illuminate\Support\Carbon|null $deleted_at
+ * @property-read \Illuminate\Database\Eloquent\Collection<int, \Spatie\Activitylog\Models\Activity> $activities
+ * @property-read int|null $activities_count
+ * @property-read \App\Models\User $creator
+ * @property-read \Illuminate\Database\Eloquent\Collection<int, \App\Models\TournamentGame> $games
+ * @property-read int|null $games_count
+ * @property-read string $season_label
+ * @property-read \Illuminate\Database\Eloquent\Collection<int, \App\Models\User> $organizers
+ * @property-read int|null $organizers_count
+ * @property-read \Illuminate\Database\Eloquent\Collection<int, \App\Models\TournamentPlayer> $players
+ * @property-read int|null $players_count
+ * @property-read \Illuminate\Database\Eloquent\Collection<int, \App\Models\TournamentRound> $rounds
+ * @property-read int|null $rounds_count
+ * @property-read \Illuminate\Database\Eloquent\Collection<int, \App\Models\TournamentRsvp> $rsvps
+ * @property-read \Illuminate\Database\Eloquent\Collection<int, \App\Models\TournamentAward> $awards
+ * @property-read \Illuminate\Database\Eloquent\Collection<int, \App\Models\User> $scorers
+ * @property-read int|null $scorers_count
+ * @property-read int|null $awards_count
+ * @property-read \Illuminate\Database\Eloquent\Collection<int, \App\Models\TournamentTable> $tables
+ * @property-read int|null $tables_count
+ * @property-read int|null $rsvps_count
+ * @method static \Database\Factories\TournamentFactory factory($count = null, $state = [])
+ * @method static \Illuminate\Database\Eloquent\Builder<static>|Tournament forOrganizer(int $userId)
+ * @method static \Illuminate\Database\Eloquent\Builder<static>|Tournament newModelQuery()
+ * @method static \Illuminate\Database\Eloquent\Builder<static>|Tournament newQuery()
+ * @method static \Illuminate\Database\Eloquent\Builder<static>|Tournament onlyTrashed()
+ * @method static \Illuminate\Database\Eloquent\Builder<static>|Tournament query()
+ * @method static \Illuminate\Database\Eloquent\Builder<static>|Tournament whereByeDiff($value)
+ * @method static \Illuminate\Database\Eloquent\Builder<static>|Tournament whereByeTp($value)
+ * @method static \Illuminate\Database\Eloquent\Builder<static>|Tournament whereByeVp($value)
+ * @method static \Illuminate\Database\Eloquent\Builder<static>|Tournament whereCreatedAt($value)
+ * @method static \Illuminate\Database\Eloquent\Builder<static>|Tournament whereCreatorId($value)
+ * @method static \Illuminate\Database\Eloquent\Builder<static>|Tournament whereDeletedAt($value)
+ * @method static \Illuminate\Database\Eloquent\Builder<static>|Tournament whereDescription($value)
+ * @method static \Illuminate\Database\Eloquent\Builder<static>|Tournament whereEncounterSize($value)
+ * @method static \Illuminate\Database\Eloquent\Builder<static>|Tournament whereEncounterType($value)
+ * @method static \Illuminate\Database\Eloquent\Builder<static>|Tournament whereEventDate($value)
+ * @method static \Illuminate\Database\Eloquent\Builder<static>|Tournament whereId($value)
+ * @method static \Illuminate\Database\Eloquent\Builder<static>|Tournament whereLocation($value)
+ * @method static \Illuminate\Database\Eloquent\Builder<static>|Tournament whereName($value)
+ * @method static \Illuminate\Database\Eloquent\Builder<static>|Tournament wherePlannedRounds($value)
+ * @method static \Illuminate\Database\Eloquent\Builder<static>|Tournament whereRoundTimeLimit($value)
+ * @method static \Illuminate\Database\Eloquent\Builder<static>|Tournament whereSeason($value)
+ * @method static \Illuminate\Database\Eloquent\Builder<static>|Tournament whereStatus($value)
+ * @method static \Illuminate\Database\Eloquent\Builder<static>|Tournament whereTiebreakerMode($value)
+ * @method static \Illuminate\Database\Eloquent\Builder<static>|Tournament whereUpdatedAt($value)
+ * @method static \Illuminate\Database\Eloquent\Builder<static>|Tournament whereUuid($value)
+ * @method static \Illuminate\Database\Eloquent\Builder<static>|Tournament withTrashed()
+ * @method static \Illuminate\Database\Eloquent\Builder<static>|Tournament withoutTrashed()
+ * @mixin \Eloquent
+ */";s:10:"attributes";a:1:{i:0;a:3:{s:4:"name";s:22:"AllowDynamicProperties";s:10:"isRepeated";b:0;s:9:"arguments";a:0:{}}}s:9:"startLine";i:3784;s:7:"endLine";i:3785;s:11:"startColumn";i:2;s:9:"endColumn";i:29;s:15:"parentClassName";N;s:20:"implementsClassNames";a:0:{}s:15:"traitClassNames";a:0:{}s:18:"immediateConstants";a:0:{}s:19:"immediateProperties";a:0:{}s:16:"immediateMethods";a:0:{}s:10:"traitsData";a:4:{s:7:"aliases";a:0:{}s:9:"modifiers";a:0:{}s:11:"precedences";a:0:{}s:6:"hashes";a:0:{}}}}

@@ -1,0 +1,70 @@
+O:23:"PHPStan\Cache\CacheItem":2:{s:11:"variableKey";s:82:"v2-1a3b2462bb50ea91f7518d2e848ca90710f313bcb3de61d949d4c71fad599a15-8.2.1-6.75.0.6";s:4:"data";a:22:{s:13:"locatedSource";a:2:{s:5:"class";s:60:"PHPStan\BetterReflection\SourceLocator\Located\LocatedSource";s:4:"data";a:2:{s:4:"name";s:34:"App\Models\IdeHelperTournamentGame";s:8:"filename";s:53:"/var/www/personal/biggerhat-v3/_ide_helper_models.php";}}s:9:"namespace";s:10:"App\Models";s:4:"name";s:34:"App\Models\IdeHelperTournamentGame";s:9:"shortName";s:23:"IdeHelperTournamentGame";s:11:"isInterface";b:0;s:7:"isTrait";b:0;s:6:"isEnum";b:0;s:12:"isBackedEnum";b:0;s:9:"modifiers";i:0;s:10:"docComment";s:4785:"/**
+ * 
+ *
+ * @property int $id
+ * @property int $tournament_round_id
+ * @property int $player_one_id
+ * @property int|null $player_two_id
+ * @property string|null $player_one_faction
+ * @property string|null $player_one_master
+ * @property string|null $player_one_title
+ * @property int|null $player_one_crew_build_id
+ * @property int|null $player_one_vp
+ * @property int|null $player_one_strategy_vp
+ * @property int|null $player_one_scheme_vp
+ * @property string|null $player_two_faction
+ * @property string|null $player_two_master
+ * @property string|null $player_two_title
+ * @property int|null $player_two_crew_build_id
+ * @property int|null $player_two_vp
+ * @property int|null $player_two_strategy_vp
+ * @property int|null $player_two_scheme_vp
+ * @property bool $is_bye
+ * @property int $is_manual
+ * @property bool $is_forfeit
+ * @property int|null $forfeit_player_id
+ * @property \App\Enums\TournamentGameResultEnum $result
+ * @property int|null $table_number
+ * @property int|null $game_id
+ * @property \Illuminate\Support\Carbon|null $created_at
+ * @property \Illuminate\Support\Carbon|null $updated_at
+ * @property-read \App\Models\TournamentPlayer|null $forfeitPlayer
+ * @property-read \App\Models\TournamentPlayer $playerOne
+ * @property-read \App\Models\CrewBuild|null $playerOneCrewBuild
+ * @property-read \App\Models\TournamentPlayer|null $playerTwo
+ * @property-read \App\Models\CrewBuild|null $playerTwoCrewBuild
+ * @property-read \App\Models\TournamentRound $round
+ * @property-read \App\Models\Game|null $trackerGame
+ * @method static \Database\Factories\TournamentGameFactory factory($count = null, $state = [])
+ * @method static \Illuminate\Database\Eloquent\Builder<static>|TournamentGame newModelQuery()
+ * @method static \Illuminate\Database\Eloquent\Builder<static>|TournamentGame newQuery()
+ * @method static \Illuminate\Database\Eloquent\Builder<static>|TournamentGame query()
+ * @method static \Illuminate\Database\Eloquent\Builder<static>|TournamentGame whereCreatedAt($value)
+ * @method static \Illuminate\Database\Eloquent\Builder<static>|TournamentGame whereForfeitPlayerId($value)
+ * @method static \Illuminate\Database\Eloquent\Builder<static>|TournamentGame whereGameId($value)
+ * @method static \Illuminate\Database\Eloquent\Builder<static>|TournamentGame whereId($value)
+ * @method static \Illuminate\Database\Eloquent\Builder<static>|TournamentGame whereIsBye($value)
+ * @method static \Illuminate\Database\Eloquent\Builder<static>|TournamentGame whereIsForfeit($value)
+ * @method static \Illuminate\Database\Eloquent\Builder<static>|TournamentGame whereIsManual($value)
+ * @method static \Illuminate\Database\Eloquent\Builder<static>|TournamentGame wherePlayerOneCrewBuildId($value)
+ * @method static \Illuminate\Database\Eloquent\Builder<static>|TournamentGame wherePlayerOneFaction($value)
+ * @method static \Illuminate\Database\Eloquent\Builder<static>|TournamentGame wherePlayerOneId($value)
+ * @method static \Illuminate\Database\Eloquent\Builder<static>|TournamentGame wherePlayerOneMaster($value)
+ * @method static \Illuminate\Database\Eloquent\Builder<static>|TournamentGame wherePlayerOneSchemeVp($value)
+ * @method static \Illuminate\Database\Eloquent\Builder<static>|TournamentGame wherePlayerOneStrategyVp($value)
+ * @method static \Illuminate\Database\Eloquent\Builder<static>|TournamentGame wherePlayerOneTitle($value)
+ * @method static \Illuminate\Database\Eloquent\Builder<static>|TournamentGame wherePlayerOneVp($value)
+ * @method static \Illuminate\Database\Eloquent\Builder<static>|TournamentGame wherePlayerTwoCrewBuildId($value)
+ * @method static \Illuminate\Database\Eloquent\Builder<static>|TournamentGame wherePlayerTwoFaction($value)
+ * @method static \Illuminate\Database\Eloquent\Builder<static>|TournamentGame wherePlayerTwoId($value)
+ * @method static \Illuminate\Database\Eloquent\Builder<static>|TournamentGame wherePlayerTwoMaster($value)
+ * @method static \Illuminate\Database\Eloquent\Builder<static>|TournamentGame wherePlayerTwoSchemeVp($value)
+ * @method static \Illuminate\Database\Eloquent\Builder<static>|TournamentGame wherePlayerTwoStrategyVp($value)
+ * @method static \Illuminate\Database\Eloquent\Builder<static>|TournamentGame wherePlayerTwoTitle($value)
+ * @method static \Illuminate\Database\Eloquent\Builder<static>|TournamentGame wherePlayerTwoVp($value)
+ * @method static \Illuminate\Database\Eloquent\Builder<static>|TournamentGame whereResult($value)
+ * @method static \Illuminate\Database\Eloquent\Builder<static>|TournamentGame whereTableNumber($value)
+ * @method static \Illuminate\Database\Eloquent\Builder<static>|TournamentGame whereTournamentRoundId($value)
+ * @method static \Illuminate\Database\Eloquent\Builder<static>|TournamentGame whereUpdatedAt($value)
+ * @mixin \Eloquent
+ */";s:10:"attributes";a:1:{i:0;a:3:{s:4:"name";s:22:"AllowDynamicProperties";s:10:"isRepeated";b:0;s:9:"arguments";a:0:{}}}s:9:"startLine";i:3859;s:7:"endLine";i:3860;s:11:"startColumn";i:2;s:9:"endColumn";i:33;s:15:"parentClassName";N;s:20:"implementsClassNames";a:0:{}s:15:"traitClassNames";a:0:{}s:18:"immediateConstants";a:0:{}s:19:"immediateProperties";a:0:{}s:16:"immediateMethods";a:0:{}s:10:"traitsData";a:4:{s:7:"aliases";a:0:{}s:9:"modifiers";a:0:{}s:11:"precedences";a:0:{}s:6:"hashes";a:0:{}}}}

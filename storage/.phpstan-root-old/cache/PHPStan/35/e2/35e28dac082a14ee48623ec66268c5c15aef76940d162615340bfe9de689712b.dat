@@ -1,0 +1,33 @@
+O:23:"PHPStan\Cache\CacheItem":2:{s:11:"variableKey";s:82:"v2-1a3b2462bb50ea91f7518d2e848ca90710f313bcb3de61d949d4c71fad599a15-8.2.1-6.75.0.6";s:4:"data";a:22:{s:13:"locatedSource";a:2:{s:5:"class";s:60:"PHPStan\BetterReflection\SourceLocator\Located\LocatedSource";s:4:"data";a:2:{s:4:"name";s:32:"App\Models\IdeHelperBattleReport";s:8:"filename";s:53:"/var/www/personal/biggerhat-v3/_ide_helper_models.php";}}s:9:"namespace";s:10:"App\Models";s:4:"name";s:32:"App\Models\IdeHelperBattleReport";s:9:"shortName";s:21:"IdeHelperBattleReport";s:11:"isInterface";b:0;s:7:"isTrait";b:0;s:6:"isEnum";b:0;s:12:"isBackedEnum";b:0;s:9:"modifiers";i:0;s:10:"docComment";s:1593:"/**
+ * @property int $id
+ * @property string $uuid
+ * @property int $user_id
+ * @property int|null $game_id
+ * @property int|null $crew_build_id
+ * @property string $title
+ * @property array<array-key, mixed>|null $content
+ * @property bool $show_game
+ * @property bool $allow_comments
+ * @property int|null $tournament_game_id
+ * @property \App\Enums\BattleReportStatusEnum $status
+ * @property int|null $moderated_by
+ * @property \Illuminate\Support\Carbon|null $moderated_at
+ * @property string|null $moderation_note
+ * @property array<array-key, mixed>|null $approved_snapshot
+ * @property string|null $appeal_note
+ * @property \Illuminate\Support\Carbon|null $published_at
+ * @property \Illuminate\Support\Carbon|null $created_at
+ * @property \Illuminate\Support\Carbon|null $updated_at
+ * @property-read \App\Models\User $author
+ * @property-read \App\Models\User|null $moderator
+ * @property-read \App\Models\Game|null $game
+ * @property-read \App\Models\CrewBuild|null $crew
+ * @property-read \Illuminate\Database\Eloquent\Collection<int, \App\Models\BattleReportFlag> $flags
+ * @property-read int|null $flags_count
+ * @method static \Database\Factories\BattleReportFactory factory($count = null, $state = [])
+ * @method static \Illuminate\Database\Eloquent\Builder<static>|BattleReport newModelQuery()
+ * @method static \Illuminate\Database\Eloquent\Builder<static>|BattleReport newQuery()
+ * @method static \Illuminate\Database\Eloquent\Builder<static>|BattleReport public()
+ * @method static \Illuminate\Database\Eloquent\Builder<static>|BattleReport query()
+ * @mixin \Eloquent
+ */";s:10:"attributes";a:1:{i:0;a:3:{s:4:"name";s:22:"AllowDynamicProperties";s:10:"isRepeated";b:0;s:9:"arguments";a:0:{}}}s:9:"startLine";i:48;s:7:"endLine";i:49;s:11:"startColumn";i:2;s:9:"endColumn";i:31;s:15:"parentClassName";N;s:20:"implementsClassNames";a:0:{}s:15:"traitClassNames";a:0:{}s:18:"immediateConstants";a:0:{}s:19:"immediateProperties";a:0:{}s:16:"immediateMethods";a:0:{}s:10:"traitsData";a:4:{s:7:"aliases";a:0:{}s:9:"modifiers";a:0:{}s:11:"precedences";a:0:{}s:6:"hashes";a:0:{}}}}

@@ -281,7 +281,8 @@ class GamePlayController extends Controller
         // Idempotent: if already killed, skip DB write + broadcast but
         // still return replacements so the UI can handle the state.
         if (! $gameCrewMember->is_killed) {
-            $gameCrewMember->update(['is_killed' => true, 'current_health' => 0]);
+            // a model that leaves play keeps no tokens
+            $gameCrewMember->update(['is_killed' => true, 'current_health' => 0, 'attached_tokens' => []]);
         }
 
         $this->broadcastToOpponents($game, new GameCrewMemberUpdated($game, 'killed'));

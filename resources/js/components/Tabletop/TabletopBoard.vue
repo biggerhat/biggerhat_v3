@@ -396,6 +396,23 @@ watch(
     { deep: true },
 );
 const selectedId = ref<string | null>(null);
+/**
+ * Drawing order. Smaller bases are drawn above larger ones (a big model never hides a scheme marker it stands on), killed ghosts lowest. "Bring to front" / "Send to back" move a piece past that; they are this browser's view only, not saved.
+ */
+const layerBoost = ref<Record<string, number>>({});
+const drawTokens = computed(() => {
+    const rank = (t: Token) => (layerBoost.value[t.id] ?? 0) * 1e6 + (t.killed ? -1e5 : 0) - t.baseMm;
+    return tokens.value
+        .map((t, i) => ({ t, i, r: rank(t) }))
+        .sort((a, b) => a.r - b.r || a.i - b.i)
+        .map((x) => x.t)
+        .filter((t) => !t.killed || showDead.value || remainsFor.value.some((r) => r.id === t.id));
+});
+function layerMove(id: string, dir: 'front' | 'back') {
+    const values = Object.values(layerBoost.value);
+    const next = dir === 'front' ? Math.max(0, ...values) + 1 : Math.min(0, ...values) - 1;
+    layerBoost.value = { ...layerBoost.value, [id]: next };
+}
 const mode = ref<Mode>(props.initialMode ?? 'move');
 watch(mode, (m) => {
     // on a phone, bring the board into view when the editor sheet opens, so the edits are seen as they are made (a jump, not an animation)
@@ -542,6 +559,23 @@ onMounted(() => {
 watch(compactRows, (on) => {
     try {
         localStorage.setItem(COMPACT_KEY, on ? '1' : '0');
+    } catch {
+        // ignore
+    }
+});
+/** The faded ghost of a killed model: put away by default once its Remains marker is made (or none is due); can be kept on the table. */
+const DEAD_KEY = 'tabletop-show-dead';
+const showDead = ref(false);
+onMounted(() => {
+    try {
+        showDead.value = localStorage.getItem(DEAD_KEY) === '1';
+    } catch {
+        // storage unavailable: hidden
+    }
+});
+watch(showDead, (on) => {
+    try {
+        localStorage.setItem(DEAD_KEY, on ? '1' : '0');
     } catch {
         // ignore
     }
@@ -3012,7 +3046,7 @@ const fmt = (n: number) => (Math.round(n * 10) / 10).toString();
                         </text>
                     </g>
                     <g
-                        v-for="t in tokens"
+                        v-for="t in drawTokens"
                         :key="t.id"
                         :opacity="dimmed(elevationOf(t)) ? DIMMED_OPACITY : t.killed ? 0.35 : t.info?.activated ? 0.7 : 1"
                         :data-testid="`token-${t.id}`"
@@ -3164,7 +3198,7 @@ const fmt = (n: number) => (Math.round(n * 10) / 10).toString();
                     </g>
                     <!-- badges and chips are drawn after every model, so a big base never covers a small one's tokens -->
                     <g
-                        v-for="t in tokens"
+                        v-for="t in drawTokens"
                         :key="`over-${t.id}`"
                         :opacity="dimmed(elevationOf(t)) ? DIMMED_OPACITY : t.killed ? 0.35 : t.info?.activated ? 0.7 : 1"
                         pointer-events="none"
@@ -3989,6 +4023,10 @@ const fmt = (n: number) => (Math.round(n * 10) / 10).toString();
                                 <input v-model="compactRows" type="checkbox" class="size-6 shrink-0" data-testid="compact-toggle" />
                                 <span>Compact model list <span class="text-muted-foreground">(one line each)</span></span>
                             </label>
+                            <label class="flex min-h-10 cursor-pointer items-center gap-2 text-sm" title="The faded ghost of a killed model">
+                                <input v-model="showDead" type="checkbox" class="size-6 shrink-0" data-testid="dead-toggle" />
+                                <span>Show killed models <span class="text-muted-foreground">(a faded ghost; its Remains marker stays)</span></span>
+                            </label>
                             <label v-if="variants.length" class="block text-sm">
                                 <span class="mb-1 block font-medium">Which side</span>
                                 <select
@@ -4791,11 +4829,7 @@ const fmt = (n: number) => (Math.round(n * 10) / 10).toString();
                                     </p>
                                 </div>
                             </div>
-                            <div
-                                v-if="canKill || sandbox || (selected.marker && !selected.locked)"
-                                class="mt-3 flex flex-wrap items-center gap-1 border-t pt-3"
-                                data-testid="model-danger"
-                            >
+                            <div class="mt-3 flex flex-wrap items-center gap-1 border-t pt-3" data-testid="model-danger">
                                 <Button
                                     v-if="canKill"
                                     size="sm"
@@ -4803,6 +4837,12 @@ const fmt = (n: number) => (Math.round(n * 10) / 10).toString();
                                     :data-testid="selected.killed ? 'model-revive' : 'model-kill'"
                                     @click="emit('killChange', selected.id, !selected.killed)"
                                     >{{ selected.killed ? 'Bring it back' : 'Mark killed' }}</Button
+                                >
+                                <Button size="sm" variant="outline" data-testid="layer-front" @click="layerMove(selected.id, 'front')"
+                                    >Bring to front</Button
+                                >
+                                <Button size="sm" variant="outline" data-testid="layer-back" @click="layerMove(selected.id, 'back')"
+                                    >Send to back</Button
                                 >
                                 <Button
                                     v-if="sandbox || (selected.marker && !selected.locked)"

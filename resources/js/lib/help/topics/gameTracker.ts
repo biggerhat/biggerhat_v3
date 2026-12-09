@@ -63,6 +63,10 @@ const gameTracker: HelpTopic = {
                     body: 'Choose your faction, then your master. Confirm each choice from the bar at the bottom of the screen (on a phone it floats above the tab bar).',
                 },
                 {
+                    title: 'Cards without a signal',
+                    body: "Settings, then Offline cards, keeps the card images of the games you are playing on your device: both crews' models, what they summon or replace into, the upgrades they can take, and the crew upgrade in play. Press Save beside a game while you are online, and it shows how many cards are saved and when. The cards of a game you open are also kept quietly in the background. Only the card images are kept: the tracker itself still needs a connection.",
+                },
+                {
                     title: 'Choosing a crew',
                     body: 'Pick one of your saved crews for that faction and master, or press Create New Crew to build one in the Crew Builder. A bar there says "Use this crew in game", which sends the crew back here. Crews that are over budget are marked.',
                 },

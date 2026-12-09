@@ -115,6 +115,10 @@ const crewBuilder: HelpTopic = {
                     body: 'A crew is private until you make it public with the Public / Private button. Make it public to get a share link, and use the link button to copy it. Anyone with the link can see the crew.',
                 },
                 {
+                    title: 'Using a crew offline',
+                    body: "Settings, then Offline cards, keeps the card images of your crews on your device: each crew's models, its crew upgrade, and what it summons or can take. Press Save beside a crew while you are online (or Save everything below), and it shows how many cards are saved and when; press Refresh after the cards change. The cards of a crew you open are also kept quietly in the background. This is for the card images only: the page itself still needs a connection to open.",
+                },
+                {
                     title: 'Exporting',
                     body: 'The export menu has Copy as Text, Copy as Markdown (for forums and Discord), Export PDF (with References) for a printable list that includes the tokens, markers and upgrades your crew uses, and Quick Reference Sheet, a one-page list that needs the crew to be saved first.',
                     image: {

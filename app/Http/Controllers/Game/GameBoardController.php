@@ -549,9 +549,16 @@ class GameBoardController extends Controller
                     return;
                 }
                 $count = array_key_exists('count', $m) ? $m['count'] : ($existing['count'] ?? null);
+                // a generic model (no card) keeps its own base, name and health instead of a marker kind
+                $generic = ($existing['base_mm'] ?? $m['base_mm'] ?? null) !== null && ($existing['marker_id'] ?? $m['marker_id'] ?? null) === null;
+                $kept = fn (string $key) => $counterOnly || ! array_key_exists($key, $m) ? ($existing[$key] ?? null) : $m[$key];
                 $placed->put($m['id'], array_filter([
                     'id' => $m['id'],
-                    'marker_id' => (int) ($existing['marker_id'] ?? $m['marker_id']),
+                    'marker_id' => $generic ? null : (int) ($existing['marker_id'] ?? $m['marker_id']),
+                    'base_mm' => $generic ? (int) ($existing['base_mm'] ?? $m['base_mm']) : null,
+                    'name' => $generic ? Str::limit((string) ($kept('name') ?? 'Model'), 40, '') : null,
+                    'health' => $generic && $kept('health') !== null ? (int) $kept('health') : null,
+                    'max_health' => $generic && $kept('max_health') !== null ? (int) $kept('max_health') : null,
                     'owner' => (int) $owner,
                     'x' => $counterOnly ? $existing['x'] : round((float) $m['x'], 2),
                     'y' => $counterOnly ? $existing['y'] : round((float) $m['y'], 2),
@@ -560,8 +567,8 @@ class GameBoardController extends Controller
             }
 
             // Strategy markers do not count towards the limit of five of a kind (p.45).
-            $strategy = Marker::query()->whereIn('id', $placed->pluck('marker_id')->unique())->where('is_strategy', true)->pluck('id')->all();
-            $limited = $placed->reject(fn ($m) => in_array((int) $m['marker_id'], $strategy, true));
+            $strategy = Marker::query()->whereIn('id', $placed->pluck('marker_id')->filter()->unique())->where('is_strategy', true)->pluck('id')->all();
+            $limited = $placed->reject(fn ($m) => ($m['marker_id'] ?? null) === null || in_array((int) $m['marker_id'], $strategy, true));
             if ($limited->groupBy(fn ($m) => ($m['owner'] ?? 0).'-'.$m['marker_id'])->contains(fn ($group) => $group->count() > self::MARKERS_PER_PLAYER)) {
                 $problem = 'limit';
 

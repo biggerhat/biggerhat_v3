@@ -1,1 +1,0 @@
-O:23:"PHPStan\Cache\CacheItem":2:{s:11:"variableKey";s:73:"v2-db4e66ce5a01dd085ae646af07c1fbff81db443f1be3a47cbc732c7741d15b48-8.2.1";s:4:"data";a:3:{s:7:"classes";a:1:{s:45:"illuminate\notifications\databasenotification";b:1;}s:9:"functions";a:0:{}s:9:"constants";a:0:{}}}

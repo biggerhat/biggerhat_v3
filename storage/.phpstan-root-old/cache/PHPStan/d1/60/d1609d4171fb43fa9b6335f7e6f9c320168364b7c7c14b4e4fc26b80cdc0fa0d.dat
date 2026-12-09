@@ -1,1 +1,0 @@
-O:23:"PHPStan\Cache\CacheItem":2:{s:11:"variableKey";s:73:"v2-bf286a9b43942bdd00e90947c3fc19ace579c8aa88fbb4185b7932828bf8f492-8.2.1";s:4:"data";a:3:{s:7:"classes";a:1:{s:50:"illuminate\notifications\messages\broadcastmessage";b:1;}s:9:"functions";a:0:{}s:9:"constants";a:0:{}}}

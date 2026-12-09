@@ -704,7 +704,12 @@ const effectiveIgnores = (t: Token): string[] => {
 };
 /** A model's Sp for the move about to be made: its card's Sp plus what its card effects add (a Charge's +2 Sp), never below 0. */
 const spWithCard = (t: Token): number | undefined =>
-    t.sp === undefined ? undefined : Math.max(0, t.sp + speedBonus(t.cardEffects, moveChoices.value[t.id] ?? [], moveKind.value));
+    t.sp === undefined ? undefined : Math.max(0, t.sp + speedBonus(t.cardEffects, moveChoices.value[t.id] ?? [], moveKind.value) + tokenSpeed(t));
+/** Hastened gives +2 Sp until the model ends its activation, and Staggered cancels it (CRG, Conditions and tokens). */
+function tokenSpeed(t: Token): number {
+    const names = (t.info?.tokens ?? []).map((x) => x.name.toLowerCase());
+    return names.includes('hastened') && !names.includes('staggered') ? 2 : 0;
+}
 /** What one of a model's move effects does, in words, for its panel. */
 function moveEffectText(m: MoveEffect): string {
     const parts: string[] = [];

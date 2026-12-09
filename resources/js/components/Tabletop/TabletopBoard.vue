@@ -77,6 +77,7 @@ import {
     type Token,
 } from '@/lib/tabletop/geometry';
 import CharacterPicker, { type CharacterOption } from '@/components/Tabletop/CharacterPicker.vue';
+import GameAttachedUpgradeDrawer from '@/components/Game/GameAttachedUpgradeDrawer.vue';
 import SavedCrewPicker from '@/components/Tabletop/SavedCrewPicker.vue';
 import MarkerPicker from '@/components/Tabletop/MarkerPicker.vue';
 import GameCardFullscreenDialog from '@/components/Game/GameCardFullscreenDialog.vue';
@@ -1055,6 +1056,14 @@ function badgesOf(info?: ModelInfo): { chips: Chip[] } {
     const out = { chips: shown };
     badgeCache.set(info, out);
     return out;
+}
+/** An attached upgrade's card, opened in a drawer like a character's (from its chip in the model list). */
+const upgradeDrawer = ref(false);
+const upgradeCard = ref<any>(null);
+function openUpgradeCard(upgrade: any) {
+    if (!upgrade.front_image && !upgrade.description && !upgrade.actions?.length && !upgrade.abilities?.length) return;
+    upgradeCard.value = upgrade;
+    upgradeDrawer.value = true;
 }
 const selected = computed(() => tokens.value.find((t) => t.id === selectedId.value) ?? null);
 
@@ -4372,6 +4381,7 @@ const fmt = (n: number) => (Math.round(n * 10) / 10).toString();
                                 :options-open="selectedId === String(m.id)"
                                 @toggle-options="toggleSelect(m)"
                                 @preview="openCard(m)"
+                                @upgrade-preview="openUpgradeCard"
                             />
                             <div
                                 v-if="(unplacedIds.has(String(m.id)) || anchorOf(String(m.id))) && canEditCrew(m)"
@@ -5054,6 +5064,7 @@ const fmt = (n: number) => (Math.round(n * 10) / 10).toString();
                 @open-fullscreen="fullscreen = { src: $event.src, backSrc: $event.backSrc, title: $event.title }"
                 @notes-change="cardNotes"
             />
+            <GameAttachedUpgradeDrawer :open="upgradeDrawer" :upgrade="upgradeCard" @update:open="upgradeDrawer = $event" />
             <GameCardFullscreenDialog
                 :open="!!fullscreen"
                 :src="fullscreen?.src ?? null"

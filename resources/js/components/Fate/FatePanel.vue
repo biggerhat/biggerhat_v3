@@ -518,7 +518,8 @@ const pileOpen = computed({
                                 </p>
                                 <div class="flex flex-wrap gap-1">
                                     <Button v-if="canCheat(f)" size="sm" variant="outline" :disabled="busy" data-testid="fate-cheat" @click="cheat(f)"
-                                        >Cheat with {{ picked !== null ? cardLabel(picked) : 'the picked card' }}</Button
+                                        >Cheat {{ f.owner_slot === actingSlot ? 'your result' : `${nameOf(f.owner_slot)}'s result` }} with
+                                        {{ picked !== null ? cardLabel(picked) : 'the picked card' }}</Button
                                     >
                                     <Button
                                         v-if="canPass(f)"

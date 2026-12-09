@@ -384,6 +384,14 @@ class FateDeckService
         return null;
     }
 
+    /** In an opposed duel each player cheats only their own result, from their own hand. */
+    private function assertOwnFlipInDuel(GameFateFlip $flip, GamePlayer $actor): void
+    {
+        if ($flip->duel_role !== null && $flip->duel_with !== null && $flip->game_player_id !== $actor->id) {
+            throw new FateException('In an opposed duel you can only cheat your own result.');
+        }
+    }
+
     /** In a linked duel nobody cheats or passes out of turn: both totals first, then the lowest total (the resister on a tie), then the other. */
     private function assertCheatTurn(GameFateFlip $flip, GamePlayer $actor): void
     {
@@ -436,6 +444,7 @@ class FateDeckService
                 throw new FateException('That flip belongs to another game.');
             }
             $this->assertCheatTurn($flip, $cheater);
+            $this->assertOwnFlipInDuel($flip, $cheater);
             $old = $flip->chosen_id ? GameFateCard::query()->find($flip->chosen_id) : null;
             if ($old === null) {
                 throw new FateException('Choose the flip\'s result before cheating it.');
@@ -470,6 +479,7 @@ class FateDeckService
         return $this->locked($player, function () use ($player, $flip) {
             $flip = $this->openFlip($flip);
             $this->assertCheatTurn($flip, $player);
+            $this->assertOwnFlipInDuel($flip, $player);
             if (! in_array($player->id, $flip->cheaters ?? [], true)) {
                 $flip->update(['cheaters' => [...($flip->cheaters ?? []), $player->id]]);
                 $this->log($player, 'fate.cheat_declined', ['flip' => $flip->id]);

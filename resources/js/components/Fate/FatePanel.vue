@@ -158,10 +158,13 @@ const cheatable = (f: FateFlip) =>
     f.chosen.card !== BLACK_JOKER &&
     !(f.chosen.card === RED_JOKER && f.owner_slot === actingSlot.value) &&
     // in a linked duel only the player whose turn it is may cheat: the lowest total first (the resister on a tie), then the other
-    (!f.duel?.linked || f.duel.cheat_turn === actingSlot.value);
+    (!f.duel?.linked || (f.duel.cheat_turn === actingSlot.value && f.owner_slot === actingSlot.value));
 const cheatableFlips = computed(() => (state.value?.flips ?? []).filter(cheatable));
 const canPass = (f: FateFlip) =>
-    !!f.chosen && actingSlot.value !== null && !f.cheaters.includes(actingSlot.value) && (!f.duel?.linked || f.duel.cheat_turn === actingSlot.value);
+    !!f.chosen &&
+    actingSlot.value !== null &&
+    !f.cheaters.includes(actingSlot.value) &&
+    (!f.duel?.linked || (f.duel.cheat_turn === actingSlot.value && f.owner_slot === actingSlot.value));
 const chooseCard = (f: FateFlip, card: number) => run('choose', { flip: f.id, card, suit: card === RED_JOKER ? jokerSuit.value : undefined });
 async function cheat(f: FateFlip) {
     if (picked.value === null) return;

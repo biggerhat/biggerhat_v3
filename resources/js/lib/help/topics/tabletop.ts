@@ -293,7 +293,7 @@ const tabletop: HelpTopic = {
                 },
                 {
                     title: 'Opposed duels',
-                    body: 'For an opposed duel, flip as the attacker and have the other player flip as the resister. Each enters their total. The table then follows the cheating order for you: the lowest total first, the resister on a tie, then the other player.',
+                    body: 'For an opposed duel, flip as the attacker and have the other player flip as the resister. Each enters their total. The table then follows the cheating order for you: the lowest total first, the resister on a tie, then the other player. In a duel you cheat only your own result, with a card from your own hand; the other player's result has no cheat button for you.',
                 },
             ],
         },

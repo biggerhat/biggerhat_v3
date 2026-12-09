@@ -43,7 +43,12 @@ import { computed, onMounted, onUnmounted, ref, watch } from 'vue';
 
 interface PlacedMarker {
     id: string;
-    marker_id: number;
+    /** Null for a generic model, which has a base size, a name and health instead. */
+    marker_id: number | null;
+    base_mm?: number;
+    name?: string;
+    health?: number;
+    max_health?: number;
     /** The slot of the player who placed it: only they move or pick it up. */
     owner: number;
     x: number;
@@ -1050,6 +1055,20 @@ const shownMarkers = computed(() => (viewing.value ? props.history![String(viewT
 const markerTokens = computed<Token[]>(() =>
     shownMarkers.value.map((pm): Token => {
         const option = props.markers.find((m) => m.id === pm.marker_id);
+        if (pm.marker_id === null && pm.base_mm) {
+            return {
+                id: pm.id,
+                name: pm.name ?? 'Model',
+                side: pm.owner === 2 ? 'b' : 'a',
+                baseMm: pm.base_mm,
+                x: pm.x,
+                y: pm.y,
+                generic: true,
+                count: pm.count,
+                info: { health: pm.health, maxHealth: pm.max_health, tokens: [] },
+                locked: props.read_only || viewing.value || !playerFor(pm.owner)?.mine,
+            };
+        }
         return {
             id: pm.id,
             name: option?.name ?? 'Marker',
@@ -1058,7 +1077,7 @@ const markerTokens = computed<Token[]>(() =>
             x: pm.x,
             y: pm.y,
             marker: true,
-            markerId: pm.marker_id,
+            markerId: pm.marker_id ?? undefined,
             count: pm.count,
             strategy: option?.strategy || undefined,
             locked: props.read_only || viewing.value || !playerFor(pm.owner)?.mine,
@@ -1160,10 +1179,19 @@ function terrainChanged(pieces: TerrainPiece[]) {
 }
 
 /** One request per change: upsert some markers and/or remove some. The server merges, so the other player's edits are kept. */
-function saveMarkers(change: {
-    upsert?: { id: string; marker_id: number; owner: number; x: number; y: number; count?: number }[];
-    remove?: string[];
-}) {
+type MarkerUpsert = {
+    id: string;
+    marker_id?: number;
+    base_mm?: number;
+    name?: string;
+    health?: number;
+    max_health?: number;
+    owner: number;
+    x: number;
+    y: number;
+    count?: number;
+};
+function saveMarkers(change: { upsert?: MarkerUpsert[]; remove?: string[] }) {
     router.put(route('games.board.markers', props.game.uuid), JSON.parse(JSON.stringify(change)), {
         preserveScroll: true,
         preserveState: true,
@@ -1205,7 +1233,22 @@ function removeToken(id: string) {
     saveMarkers({ remove: [id] });
 }
 
+/** A model with no card, set down by base size (campaign and co-op figures): named and given health in its options. */
+function addGeneric(g: { side: 'a' | 'b'; baseMm: number; name: string; health: number; x: number; y: number }) {
+    const owner = g.side === 'a' ? 1 : 2;
+    const id = `g${Date.now().toString(36)}${Math.floor(Math.random() * 1296).toString(36)}`;
+    const entry = { id, marker_id: null, base_mm: g.baseMm, name: g.name, health: g.health, max_health: g.health, owner, x: g.x, y: g.y };
+    placed.value = [...placed.value, entry];
+    saveMarkers({ upsert: [{ id, base_mm: g.baseMm, name: g.name, health: g.health, max_health: g.health, owner, x: g.x, y: g.y }] });
+}
+
 function moved(t: Token) {
+    if (t.generic) {
+        const pm = { base_mm: t.baseMm, name: t.name, health: t.info?.health, max_health: t.info?.maxHealth, x: t.x, y: t.y };
+        placed.value = placed.value.map((p) => (p.id === t.id ? { ...p, ...pm } : p));
+        saveMarkers({ upsert: [{ id: t.id, owner: t.side === 'b' ? 2 : 1, ...pm }] });
+        return;
+    }
     if (t.marker && t.markerId !== undefined) {
         placed.value = placed.value.map((pm) => (pm.id === t.id ? { ...pm, x: t.x, y: t.y, count: t.count } : pm));
         saveMarkers({ upsert: [{ id: t.id, marker_id: t.markerId, owner: t.side === 'b' ? 2 : 1, x: t.x, y: t.y, count: t.count ?? 0 }] });
@@ -1364,6 +1407,7 @@ function moved(t: Token) {
             :game-info="gameTabInfo"
             @model-change="modelChange"
             @replace-model="openReplace"
+            :can-add-generic="!read_only && game.status === 'in_progress'"
             :can-summon="!read_only && game.status === 'in_progress'"
             @summon="openSummon"
             :move-requests="game.is_solo || read_only ? undefined : moveRequests"
@@ -1372,6 +1416,7 @@ function moved(t: Token) {
             :can-signal="!read_only && !game.is_solo"
             @ping="sendPing"
             @measure="sendMeasure"
+            @add-generic="addGeneric"
             @ask-move="askMove"
             @answer-move="answerMove"
             @kill-change="killChange"

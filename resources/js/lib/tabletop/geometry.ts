@@ -88,6 +88,8 @@ export interface Token {
     /** A marker from the markers table rather than a model in a crew. */
     marker?: boolean;
     markerId?: number;
+    /** A model with no card (a campaign or co-op figure), placed by base size and named on the table. */
+    generic?: boolean;
     /** A counter on a marker (votes, progress); shared by both players. */
     count?: number;
     baseMm: number;

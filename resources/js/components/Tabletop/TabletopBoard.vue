@@ -129,6 +129,7 @@ import {
     TriangleAlert,
     User,
     Users,
+    Shapes,
     Sparkles,
 } from 'lucide-vue-next';
 import { useFactionColor } from '@/composables/useFactionColor';
@@ -180,6 +181,8 @@ const props = withDefaults(
         canSignal?: boolean;
         /** Asks for a move of a model: the owner of each answers. Only a game with two players has them. */
         moveRequests?: { id: string; member_id: number; by_slot: number; x: number; y: number; note?: string }[];
+        /** Offer "Generic model" in the Add menu: a figure with no card, placed by base size. */
+        canAddGeneric?: boolean;
         /** Offer "Summon" in the Add menu (a game in progress): the page opens its own summon dialog for the side. */
         canSummon?: boolean;
         /** Auras players have chosen to show both sides, saved with the game. Without it, auras are private to this browser. */
@@ -246,6 +249,8 @@ const emit = defineEmits<{
     killChange: [id: string, killed: boolean];
     /** Add or take away a soulstone for a crew (the counter beside its models). */
     soulstones: [slot: number, delta: number];
+    /** Put down a model with no card, by base size (campaign and co-op figures). */
+    addGeneric: [g: { side: 'a' | 'b'; baseMm: number; name: string; health: number; x: number; y: number }];
     /** Point at a place on the table for the other player. */
     ping: [at: Point];
     /** What this player is measuring right now (a move or the ruler), shown to the other player; null when it is put away. */
@@ -2051,7 +2056,7 @@ function deleteSelection() {
     for (const id of ids) {
         const t = tokens.value.find((x) => x.id === id);
         if (!t || t.locked) continue;
-        if (t.marker || props.sandbox) emit('remove', id);
+        if (t.marker || t.generic || props.sandbox) emit('remove', id);
         else if (!t.killed && crewRows.value.length) emit('killChange', id, true);
         else continue;
         n++;
@@ -2068,6 +2073,43 @@ function setCount(t: Token, count: number) {
     const next = Math.min(99, Math.max(0, Math.round(count) || 0));
     if (next) token.count = next;
     else delete token.count;
+    emit('moved', { ...token });
+}
+// ----- generic models: a figure with no card, set down by base size and named and given health here -----
+const genericDialog = ref(false);
+const genericBase = ref(30);
+const genericName = ref('Model');
+const genericHealth = ref(3);
+const GENERIC_BASES = [30, 40, 50];
+const openGeneric = () => {
+    genericName.value = 'Model';
+    genericDialog.value = true;
+};
+function placeGeneric() {
+    const at = spawnSpot(markerSide.value, genericBase.value);
+    spawnsExpected.push({ at });
+    emit('addGeneric', {
+        side: markerSide.value,
+        baseMm: genericBase.value,
+        name: genericName.value.trim() || 'Model',
+        health: Math.min(99, Math.max(1, Math.round(genericHealth.value) || 1)),
+        ...at,
+    });
+    note.value = `A ${genericBase.value}mm model added in the ${markerSide.value === 'a' ? 'top left' : 'bottom right'} corner, outlined in yellow. Drag it into place, then name it in its options.`;
+    genericDialog.value = false;
+}
+/** A generic model's name and health are edited in its options and saved with the table. */
+function editGeneric(t: Token, change: { name?: string; health?: number; maxHealth?: number }) {
+    const token = tokens.value.find((x) => x.id === t.id);
+    if (!token?.generic || token.locked) return;
+    if (change.name !== undefined) token.name = change.name.trim().slice(0, 40) || 'Model';
+    const info = { tokens: [], ...token.info };
+    if (change.maxHealth !== undefined) {
+        info.maxHealth = Math.min(99, Math.max(1, change.maxHealth));
+        info.health = Math.min(info.health ?? info.maxHealth, info.maxHealth);
+    }
+    if (change.health !== undefined) info.health = Math.min(info.maxHealth ?? 99, Math.max(0, change.health));
+    token.info = info;
     emit('moved', { ...token });
 }
 /** Ctrl+D: another of the chosen marker, set just beside it. */
@@ -2921,7 +2963,7 @@ watch(
         if (!spawnsExpected.length) return;
         const known = new Set(Object.keys(spawnedAt.value));
         const fresh = props.tokens.filter(
-            (t) => t.marker && !known.has(t.id) && spawnsExpected.some((s) => Math.hypot(s.at.x - t.x, s.at.y - t.y) < 0.05),
+            (t) => (t.marker || t.generic) && !known.has(t.id) && spawnsExpected.some((s) => Math.hypot(s.at.x - t.x, s.at.y - t.y) < 0.05),
         );
         if (!fresh.length) return;
         const next = { ...spawnedAt.value };
@@ -3568,7 +3610,7 @@ const fmt = (n: number) => (Math.round(n * 10) / 10).toString();
                         pointer-events="none"
                     >
                         <circle
-                            v-if="t.marker && isFresh(t)"
+                            v-if="(t.marker || t.generic) && isFresh(t)"
                             :cx="t.x"
                             :cy="t.y"
                             :r="baseRadius(t.baseMm) + 0.3"
@@ -4531,6 +4573,12 @@ const fmt = (n: number) => (Math.round(n * 10) / 10).toString();
                                 <DropdownMenuItem v-if="markers && markerSides.length" data-testid="marker-open" @select="openMarkerDialog"
                                     ><MapPin class="mr-2 size-4" />Marker</DropdownMenuItem
                                 >
+                                <DropdownMenuItem
+                                    v-if="canAddGeneric && !sandbox && markerSides.length"
+                                    data-testid="generic-open"
+                                    @select="openGeneric"
+                                    ><Shapes class="mr-2 size-4" />Generic model</DropdownMenuItem
+                                >
                                 <template v-if="canSummon && !sandbox">
                                     <DropdownMenuItem
                                         v-for="s in markerSides"
@@ -5353,6 +5401,59 @@ const fmt = (n: number) => (Math.round(n * 10) / 10).toString();
                                     @click="emit('killChange', selected.id, !selected.killed)"
                                     >{{ selected.killed ? 'Bring it back' : 'Mark killed' }}</Button
                                 >
+                                <div v-if="selected.generic && !selected.locked" class="w-full space-y-1.5 text-sm" data-testid="generic-panel">
+                                    <label class="block">
+                                        <span class="mb-0.5 block text-muted-foreground">Name</span>
+                                        <input
+                                            :value="selected.name"
+                                            maxlength="40"
+                                            class="w-full rounded-md border bg-background px-2 py-1"
+                                            data-testid="generic-name"
+                                            @change="editGeneric(selected, { name: ($event.target as HTMLInputElement).value })"
+                                        />
+                                    </label>
+                                    <div class="flex items-center gap-1">
+                                        <span class="flex-1 text-muted-foreground">Health</span>
+                                        <Button
+                                            size="icon"
+                                            variant="outline"
+                                            class="size-7"
+                                            aria-label="One less health"
+                                            @click="editGeneric(selected, { health: (selected.info?.health ?? 0) - 1 })"
+                                            ><Minus class="size-3.5"
+                                        /></Button>
+                                        <span class="min-w-10 text-center font-medium" data-testid="generic-health"
+                                            >{{ selected.info?.health ?? 0 }} / {{ selected.info?.maxHealth ?? 0 }}</span
+                                        >
+                                        <Button
+                                            size="icon"
+                                            variant="outline"
+                                            class="size-7"
+                                            aria-label="One more health"
+                                            @click="editGeneric(selected, { health: (selected.info?.health ?? 0) + 1 })"
+                                            ><Plus class="size-3.5"
+                                        /></Button>
+                                    </div>
+                                    <div class="flex items-center gap-1">
+                                        <span class="flex-1 text-muted-foreground">Most health</span>
+                                        <Button
+                                            size="icon"
+                                            variant="outline"
+                                            class="size-7"
+                                            aria-label="Lower the most health"
+                                            @click="editGeneric(selected, { maxHealth: (selected.info?.maxHealth ?? 1) - 1 })"
+                                            ><Minus class="size-3.5"
+                                        /></Button>
+                                        <Button
+                                            size="icon"
+                                            variant="outline"
+                                            class="size-7"
+                                            aria-label="Raise the most health"
+                                            @click="editGeneric(selected, { maxHealth: (selected.info?.maxHealth ?? 1) + 1 })"
+                                            ><Plus class="size-3.5"
+                                        /></Button>
+                                    </div>
+                                </div>
                                 <div v-if="selected.marker && !readOnly" class="flex w-full items-center gap-1 text-sm" data-testid="marker-counter">
                                     <span class="text-muted-foreground">Counter</span>
                                     <Button
@@ -5388,7 +5489,7 @@ const fmt = (n: number) => (Math.round(n * 10) / 10).toString();
                                     >Send to back</Button
                                 >
                                 <Button
-                                    v-if="sandbox || (selected.marker && !selected.locked)"
+                                    v-if="sandbox || ((selected.marker || selected.generic) && !selected.locked)"
                                     variant="ghost"
                                     size="sm"
                                     class="text-destructive hover:text-destructive"
@@ -5581,6 +5682,50 @@ const fmt = (n: number) => (Math.round(n * 10) / 10).toString();
                     </label>
                     <CharacterPicker :key="characterKey" :url="characterSearchUrl" @add="addCharacter" />
                     <SavedCrewPicker v-if="crewsUrl && !replacing" :key="`crews${characterKey}`" :url="crewsUrl" @add="addCrew" />
+                </DialogContent>
+            </Dialog>
+            <Dialog v-model:open="genericDialog">
+                <DialogContent class="max-w-sm" data-testid="generic-dialog">
+                    <DialogHeader>
+                        <DialogTitle>Add a generic model</DialogTitle>
+                        <DialogDescription
+                            >A figure with no card (a campaign or co-op model). Set its base size now; rename it and change its health in its
+                            options.</DialogDescription
+                        >
+                    </DialogHeader>
+                    <label v-if="markerSides.length > 1" class="block text-sm">
+                        <span class="mb-1 block font-medium">For</span>
+                        <select v-model="markerSide" class="w-full rounded-md border bg-background px-2 py-1.5" data-testid="generic-side">
+                            <option v-for="s in markerSides" :key="s.side" :value="s.side">{{ s.label }}</option>
+                        </select>
+                    </label>
+                    <label class="block text-sm">
+                        <span class="mb-1 block font-medium">Base size</span>
+                        <select v-model.number="genericBase" class="w-full rounded-md border bg-background px-2 py-1.5" data-testid="generic-base">
+                            <option v-for="b in GENERIC_BASES" :key="b" :value="b">{{ b }}mm</option>
+                        </select>
+                    </label>
+                    <label class="block text-sm">
+                        <span class="mb-1 block font-medium">Name</span>
+                        <input
+                            v-model="genericName"
+                            maxlength="40"
+                            class="w-full rounded-md border bg-background px-2 py-1.5"
+                            data-testid="generic-new-name"
+                        />
+                    </label>
+                    <label class="block text-sm">
+                        <span class="mb-1 block font-medium">Health</span>
+                        <input
+                            v-model.number="genericHealth"
+                            type="number"
+                            min="1"
+                            max="99"
+                            class="w-full rounded-md border bg-background px-2 py-1.5"
+                            data-testid="generic-new-health"
+                        />
+                    </label>
+                    <Button data-testid="generic-add" @click="placeGeneric">Add to the table</Button>
                 </DialogContent>
             </Dialog>
             <Dialog v-model:open="markerDialog">

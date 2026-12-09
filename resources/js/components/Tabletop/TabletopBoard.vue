@@ -594,6 +594,23 @@ watch(showDead, (on) => {
         // ignore
     }
 });
+/** Opening a model's card in the list also opens its options (and closing it closes them). Kept on this device. */
+const CARD_OPTIONS_KEY = 'tabletop-card-with-options';
+const cardWithOptions = ref(false);
+onMounted(() => {
+    try {
+        cardWithOptions.value = localStorage.getItem(CARD_OPTIONS_KEY) === '1';
+    } catch {
+        // storage unavailable: separate
+    }
+});
+watch(cardWithOptions, (on) => {
+    try {
+        localStorage.setItem(CARD_OPTIONS_KEY, on ? '1' : '0');
+    } catch {
+        // ignore
+    }
+});
 const HEIGHTS_KEY = 'tabletop-heights';
 const showHeights = ref(true);
 const showBadges = ref(true);
@@ -1147,8 +1164,11 @@ const panelTarget = computed(() => (crewRows.value.length && selected.value && !
 const toggleSelect = (m: CrewMember) => (selectedId.value = selectedId.value === String(m.id) ? null : String(m.id));
 const toggleCard = (m: CrewMember) => {
     const next = new Set(openCards.value);
-    if (!next.delete(m.id)) next.add(m.id);
+    const opened = !next.delete(m.id);
+    if (opened) next.add(m.id);
     openCards.value = next;
+    // with "Open options with the card" on, the card and the options open and close together
+    if (cardWithOptions.value) selectedId.value = opened ? String(m.id) : selectedId.value === String(m.id) ? null : selectedId.value;
 };
 const crewHealth = (m: CrewMember, health: number) =>
     emit('modelChange', String(m.id), { health: Math.min(m.max_health ?? health, Math.max(0, health)) });
@@ -2044,6 +2064,9 @@ function onKey(e: KeyboardEvent) {
             e.preventDefault();
             endGuide();
         }
+    } else if (e.key === 'Escape' && ctx.value) {
+        e.preventDefault();
+        closeContext();
     } else if (e.key === 'Escape' && askMoveId.value) {
         e.preventDefault();
         askMoveId.value = null;
@@ -2073,7 +2096,60 @@ function onKeyUp(e: KeyboardEvent) {
     }
 }
 
+// ----- right-click menu: tokens, health, markers and kill for what is under the pointer (or for the whole picked group) -----
+interface CtxMenu {
+    left: number;
+    top: number;
+    at: Point;
+    ids: string[];
+}
+const ctx = ref<CtxMenu | null>(null);
+const ctxSearch = ref('');
+let rightDown: { x: number; y: number; hit: string | null; at: Point } | null = null;
+const ctxTokens = computed(() => (ctx.value?.ids ?? []).map((id) => tokens.value.find((t) => t.id === id)).filter((t): t is Token => !!t));
+const ctxModels = computed(() => ctxTokens.value.filter((t) => !t.marker && !t.locked && !t.killed));
+const ctxCrew = computed(() => ctxModels.value.map((t) => crewRows.value.find((m) => String(m.id) === t.id)).filter((m): m is CrewMember => !!m));
+const ctxMarkers = computed(() => ctxTokens.value.filter((t) => t.marker));
+const ctxTokenChoices = computed(() => {
+    const q = ctxSearch.value.trim().toLowerCase();
+    return (props.tokenOptions ?? []).filter((o) => !q || o.name.toLowerCase().includes(q)).slice(0, 10);
+});
+function openContext(e: PointerEvent, hit: Token | null, at: Point) {
+    const picked = hit && groupIds.value.length > 1 && groupIds.value.includes(hit.id) ? [...groupIds.value] : hit ? [hit.id] : [];
+    if (hit && !picked.includes(hit.id)) picked.push(hit.id);
+    if (hit && picked.length === 1) selectedId.value = hit.id;
+    ctxSearch.value = '';
+    // keep the menu inside the window
+    ctx.value = { left: Math.min(e.clientX, window.innerWidth - 260), top: Math.min(e.clientY, window.innerHeight - 340), at, ids: picked };
+}
+const closeContext = () => (ctx.value = null);
+function ctxAddToken(o: { id: number; name: string }) {
+    for (const m of ctxCrew.value) {
+        if (!m.attached_tokens.some((t: { id: number }) => t.id === o.id))
+            emit('modelChange', String(m.id), { tokens: [...m.attached_tokens, { id: o.id, name: o.name }] });
+    }
+    note.value = `${o.name} added to ${ctxCrew.value.length} ${ctxCrew.value.length === 1 ? 'model' : 'models'}.`;
+    closeContext();
+}
+function ctxHealth(delta: number) {
+    for (const m of ctxCrew.value) crewHealth(m, (m.current_health ?? 0) + delta);
+}
+function ctxKill() {
+    for (const t of ctxModels.value) emit('killChange', t.id, true);
+    closeContext();
+}
+function ctxActivated(on: boolean) {
+    for (const t of ctxModels.value) emit('modelChange', t.id, { activated: on });
+    closeContext();
+}
+function ctxPlaceMarker() {
+    if (!ctx.value) return;
+    markerAt.value = ctx.value.at;
+    closeContext();
+    openMarkerDialog();
+}
 function onDown(e: PointerEvent) {
+    if (ctx.value) closeContext();
     // pressing the table gives it the keyboard (its mouse-down default is cancelled, which is what would otherwise focus it), so the
     // shortcuts work after a click as the help says
     svg.value?.focus({ preventScroll: true });
@@ -2091,6 +2167,10 @@ function onDown(e: PointerEvent) {
     }
     // the middle or right button, or the space bar held down, always moves the view (right-drag pans a zoomed table): Sight guidelines and the ruler use a plain drag for themselves
     if (e.button === 1 || e.button === 2 || spaceHeld) {
+        if (e.button === 2 && mode.value === 'move' && !props.readOnly) {
+            const at = toBoard(e.clientX, e.clientY);
+            rightDown = { x: e.clientX, y: e.clientY, hit: (keyTarget ?? tokenAt(at))?.id ?? null, at };
+        }
         drag = { kind: 'pan', last: { x: e.clientX, y: e.clientY } };
         return;
     }
@@ -2492,6 +2572,12 @@ function onUp(e: PointerEvent) {
         moveFrame = 0;
     }
     flushMove();
+    if (e.button === 2 && rightDown) {
+        // a right-click that did not drag the view opens the menu
+        const r = rightDown;
+        rightDown = null;
+        if (Math.hypot(e.clientX - r.x, e.clientY - r.y) < 5) openContext(e, r.hit ? (tokens.value.find((t) => t.id === r.hit) ?? null) : null, r.at);
+    }
     pointers.delete(e.pointerId);
     if (pointers.size < 2) pinch = null;
     legActive.value = false;
@@ -2715,6 +2801,9 @@ const MARKERS_PER_KIND = 5;
 const markerDialog = ref(false);
 /** A fresh search box each time the dialog opens. */
 const pickerKey = ref(0);
+watch(markerDialog, (open) => {
+    if (!open) markerAt.value = null;
+});
 const openMarkerDialog = () => {
     pickerKey.value++;
     markerDialog.value = true;
@@ -2743,6 +2832,8 @@ const markersOut = (side: 'a' | 'b') => props.tokens.filter((t) => t.marker && t
  * it is lost among the markers already there, and keeps a yellow dotted outline until it is picked up and moved.
  */
 const spawnedAt = ref<Record<string, Point>>({});
+/** Where the next marker goes: the spot right-clicked on the table, when the menu started it; otherwise its side's corner. */
+const markerAt = ref<Point | null>(null);
 const spawnsExpected: { at: Point }[] = [];
 const isFresh = (t: Token) => {
     const at = spawnedAt.value[t.id];
@@ -2779,10 +2870,14 @@ watch(
 );
 function placeMarker(m: MarkerOption) {
     if ((markersUsed.value[m.id] ?? 0) >= MARKERS_PER_KIND) return;
-    const at = spawnSpot(markerSide.value, m.base_mm);
+    const at = markerAt.value ? clampToTable({ baseMm: m.base_mm, ...markerAt.value }) : spawnSpot(markerSide.value, m.base_mm);
+    const where = markerAt.value
+        ? 'where you clicked'
+        : `in the ${markerSide.value === 'a' ? 'top left' : 'bottom right'} corner, outlined in yellow`;
+    markerAt.value = null;
     spawnsExpected.push({ at });
     emit('addMarker', { markerId: m.id, name: m.name, baseMm: m.base_mm, side: markerSide.value, ...at });
-    note.value = `${m.name} added in the ${markerSide.value === 'a' ? 'top left' : 'bottom right'} corner, outlined in yellow. Drag it into place.`;
+    note.value = `${m.name} added ${where}. Drag it into place.`;
     markerDialog.value = false;
 }
 function removeSelected() {
@@ -4262,6 +4357,13 @@ const fmt = (n: number) => (Math.round(n * 10) / 10).toString();
                                 <input v-model="compactRows" type="checkbox" class="size-6 shrink-0" data-testid="compact-toggle" />
                                 <span>Compact model list <span class="text-muted-foreground">(one line each)</span></span>
                             </label>
+                            <label
+                                class="flex min-h-10 cursor-pointer items-center gap-2 text-sm"
+                                title="Opening a model's card in the list also opens its options"
+                            >
+                                <input v-model="cardWithOptions" type="checkbox" class="size-6 shrink-0" data-testid="card-options-toggle" />
+                                <span>Open options with the card <span class="text-muted-foreground">(they open and close together)</span></span>
+                            </label>
                             <label class="flex min-h-10 cursor-pointer items-center gap-2 text-sm" title="The faded ghost of a killed model">
                                 <input v-model="showDead" type="checkbox" class="size-6 shrink-0" data-testid="dead-toggle" />
                                 <span>Show killed models <span class="text-muted-foreground">(a faded ghost; its Remains marker stays)</span></span>
@@ -5210,6 +5312,135 @@ const fmt = (n: number) => (Math.round(n * 10) / 10).toString();
                 @open-fullscreen="fullscreen = { src: $event.src, backSrc: $event.backSrc, title: $event.title }"
                 @notes-change="cardNotes"
             />
+            <!-- right-click menu: what is under the pointer (or the whole picked group) -->
+            <div
+                v-if="ctx"
+                class="fixed z-50 w-60 space-y-2 rounded-md border bg-popover p-2 text-sm text-popover-foreground shadow-md"
+                :style="{ left: `${ctx.left}px`, top: `${ctx.top}px` }"
+                role="menu"
+                data-testid="context-menu"
+                @pointerdown.stop
+                @contextmenu.prevent
+                @keydown.esc="closeContext"
+            >
+                <div class="truncate font-medium" data-testid="context-title">
+                    {{ ctxTokens.length > 1 ? `${ctxTokens.length} picked` : (ctxTokens[0]?.name ?? 'The table') }}
+                </div>
+                <template v-if="ctxModels.length">
+                    <div v-if="ctxCrew.length" class="flex items-center gap-1">
+                        <span class="flex-1 text-muted-foreground">Health</span>
+                        <Button
+                            size="icon"
+                            variant="outline"
+                            class="size-7"
+                            aria-label="One less health"
+                            data-testid="context-hurt"
+                            @click="ctxHealth(-1)"
+                            ><Minus class="size-3.5"
+                        /></Button>
+                        <Button
+                            size="icon"
+                            variant="outline"
+                            class="size-7"
+                            aria-label="One more health"
+                            data-testid="context-heal"
+                            @click="ctxHealth(1)"
+                            ><Plus class="size-3.5"
+                        /></Button>
+                    </div>
+                    <div v-if="tokenOptions?.length" class="space-y-1">
+                        <input
+                            v-model="ctxSearch"
+                            type="search"
+                            placeholder="Add a token…"
+                            class="w-full rounded-md border bg-background px-2 py-1"
+                            aria-label="Search tokens"
+                            data-testid="context-token-search"
+                        />
+                        <div class="flex max-h-32 flex-wrap gap-1 overflow-y-auto">
+                            <button
+                                v-for="o in ctxTokenChoices"
+                                :key="o.id"
+                                type="button"
+                                class="rounded-md border px-2 py-0.5 text-xs hover:bg-accent"
+                                :data-testid="`context-token-${o.id}`"
+                                @click="ctxAddToken(o)"
+                            >
+                                {{ o.name }}
+                            </button>
+                        </div>
+                    </div>
+                    <div class="flex flex-wrap gap-1">
+                        <Button size="sm" variant="outline" data-testid="context-activated" @click="ctxActivated(true)">Activated</Button>
+                        <Button size="sm" variant="outline" @click="ctxActivated(false)">Not activated</Button>
+                        <Button size="sm" variant="outline" data-testid="context-kill" @click="ctxKill">Mark killed</Button>
+                    </div>
+                </template>
+                <div v-if="ctxMarkers.length === 1 && !readOnly" class="flex items-center gap-1" data-testid="context-counter">
+                    <span class="flex-1 text-muted-foreground">Counter</span>
+                    <Button
+                        size="icon"
+                        variant="outline"
+                        class="size-7"
+                        aria-label="One less"
+                        @click="setCount(ctxMarkers[0], (ctxMarkers[0].count ?? 0) - 1)"
+                        ><Minus class="size-3.5"
+                    /></Button>
+                    <span class="min-w-5 text-center font-medium">{{ ctxMarkers[0].count ?? 0 }}</span>
+                    <Button
+                        size="icon"
+                        variant="outline"
+                        class="size-7"
+                        aria-label="One more"
+                        @click="setCount(ctxMarkers[0], (ctxMarkers[0].count ?? 0) + 1)"
+                        ><Plus class="size-3.5"
+                    /></Button>
+                </div>
+                <div v-if="ctxTokens.length" class="flex flex-wrap gap-1">
+                    <Button
+                        v-if="ctxTokens.length === 1"
+                        size="sm"
+                        variant="ghost"
+                        @click="
+                            layerMove(ctxTokens[0].id, 'front');
+                            closeContext();
+                        "
+                        >Bring to front</Button
+                    >
+                    <Button
+                        v-if="ctxTokens.length === 1"
+                        size="sm"
+                        variant="ghost"
+                        @click="
+                            layerMove(ctxTokens[0].id, 'back');
+                            closeContext();
+                        "
+                        >Send to back</Button
+                    >
+                    <Button
+                        v-if="ctxMarkers.length && ctxMarkers.every((t) => !t.locked)"
+                        size="sm"
+                        variant="ghost"
+                        class="text-destructive hover:text-destructive"
+                        data-testid="context-remove"
+                        @click="
+                            ctxMarkers.forEach((t) => emit('remove', t.id));
+                            closeContext();
+                        "
+                        >Pick up</Button
+                    >
+                </div>
+                <Button
+                    v-if="!ctxTokens.length && markers && markerSides.length"
+                    size="sm"
+                    variant="outline"
+                    class="w-full"
+                    data-testid="context-marker"
+                    @click="ctxPlaceMarker"
+                    ><MapPin class="mr-1 size-4" />Add a marker here</Button
+                >
+                <p v-if="!ctxTokens.length && !(markers && markerSides.length)" class="text-xs text-muted-foreground">Nothing to do here.</p>
+            </div>
             <GameAttachedUpgradeDrawer :open="upgradeDrawer" :upgrade="upgradeCard" @update:open="upgradeDrawer = $event" />
             <GameCardFullscreenDialog
                 :open="!!fullscreen"

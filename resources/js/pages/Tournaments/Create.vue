@@ -42,6 +42,7 @@ const props = defineProps<{
         team_size: number;
         max_players: number | null;
         require_crew_lists: boolean;
+        allow_spoilers: boolean;
         scoring_config: Record<string, number | boolean | null> | null;
     } | null;
     previous_events: { uuid: string; name: string; event_date: string }[];
@@ -74,6 +75,7 @@ const form = useForm({
     instant_signup: false,
     is_unlisted: false,
     require_crew_lists: props.template?.require_crew_lists ?? false,
+    allow_spoilers: props.template?.allow_spoilers ?? false,
     variants: (props.template?.variants ?? {}) as Record<string, boolean | number>,
     // Scoring overrides on top of the ruleset (only keys that differ), e.g. { win_tp: 4 }.
     scoring_config: (props.template?.scoring_config ?? {}) as Record<string, number | boolean | null>,
@@ -401,6 +403,17 @@ const submit = () => {
                                         <span class="font-medium">Instant sign-up</span>
                                         <span class="block text-2xs text-muted-foreground">
                                             Signing up adds people to the player list right away (up to the limit, then a waitlist).
+                                        </span>
+                                    </span>
+                                </label>
+
+                                <label class="flex items-start gap-2 text-sm">
+                                    <input v-model="form.allow_spoilers" type="checkbox" class="mt-1 size-3.5" />
+                                    <span>
+                                        <span class="font-medium">Allow spoiler content</span>
+                                        <span class="block text-2xs text-muted-foreground">
+                                            Cards that are revealed but not released yet. Players' crews will show a Spoiler badge. Beta cards are
+                                            never allowed.
                                         </span>
                                     </span>
                                 </label>

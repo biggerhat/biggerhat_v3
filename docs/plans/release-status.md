@@ -1,6 +1,6 @@
 # Release status: Spoiler and Beta content
 
-Status: **PR 1 (foundation, #371), PR 2 (admin), PR 3 (public) and PR 4 (crews) built**; PRs 5-6 not started (2026-12-03).
+Status: **PR 1 (foundation, #371), PR 2 (admin), PR 3 (public), PR 4 (crews) and PR 5 (games and tournaments) built**; PR 6 not started (2026-12-03).
 
 ## Goal
 
@@ -119,6 +119,8 @@ A Spoiler crew opens for everyone with its `Spoiler` badge. Public crew browse h
 **Game Tracker**: starting or joining a game with a Beta crew requires `use_beta_content`; a Spoiler crew needs nothing. A game carries the crew labels,
 and the tracker header shows the badge to every player, including the opponent, so everyone at the table knows right away. Games already in progress keep working if the permission is later removed (games load their crews with
 the scope off). Public stats, leaderboards and logged-game aggregates exclude games that used Beta content (decided).
+
+**Built in PR 5** (see `docs/features/game-tracker.md` and `tournament-tracker.md`): `games.release_status`, the submit rules (a Beta crew needs every human in the game to hold beta access), the Beta-game exception for players who lose access, Beta games hidden from observers, the summary, the API and others' stats, the badges, `tournaments.allow_spoilers`, and a Game Tracker help item. Differences from this plan: tournament settings are locked once the event starts, so the checkbox cannot be turned off after crews are attached, and the organizer sees a crew that no longer fits as a problem on the Rounds tab instead of a separate list. Spoiler-only games still count in stats.
 
 **Tournaments**: the organizer decides whether Spoiler content is allowed.
 - New boolean `tournaments.allow_spoilers`, default **false**, next to the existing `require_crew_lists` toggle (same `casts()` pattern, same settings form, same

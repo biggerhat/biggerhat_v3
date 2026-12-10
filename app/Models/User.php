@@ -3,6 +3,7 @@
 namespace App\Models;
 
 // use Illuminate\Contracts\Auth\MustVerifyEmail;
+use App\Enums\PermissionEnum;
 use App\Models\TOS\Asset;
 use App\Models\TOS\UnitSculpt;
 use App\Notifications\Auth\ResetPasswordNotification;
@@ -63,6 +64,12 @@ class User extends Authenticatable
     }
 
     /** Whether this user holds the Ko-fi supporter recognition role. */
+    /** May this person see and play Beta game content (the `use_beta_content` permission, which a super admin holds)? */
+    public function canUseBetaContent(): bool
+    {
+        return $this->hasRole('super_admin') || $this->can(PermissionEnum::UseBetaContent->value);
+    }
+
     public function isSupporter(): bool
     {
         return $this->hasRole('supporter');

@@ -8,8 +8,10 @@ use App\Enums\GameOriginEnum;
 use App\Enums\GamePlayModeEnum;
 use App\Enums\GameStatusEnum;
 use App\Enums\PoolSeasonEnum;
+use App\Enums\ReleaseStatusEnum;
 use App\Models\Campaign\CampaignGame;
 use App\Observers\GameObserver;
+use App\Support\ReleaseStatus\ReleaseAudience;
 use App\Traits\LogsCreationActivity;
 use Illuminate\Database\Eloquent\Attributes\ObservedBy;
 use Illuminate\Database\Eloquent\Builder;
@@ -49,6 +51,7 @@ class Game extends Model
     public function casts(): array
     {
         return [
+            'release_status' => ReleaseStatusEnum::class,
             'status' => GameStatusEnum::class,
             'deployment' => DeploymentEnum::class,
             'season' => PoolSeasonEnum::class,
@@ -197,6 +200,94 @@ class Game extends Model
      * would let anyone walk every game and the names in it, so it only holds the ones the owner made observable; a logged game is private
      * unless its owner made it public.
      */
+    public function releaseStatus(): ReleaseStatusEnum
+    {
+        return $this->getAttribute('release_status') ?? ReleaseStatusEnum::Released;
+    }
+
+    /**
+     * Set the label from the cards in the game: the least released character on either side's crew. Read with no audience restriction, so it
+     * is the same whoever triggers it. Call after a crew is copied into the game.
+     */
+    public function syncReleaseStatus(): void
+    {
+        $status = app(ReleaseAudience::class)->unrestricted(function () {
+            $ids = GameCrewMember::query()->where('game_id', $this->id)->whereNotNull('character_id')->distinct()->pluck('character_id');
+
+            return ReleaseStatusEnum::leastReleased(
+                Character::query()->whereIn('id', $ids)->pluck('release_status')->map(fn ($s) => $s instanceof ReleaseStatusEnum ? $s : ReleaseStatusEnum::from($s))->all(),
+            );
+        });
+
+        if ($status !== $this->releaseStatus()) {
+            self::query()->whereKey($this->id)->toBase()->update(['release_status' => $status->value]);
+            $this->setAttribute('release_status', $status);
+            $this->syncOriginalAttribute('release_status');
+        }
+    }
+
+    /**
+     * Relabel every game after a character changed status: one pass over the few characters that are not Released and the games they appear in.
+     *
+     * @return int how many games changed
+     */
+    public static function relabelAll(): int
+    {
+        return app(ReleaseAudience::class)->unrestricted(function () {
+            $unreleased = Character::query()->where('release_status', '!=', ReleaseStatusEnum::Released->value)->pluck('release_status', 'id');
+
+            $byGame = [];
+            if ($unreleased->isNotEmpty()) {
+                GameCrewMember::query()->whereIn('character_id', $unreleased->keys())->select(['id', 'game_id', 'character_id'])
+                    ->chunkById(1000, function ($rows) use ($unreleased, &$byGame) {
+                        foreach ($rows as $row) {
+                            $byGame[$row->game_id][] = $unreleased[$row->character_id];
+                        }
+                    });
+            }
+
+            $target = array_map(fn (array $statuses) => ReleaseStatusEnum::leastReleased(array_map(fn ($s) => $s instanceof ReleaseStatusEnum ? $s : ReleaseStatusEnum::from($s), $statuses)), $byGame);
+            $changed = 0;
+
+            foreach ([ReleaseStatusEnum::Beta, ReleaseStatusEnum::Spoiler] as $status) {
+                $ids = array_keys(array_filter($target, fn (ReleaseStatusEnum $t) => $t === $status));
+                foreach (array_chunk($ids, 500) as $chunk) {
+                    $changed += self::query()->whereIn('id', $chunk)->where('release_status', '!=', $status->value)->toBase()->update(['release_status' => $status->value]);
+                }
+            }
+
+            // Games that are labelled but no longer hold anything unreleased.
+            $changed += self::query()->where('release_status', '!=', ReleaseStatusEnum::Released->value)
+                ->when($target !== [], fn ($q) => $q->whereNotIn('id', array_keys($target)))
+                ->toBase()->update(['release_status' => ReleaseStatusEnum::Released->value]);
+
+            return $changed;
+        });
+    }
+
+    /** Games this audience may see: no Beta game for anyone without beta access, and no Spoiler game for a public API caller who did not ask. */
+    public function scopeVisibleToAudience(Builder $query): Builder
+    {
+        $audience = app(ReleaseAudience::class);
+        $hidden = [];
+        if (! $audience->canSeeBeta()) {
+            $hidden[] = ReleaseStatusEnum::Beta->value;
+        }
+        if (! $audience->canSeeSpoiler()) {
+            $hidden[] = ReleaseStatusEnum::Spoiler->value;
+        }
+
+        return $hidden === [] ? $query : $query->whereNotIn($this->qualifyColumn('release_status'), $hidden);
+    }
+
+    public function isHiddenFromAudience(): bool
+    {
+        $audience = app(ReleaseAudience::class);
+
+        return ($this->releaseStatus() === ReleaseStatusEnum::Beta && ! $audience->canSeeBeta())
+            || ($this->releaseStatus() === ReleaseStatusEnum::Spoiler && ! $audience->canSeeSpoiler());
+    }
+
     public function scopePubliclyListed(Builder $query): Builder
     {
         return $query->where(fn (Builder $q) => $q

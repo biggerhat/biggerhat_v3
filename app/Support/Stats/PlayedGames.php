@@ -4,6 +4,7 @@ namespace App\Support\Stats;
 
 use App\Enums\GameOriginEnum;
 use App\Enums\GameStatusEnum;
+use App\Enums\ReleaseStatusEnum;
 use App\Enums\TournamentStatusEnum;
 use App\Models\Game;
 use App\Models\GameCrewMember;
@@ -30,7 +31,9 @@ final class PlayedGames
     {
         return GamePlayer::query()
             ->where('user_id', $user->id)
+            // A game that used Beta cards is not part of anyone's public numbers; its players still see it on their own page.
             ->whereHas('game', fn ($q) => $q->where('status', GameStatusEnum::Completed)
+                ->when(! $viewerIsOwner, fn ($q) => $q->where('release_status', '!=', ReleaseStatusEnum::Beta->value))
                 ->when(! $viewerIsOwner, fn ($q) => $q->where(fn ($w) => $w->where('origin', '!=', GameOriginEnum::Logged->value)->orWhere('is_public', true))))
             ->with(['game.strategy:id,name', 'game.players.user:id,name,slug', 'game.players.linkedUser:id,name,slug'])
             ->get();

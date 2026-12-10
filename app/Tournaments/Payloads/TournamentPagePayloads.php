@@ -676,6 +676,9 @@ class TournamentPagePayloads
                 'faction_label' => $b->faction->label(),
                 'master' => data_get($b, 'master.display_name'),
                 'encounter_size' => (int) $b->encounter_size,
+                'release_status' => $b->releaseStatus()->value,
+                // why this crew cannot be brought to this event (Beta, or Spoiler when not allowed), shown in the picker
+                'objection' => $tournament->releaseObjection($b),
             ])->values();
 
         return [

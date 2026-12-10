@@ -66,6 +66,15 @@ class ReleaseAudience
         }
     }
 
+    /**
+     * Let this request see Beta content whatever the viewer holds. For the people in a game that already uses Beta cards: someone who lost beta
+     * access mid-game must still be able to open it, or the game would break under them.
+     */
+    public function allowBeta(): void
+    {
+        $this->seesBeta = true;
+    }
+
     public function isRestricted(): bool
     {
         return $this->restricted;

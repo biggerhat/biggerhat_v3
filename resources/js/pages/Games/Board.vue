@@ -1,4 +1,5 @@
 <script setup lang="ts">
+import ReleaseStatusBadge from '@/components/ReleaseStatusBadge.vue';
 import FateDock from '@/components/Fate/FateDock.vue';
 import FateTurnPrompt from '@/components/Fate/FateTurnPrompt.vue';
 import TurnStepper from '@/components/Tabletop/TurnStepper.vue';
@@ -105,6 +106,7 @@ const props = defineProps<{
         auto_soulstone_on_kill?: boolean;
         is_campaign?: boolean;
         status?: string;
+        release_status?: string;
     };
     /** Someone watching an observable game: nothing can be changed, and the page refreshes itself. */
     read_only?: boolean;
@@ -1392,6 +1394,7 @@ onUnmounted(() => {
                         ><ArrowLeft class="mr-1 size-4" />The play screen</Link
                     >
                 </Button>
+                <ReleaseStatusBadge :status="game.release_status" />
                 <span v-if="read_only" class="line-clamp-1 sm:line-clamp-none" data-testid="watch-note">
                     You are watching: the board refreshes by itself and cannot be changed from here.
                 </span>

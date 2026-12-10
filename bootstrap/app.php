@@ -1,5 +1,6 @@
 <?php
 
+use App\Http\Middleware\AllowBetaForGameParticipants;
 use App\Http\Middleware\ApiGuard;
 use App\Http\Middleware\EnsureHasAdminPermission;
 use App\Http\Middleware\HandleAppearance;
@@ -42,6 +43,7 @@ return Application::configure(basePath: dirname(__DIR__))
 
         $middleware->web(append: [
             SetReleaseAudience::class,
+            AllowBetaForGameParticipants::class,
             HandleAppearance::class,
             HandleInertiaRequests::class,
             AddLinkHeadersForPreloadedAssets::class,

@@ -1,4 +1,5 @@
 <script setup lang="ts">
+import ReleaseStatusBadge from '@/components/ReleaseStatusBadge.vue';
 import HelpButton from '@/components/Help/HelpButton.vue';
 import AbilityCard from '@/components/AbilityCard.vue';
 import ActionCard from '@/components/ActionCard.vue';
@@ -3441,6 +3442,7 @@ const observerSetupLabel = computed(() => {
                 <Badge variant="secondary" class="text-xs">{{ game.season_label }}</Badge>
                 <Badge variant="secondary" class="text-xs">{{ game.encounter_size }}ss</Badge>
                 <Badge v-if="isSolo" variant="outline" class="text-xs">Solo</Badge>
+                <ReleaseStatusBadge :status="game.release_status" />
                 <Badge
                     v-if="!channelConnected"
                     variant="outline"
@@ -3673,6 +3675,7 @@ const observerSetupLabel = computed(() => {
                                     </Badge>
                                 </div>
                                 <div v-if="player.master_name" class="text-xs text-muted-foreground">
+                                    <ReleaseStatusBadge :status="player.crew_build?.release_status" class="mr-1" />
                                     <template
                                         v-if="
                                             isSolo ||

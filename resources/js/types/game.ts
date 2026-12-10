@@ -104,7 +104,7 @@ export interface GamePlayer {
     turns?: any[];
     crew_members: CrewMember[];
     master: { id: number; crew_upgrades: any[]; crew_upgrade_mode: string | null } | null;
-    crew_build: { id: number; crew_upgrade_id: number | null; references?: CrewReferences } | null;
+    crew_build: { id: number; crew_upgrade_id: number | null; references?: CrewReferences; release_status?: string } | null;
     // Bonanza/crew-skipped players carry server-derived references here instead.
     references?: CrewReferences;
     active_crew_upgrade_id: number | null;
@@ -206,6 +206,8 @@ export interface GameData {
     status: GameStatus;
     creator_id: number;
     encounter_size: number;
+    /** Beta or Spoiler cards on either crew: flagged for the whole table. */
+    release_status?: string;
     season: string;
     season_label?: string;
     /** Drives whether the scenario panel renders, whether SchemeSelect fires,

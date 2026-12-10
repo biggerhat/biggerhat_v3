@@ -26,6 +26,7 @@ class GameController extends Controller
     {
         $query = Game::where('status', GameStatusEnum::Completed)
             ->publiclyListed()
+            ->visibleToAudience()
             ->with(['players.user:id,name', 'strategy:id,name', 'winner:id,name']);
 
         if ($request->filled('faction')) {
@@ -59,7 +60,7 @@ class GameController extends Controller
      */
     public function show(Game $game): JsonResponse
     {
-        if ($game->status !== GameStatusEnum::Completed || ! $game->isReadableByApi()) {
+        if ($game->status !== GameStatusEnum::Completed || ! $game->isReadableByApi() || $game->isHiddenFromAudience()) {
             abort(404);
         }
 

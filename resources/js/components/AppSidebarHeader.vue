@@ -225,7 +225,7 @@ const isMac = computed(() => typeof navigator !== 'undefined' && /Mac|iPhone|iPa
 
     <CommandDialog v-model:open="open">
         <CommandInput :placeholder="isAdminPage ? 'Jump to an admin page or find a record…' : 'Search characters, keywords, factions…'" />
-        <CommandList class="max-h-[65vh]">
+        <CommandList class="max-h-[40dvh] sm:max-h-[65vh]">
             <AdminPaletteContent v-if="isAdminPage" @select="goToAdmin" />
             <template v-else>
                 <!-- Quick-action groups render instantly — the user can navigate even

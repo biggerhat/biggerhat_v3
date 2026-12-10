@@ -2043,7 +2043,7 @@ it('advancement_catalogs.crew_card flattens a keyword-matched Crew Card Upgrade 
                 && $actionRow['source_name'] === 'Matching Card'
                 && $abilityRow
                 && $abilityRow['item_type'] === 'ability'
-                && ! $rows->contains(fn ($r) => $r['id'] === $nonMatchingAction->id && ($r['source'] ?? null) === 'crew_upgrade');
+                && ! $rows->contains(fn ($r) => $r['item_type'] === 'action' && $r['id'] === $nonMatchingAction->id && ($r['source'] ?? null) === 'crew_upgrade');
         }));
 });
 

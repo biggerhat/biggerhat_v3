@@ -265,7 +265,7 @@ async function leave(hasWork: boolean, title: string, message: string) {
 const cancelNew = () => leave(terrain.value.length > 0, 'Discard this table?', 'The terrain you have set up will be lost.');
 const leaveEditing = () => leave(dirty.value, 'Leave without saving?', 'The changes you made to this table will be lost.');
 /** Markers go underneath the models, so a model sitting on a marker is still the one you pick up. */
-const addMarker = (m: { markerId: number; name: string; baseMm: number; side: 'a' | 'b'; x: number; y: number }) =>
+const addMarker = (m: { markerId: number; name: string; baseMm: number; side: 'a' | 'b' | 'n'; x: number; y: number }) =>
     tokens.value.unshift({
         id: `m${Date.now().toString(36)}`,
         name: m.name,
@@ -276,6 +276,7 @@ const addMarker = (m: { markerId: number; name: string; baseMm: number; side: 'a
         marker: true,
         markerId: m.markerId,
         strategy: props.markers.find((o) => o.id === m.markerId)?.strategy || undefined,
+        counts: props.markers.find((o) => o.id === m.markerId)?.strategy ? [0, 0] : undefined,
     });
 const terrainChanged = (pieces: TerrainPiece[]) => (terrain.value = pieces);
 </script>

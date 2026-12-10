@@ -6,6 +6,7 @@ import path from 'path';
 import tailwindcss from 'tailwindcss';
 import { defineConfig } from 'vite';
 import { VitePWA } from 'vite-plugin-pwa';
+import { IMAGE_CACHE } from './resources/js/lib/imageCache';
 
 export default defineConfig({
     plugins: [
@@ -50,11 +51,15 @@ export default defineConfig({
                         },
                     },
                     {
-                        urlPattern: /\/storage\/.*\.(png|jpg|jpeg|webp|svg)$/i,
+                        // Card images. Generated cards are asked for as `…png?v=<date>` (see cacheBustedImagePath), so the query string is allowed:
+                        // the old pattern ended at the extension and never cached those, which are most of the cards. The version in the URL is the
+                        // cache key, so a regenerated card is fetched fresh. About 90 KB a card (JPEG): 3500 is the whole catalogue with room over (see docs/performance.md); a browser that runs short of space drops the oldest first (purgeOnQuotaError).
+                        urlPattern: /\/storage\/[^?#]*\.(png|jpe?g|webp|svg)(\?.*)?$/i,
                         handler: 'CacheFirst',
                         options: {
-                            cacheName: 'storage-images',
-                            expiration: { maxEntries: 200, maxAgeSeconds: 60 * 60 * 24 * 30 },
+                            cacheName: IMAGE_CACHE,
+                            cacheableResponse: { statuses: [200] },
+                            expiration: { maxEntries: 3500, maxAgeSeconds: 60 * 60 * 24 * 90, purgeOnQuotaError: true },
                         },
                     },
                 ],

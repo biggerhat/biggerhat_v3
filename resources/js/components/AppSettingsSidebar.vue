@@ -5,7 +5,7 @@ import NavUser from '@/components/NavUser.vue';
 import { Sidebar, SidebarContent, SidebarFooter, SidebarHeader, SidebarMenu, SidebarMenuButton, SidebarMenuItem } from '@/components/ui/sidebar';
 import { type NavGroup, type SharedData } from '@/types';
 import { Link, usePage } from '@inertiajs/vue3';
-import { ArrowLeft, Bell, Lock, Palette, UserRound, Users } from 'lucide-vue-next';
+import { ArrowLeft, Bell, CloudDownload, Lock, Palette, UserRound, Users } from 'lucide-vue-next';
 import { computed } from 'vue';
 
 const page = usePage<SharedData>();
@@ -24,6 +24,7 @@ const accountGroup: NavGroup = {
         { title: 'Profile', href: route('profile.edit'), icon: UserRound },
         { title: 'Password', href: route('password.edit'), icon: Lock },
         { title: 'Appearance', href: route('appearance'), icon: Palette },
+        { title: 'Offline cards', href: route('offline.index'), icon: CloudDownload, keywords: 'offline cache card images save download signal' },
     ],
 };
 

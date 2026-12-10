@@ -11,7 +11,7 @@ A database and tool suite for Wyrd Games' tabletop miniatures games, live at **[
 | I want to... | Go to |
 |---|---|
 | See what changed recently | [Releases](https://github.com/biggerhat/biggerhat_v3/releases): weekly, written for players ([`CHANGELOG.md`](CHANGELOG.md)) |
-| See what is planned | The [roadmap](https://biggerhat.net/roadmap) on the site, and the [project board](https://github.com/orgs/biggerhat/projects) for the detail |
+| See what is planned | The [roadmap](https://biggerhat.net/roadmap) on the site, and the [project board](https://github.com/users/biggerhat/projects/2) for the detail |
 | Suggest an idea or ask a question | [Discussions](https://github.com/biggerhat/biggerhat_v3/discussions) |
 | Report a bug | [Issues](https://github.com/biggerhat/biggerhat_v3/issues/new/choose) |
 | Watch work in progress | [Open pull requests](https://github.com/biggerhat/biggerhat_v3/pulls), labelled by area (`area:tabletop`, `area:campaign`, ...) |

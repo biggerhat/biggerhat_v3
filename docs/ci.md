@@ -99,4 +99,4 @@ The real-browser pass over the site (`scripts/ui-audit/tournaments`, `docs/ui-au
   nothing when no pull request has notes. `CHANGELOG.md` points at the Releases page. To test the grouping locally: `gh pr list --state merged --json number,title,mergedAt,body,labels,mergeCommit,url > prs.json` then `python3 .github/scripts/release_notes.py --since 2026-12-01T00:00:00Z --input prs.json`.
 - **Discussions** (ideas and questions) and **Issues** (bugs and ready work) are separate on purpose: `ISSUE_TEMPLATE/config.yml` sends ideas to Discussions.
   Close the loop by writing `Fixes #123` in the pull request.
-- **Roadmap.** The public page is `resources/js/lib/roadmap.ts`; the project board holds the detail. Update both when something moves.
+- **Roadmap.** The public page is `resources/js/lib/roadmap.ts`; the [project board](https://github.com/users/biggerhat/projects/2) holds the detail (new issues and PRs are added by the board's built-in "Auto-add to project" workflow, set in its Workflows settings). Update both when something moves.

@@ -9,10 +9,13 @@ use App\Enums\GameStatusEnum;
 use App\Events\GameBoardAurasChanged;
 use App\Events\GameBoardMarkersChanged;
 use App\Events\GameBoardMoved;
+use App\Events\GameBoardMoveRequestsChanged;
 use App\Events\GameBoardSetupChanged;
 use App\Events\GameBoardTerrainChanged;
 use App\Http\Controllers\Controller;
 use App\Http\Controllers\Game\Concerns\BroadcastsGameEvents;
+use App\Http\Requests\Games\RespondMoveRequestRequest;
+use App\Http\Requests\Games\StoreMoveRequestRequest;
 use App\Http\Requests\Games\UpdateAurasRequest;
 use App\Http\Requests\Games\UpdateBoardRequest;
 use App\Http\Requests\Games\UpdateBoardSetupRequest;
@@ -42,6 +45,7 @@ use App\Support\Tabletop\TokenCatalogue;
 use Illuminate\Http\RedirectResponse;
 use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Facades\Gate;
+use Illuminate\Support\Str;
 use Illuminate\Validation\ValidationException;
 use Inertia\Inertia;
 use Inertia\Response;
@@ -96,6 +100,8 @@ class GameBoardController extends Controller
             ],
             'read_only' => $readOnly,
             'token_options' => TokenCatalogue::options(),
+            // the tokens to offer first when adding one to a model: what the two crew cards and the strategy bring
+            'reference_token_ids' => fn () => $this->referenceTokenIds($game),
             // what can be attached to a model (the same lists as the play screen); loaded after the board is up, and only for someone who can attach
             'character_upgrades' => Inertia::defer(fn () => ! $readOnly && $game->status === GameStatusEnum::InProgress ? CrewUpgradeCatalog::equipment($game)->values() : []),
             'character_injuries' => Inertia::defer(fn () => ! $readOnly && $game->status === GameStatusEnum::InProgress ? CrewUpgradeCatalog::injuries($game)->values() : []),
@@ -109,6 +115,10 @@ class GameBoardController extends Controller
                 // the upgrades this player's crew build lists, offered first when attaching one (their own crew only)
                 'reference_upgrade_ids' => ! $readOnly && $this->controls($p, $game)
                     ? collect($p->crewBuild?->references['upgrades'] ?? [])->pluck('id')->map(fn ($id) => (int) $id)->values()->all()
+                    : [],
+                // the models this player's crew build says it can summon, offered first in the Summon list (their own crew only)
+                'reference_characters' => ! $readOnly && $this->controls($p, $game)
+                    ? array_values($p->crewBuild?->references['characters'] ?? [])
                     : [],
                 // a scheme is hidden information: only its own player is given the notes
                 'scheme_notes' => ! $readOnly && $this->controls($p, $game) ? ($p->scheme_notes ?? null) : null,
@@ -130,6 +140,8 @@ class GameBoardController extends Controller
             'markers' => MarkerCatalogue::options(),
             'placed_markers' => $game->board_state['markers'] ?? [],
             'shared_auras' => $game->board_state['auras'] ?? [],
+            // asks to move a model: "your opponent wants this model of yours moved here" (kept until it is answered)
+            'move_requests' => array_values($game->board_state['move_requests'] ?? []),
             'deployment_variant' => (int) ($game->board_state['deployment_variant'] ?? 0),
             // the deployment step: whose turn, what is being placed; null once play (or an earlier step) is under way
             // (and, just after it, the "finished: choose schemes" state)
@@ -349,6 +361,22 @@ class GameBoardController extends Controller
     }
 
     /**
+     * The tokens the game is likely to use: those printed on the two players' crew cards and those the strategy introduces.
+     *
+     * @return list<int>
+     */
+    private function referenceTokenIds(Game $game): array
+    {
+        $game->loadMissing(['strategy.tokens:id', 'players']);
+        $upgradeIds = $game->players->pluck('active_crew_upgrade_id')->filter()->unique()->values();
+        $fromCards = $upgradeIds->isEmpty()
+            ? collect()
+            : Upgrade::query()->whereIn('id', $upgradeIds)->with('tokens:id')->get()->flatMap(fn (Upgrade $u) => $u->tokens->pluck('id'));
+
+        return $fromCards->merge($game->strategy?->tokens->pluck('id') ?? [])->map(fn ($id) => (int) $id)->unique()->values()->all();
+    }
+
+    /**
      * Each player's crew card: the crew upgrade they have active, by slot. A player without one is left out.
      *
      * @return array<int, array{id: int, name: string, front_image: string|null, back_image: string|null}>
@@ -515,10 +543,16 @@ class GameBoardController extends Controller
         $problem = null;
         $result = [];
 
-        DB::transaction(function () use ($game, $upsert, $remove, $mine, &$problem, &$result) {
+        // Strategy markers are shared: neutral until a side takes them, and either player may move, turn over, count on or pick one up.
+        $shared = Marker::query()->where('is_strategy', true)->pluck('id')->map(fn ($id) => (int) $id)->all();
+
+        DB::transaction(function () use ($game, $upsert, $remove, $mine, $shared, &$problem, &$result) {
             $locked = Game::query()->lockForUpdate()->findOrFail($game->id);
             $placed = collect($locked->board_state['markers'] ?? [])->keyBy('id');
-            $allowed = fn (?array $existing): bool => $existing === null || ! isset($existing['owner']) || in_array((int) $existing['owner'], $mine, true);
+            $allowed = fn (?array $existing): bool => $existing === null
+                || ! isset($existing['owner'])
+                || in_array((int) $existing['owner'], $mine, true)
+                || ($mine !== [] && in_array((int) ($existing['marker_id'] ?? 0), $shared, true));
 
             foreach ($remove as $id) {
                 if (! $allowed($placed->get($id))) {
@@ -530,25 +564,52 @@ class GameBoardController extends Controller
             }
             foreach ($upsert as $m) {
                 $existing = $placed->get($m['id']);
-                $owner = $existing['owner'] ?? (int) $m['owner'];
+                $markerId = (int) ($existing['marker_id'] ?? $m['marker_id'] ?? 0);
+                $isShared = in_array($markerId, $shared, true);
+                // a shared marker takes the side it is turned to (0 is neutral); any other keeps its owner for good
+                $owner = $isShared ? (int) $m['owner'] : ($existing['owner'] ?? (int) $m['owner']);
+                // The counter on a marker is shared: either player may change it, as long as the marker itself stays where it is.
+                $counterOnly = $existing !== null && ! $allowed($existing)
+                    && abs((float) $existing['x'] - (float) $m['x']) < 0.011 && abs((float) $existing['y'] - (float) $m['y']) < 0.011;
                 // Moving one of yours, or placing a new one for a side you play. Never someone else's.
-                if (! $allowed($existing) || ($existing === null && ! in_array((int) $owner, $mine, true))) {
+                if (! $counterOnly && (! $allowed($existing) || ($existing === null && ! $isShared && ! in_array((int) $owner, $mine, true)))) {
                     $problem = 'forbidden';
 
                     return;
                 }
-                $placed->put($m['id'], [
+                if ($owner === 0 && ! $isShared) {
+                    $problem = 'forbidden';
+
+                    return;
+                }
+                $count = array_key_exists('count', $m) ? $m['count'] : ($existing['count'] ?? null);
+                // a generic model (no card) keeps its own base, name and health instead of a marker kind
+                $generic = ($existing['base_mm'] ?? $m['base_mm'] ?? null) !== null && ($existing['marker_id'] ?? $m['marker_id'] ?? null) === null;
+                $kept = fn (string $key) => $counterOnly || ! array_key_exists($key, $m) ? ($existing[$key] ?? null) : $m[$key];
+                $row = array_filter([
                     'id' => $m['id'],
-                    'marker_id' => (int) $m['marker_id'],
+                    'marker_id' => $generic ? null : (int) ($existing['marker_id'] ?? $m['marker_id']),
+                    'base_mm' => $generic ? (int) ($existing['base_mm'] ?? $m['base_mm']) : null,
+                    'name' => $generic ? Str::limit((string) ($kept('name') ?? 'Model'), 40, '') : null,
+                    'health' => $generic && $kept('health') !== null ? (int) $kept('health') : null,
+                    'max_health' => $generic && $kept('max_health') !== null ? (int) $kept('max_health') : null,
                     'owner' => (int) $owner,
-                    'x' => round((float) $m['x'], 2),
-                    'y' => round((float) $m['y'], 2),
-                ]);
+                    'x' => $counterOnly ? $existing['x'] : round((float) $m['x'], 2),
+                    'y' => $counterOnly ? $existing['y'] : round((float) $m['y'], 2),
+                    'count' => $count !== null && (int) $count > 0 ? (int) $count : null,
+                ], fn ($v) => $v !== null);
+                $counts = $isShared ? ($m['counts'] ?? $existing['counts'] ?? null) : null;
+                if (is_array($counts)) {
+                    $row['counts'] = [(int) ($counts[0] ?? 0), (int) ($counts[1] ?? 0)];
+                }
+                $placed->put($m['id'], $row);
             }
 
-            // Strategy markers do not count towards the limit of five of a kind (p.45).
-            $strategy = Marker::query()->whereIn('id', $placed->pluck('marker_id')->unique())->where('is_strategy', true)->pluck('id')->all();
-            $limited = $placed->reject(fn ($m) => in_array((int) $m['marker_id'], $strategy, true));
+            // Strategy markers and Scheme markers do not count towards the limit of five of a kind: how many there are is the game's to say
+            // (Aetheric Conduit puts out extra schemes). A generic model has no marker kind and is not limited.
+            $unlimited = Marker::query()->whereIn('id', $placed->pluck('marker_id')->filter()->unique())
+                ->where(fn ($q) => $q->where('is_strategy', true)->orWhere('name', 'like', '%scheme%'))->pluck('id')->all();
+            $limited = $placed->reject(fn ($m) => ($m['marker_id'] ?? null) === null || in_array((int) $m['marker_id'], $unlimited, true));
             if ($limited->groupBy(fn ($m) => ($m['owner'] ?? 0).'-'.$m['marker_id'])->contains(fn ($group) => $group->count() > self::MARKERS_PER_PLAYER)) {
                 $problem = 'limit';
 
@@ -582,26 +643,26 @@ class GameBoardController extends Controller
         $game->load('players.crewMembers:id,game_player_id');
         $mine = $game->players->filter(fn (GamePlayer $p) => $this->controls($p, $game));
         $myModels = $mine->flatMap(fn (GamePlayer $p) => $p->crewMembers->pluck('id'))->map(fn ($id) => (string) $id)->all();
-        $mySlots = $mine->pluck('slot')->map(fn ($s) => (int) $s)->all();
         $upsert = collect($request->validated('upsert') ?? []);
         $remove = collect($request->validated('remove') ?? [])->all();
         $problem = null;
         $result = [];
 
-        DB::transaction(function () use ($game, $upsert, $remove, $myModels, $mySlots, &$problem, &$result) {
+        DB::transaction(function () use ($game, $upsert, $remove, $myModels, &$problem, &$result) {
             $locked = Game::query()->lockForUpdate()->findOrFail($game->id);
             $markers = collect($locked->board_state['markers'] ?? [])->keyBy('id');
             $auras = collect($locked->board_state['auras'] ?? [])->keyBy('id');
             $modelIds = $game->players->flatMap(fn (GamePlayer $p) => $p->crewMembers->pluck('id'))->map(fn ($id) => (string) $id)->all();
 
-            // Yours when you control the model, or placed the marker (a marker with no owner belongs to either player).
-            $isMine = function (string $ownerId) use ($myModels, $mySlots, $markers, $modelIds): bool {
+            // Yours when you control the model. Any marker is open to both players (a strategy marker is neutral, and a scheme marker's
+            // aura is about the table, not about whose it is), so either player may share or change an aura on one.
+            $isMine = function (string $ownerId) use ($myModels, $markers, $modelIds): bool {
                 if (in_array($ownerId, $modelIds, true)) {
                     return in_array($ownerId, $myModels, true);
                 }
                 $marker = $markers->get($ownerId);
 
-                return $marker !== null && (! isset($marker['owner']) || in_array((int) $marker['owner'], $mySlots, true));
+                return $marker !== null;
             };
 
             foreach ($remove as $id) {
@@ -648,6 +709,98 @@ class GameBoardController extends Controller
         }
 
         $this->broadcastToOpponents($game, new GameBoardAurasChanged($game, $result));
+
+        return redirect()->back();
+    }
+
+    /**
+     * An action or trigger can move an opponent's model, but only its owner moves it on the table. The active player proposes where
+     * (a ghost on the table), the owner sees the ask and accepts, which moves the model, or declines. One ask per model: a new one
+     * replaces the old.
+     */
+    public function storeMoveRequest(StoreMoveRequestRequest $request, Game $game): RedirectResponse
+    {
+        $this->guard();
+        abort_unless($game->status === GameStatusEnum::InProgress && ! $game->is_solo, 403, 'There is no one to ask.');
+
+        $game->load('players.crewMembers:id,game_player_id');
+        $memberId = (int) $request->validated('member_id');
+        $owner = $game->players->first(fn (GamePlayer $p) => $p->crewMembers->contains('id', $memberId));
+        $asker = $game->players->first(fn (GamePlayer $p) => $this->controls($p, $game));
+        abort_if($owner === null || $asker === null || $owner->is($asker), 403, 'You can only ask for a move of your opponent\'s models.');
+
+        $requests = [];
+        DB::transaction(function () use ($game, $request, $memberId, $asker, &$requests) {
+            $locked = Game::query()->lockForUpdate()->findOrFail($game->id);
+            $requests = collect($locked->board_state['move_requests'] ?? [])
+                ->reject(fn (array $r) => (int) $r['member_id'] === $memberId)
+                ->push(array_filter([
+                    'id' => (string) Str::ulid(),
+                    'member_id' => $memberId,
+                    'by_slot' => (int) $asker->slot,
+                    'x' => round((float) $request->validated('x'), 2),
+                    'y' => round((float) $request->validated('y'), 2),
+                    'note' => $request->validated('note'),
+                ], fn ($v) => $v !== null))
+                ->take(-10)
+                ->values()
+                ->all();
+            $locked->update(['board_state' => array_merge($locked->board_state ?? [], ['move_requests' => $requests])]);
+        });
+
+        $this->broadcastToOpponents($game, new GameBoardMoveRequestsChanged($game, $requests));
+
+        return redirect()->back();
+    }
+
+    /** The owner of the model answers: accept moves it to where the ask said; either way the ask is gone. */
+    public function respondMoveRequest(RespondMoveRequestRequest $request, Game $game, string $moveRequest): RedirectResponse
+    {
+        $this->guard();
+
+        $game->load('players.crewMembers:id,game_player_id');
+        $accept = $request->boolean('accept');
+        $outcome = 'missing';
+        $requests = [];
+        $moved = null;
+
+        DB::transaction(function () use ($game, $moveRequest, $accept, &$outcome, &$requests, &$moved) {
+            $locked = Game::query()->lockForUpdate()->findOrFail($game->id);
+            $all = collect($locked->board_state['move_requests'] ?? []);
+            $ask = $all->firstWhere('id', $moveRequest);
+            if ($ask === null) {
+                return;
+            }
+            $owner = $game->players->first(fn (GamePlayer $p) => $p->crewMembers->contains('id', (int) $ask['member_id']));
+            // the owner answers; the player who asked may only take the ask back
+            $asker = $game->players->first(fn (GamePlayer $p) => (int) $p->slot === (int) $ask['by_slot']);
+            $mayAnswer = $owner !== null && $this->controls($owner, $game);
+            $mayWithdraw = ! $accept && $asker !== null && $this->controls($asker, $game);
+            if (! $mayAnswer && ! $mayWithdraw) {
+                $outcome = 'forbidden';
+
+                return;
+            }
+            $requests = $all->reject(fn (array $r) => $r['id'] === $moveRequest)->values()->all();
+            $state = array_merge($locked->board_state ?? [], ['move_requests' => $requests]);
+            if ($accept) {
+                $position = ['x' => $ask['x'], 'y' => $ask['y']];
+                $state['positions'] = array_replace($state['positions'] ?? [], [(string) $ask['member_id'] => $position]);
+                $moved = [(string) $ask['member_id'] => $position];
+            }
+            $locked->update(['board_state' => $state]);
+            $outcome = 'ok';
+        });
+
+        abort_if($outcome === 'forbidden', 403, 'Only the owner of the model can answer, and only you can take back your own ask.');
+        if ($outcome === 'missing') {
+            return redirect()->back();
+        }
+
+        $this->broadcastToOpponents($game, new GameBoardMoveRequestsChanged($game, $requests));
+        if ($moved !== null) {
+            $this->broadcastToOpponents($game, new GameBoardMoved($game, $moved));
+        }
 
         return redirect()->back();
     }

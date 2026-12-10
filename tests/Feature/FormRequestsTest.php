@@ -39,6 +39,7 @@ it('builds rules for every form request', function () {
         App\Http\Requests\BattleReports\DismissBattleReportFlagsRequest::class, // a moderator only: authorization, no input
         App\Http\Requests\Collection\CollectionDeleteModelRequest::class, // the owner of the model only: authorization, no input
         App\Http\Requests\Games\SwapRolesRequest::class, // creator of a solo game only: authorization, no input
+        App\Http\Requests\Admin\RemoveCampaignGameRequest::class, // super_admin or manage_campaign_games, and the game in this campaign: authorization, no input
     ];
 
     $broken = [];

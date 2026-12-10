@@ -18,6 +18,8 @@ export interface TurnState {
     chooser: number | null;
     unactivated: Record<number, number>;
     can_pass: Record<number, boolean>;
+    /** Whether the slot may take the next activation too (a model with Accomplice just ended its activation). */
+    can_accomplice?: Record<number, boolean>;
     /** Why a pass is not allowed, when it is the active player's turn and they may not. */
     pass_note: string | null;
 }
@@ -32,12 +34,14 @@ const props = defineProps<{
     /** Inside a panel that already shows the turn number and what each crew has left: only initiative, whose activation, and the actions. */
     compact?: boolean;
 }>();
-const emit = defineEmits<{ pass: [slot: number]; initiative: [chooser: number, initiative: number] }>();
+const emit = defineEmits<{ pass: [slot: number]; accomplice: [slot: number]; initiative: [chooser: number, initiative: number] }>();
 
 const nameOf = (slot: number | null) => (slot === null ? 'Nobody' : (props.names[slot] ?? `Player ${slot}`));
 const slots = computed(() => Object.keys(props.turn.unactivated).map(Number).sort());
 const iChoose = computed(() => props.turn.chooser !== null && props.mine.includes(props.turn.chooser));
 const iAmActive = computed(() => props.turn.active !== null && props.mine.includes(props.turn.active));
+/** The slot this viewer plays that may take another activation straight away (Accomplice). */
+const accompliceSlot = computed(() => props.mine.find((s) => props.turn.can_accomplice?.[s]) ?? null);
 const allDone = computed(() => slots.value.every((s) => props.turn.unactivated[s] === 0));
 </script>
 
@@ -73,6 +77,15 @@ const allDone = computed(() => slots.value.every((s) => props.turn.unactivated[s
             </template>
         </div>
 
+        <div v-if="accompliceSlot !== null" class="flex flex-wrap items-center gap-2" data-testid="turn-accomplice-row">
+            <Button size="sm" variant="outline" :disabled="busy" data-testid="turn-accomplice" @click="emit('accomplice', accompliceSlot)"
+                >Accomplice: activate another</Button
+            >
+            <span class="text-xs text-muted-foreground"
+                >After a model with Accomplice ends its activation, a friendly model within 6" that has not activated may discard a card to do so.
+                This keeps the turn with you for it.</span
+            >
+        </div>
         <div v-if="iAmActive" class="flex flex-wrap items-center gap-2" data-testid="turn-pass-row">
             <Button
                 size="sm"

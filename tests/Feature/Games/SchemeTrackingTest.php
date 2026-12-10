@@ -121,6 +121,19 @@ it('sets scheme_pool when selecting initial scheme', function () {
 
 // ─── Turn Submission: scheme_action stored explicitly ───
 
+it('clears the submitting player\'s activations when their turn is submitted, and only theirs', function () {
+    $pool = createSchemeChain();
+    $user1 = User::factory()->create();
+    $user2 = User::factory()->create();
+    ['game' => $game, 'p1' => $p1, 'p2' => $p2] = createDuelGame($pool, $user1, $user2);
+    $mine = \App\Models\GameCrewMember::factory()->create(['game_id' => $game->id, 'game_player_id' => $p1->id, 'is_activated' => true]);
+    $theirs = \App\Models\GameCrewMember::factory()->create(['game_id' => $game->id, 'game_player_id' => $p2->id, 'is_activated' => true]);
+
+    submitTurn($this, $user1, $game)->assertOk();
+
+    expect($mine->fresh()->is_activated)->toBeFalse()->and($theirs->fresh()->is_activated)->toBeTrue();
+});
+
 it('records scheme_action as held when holding', function () {
     $pool = createSchemeChain();
     $user1 = User::factory()->create();

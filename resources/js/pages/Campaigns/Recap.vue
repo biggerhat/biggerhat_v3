@@ -14,8 +14,14 @@ interface Standing {
     share_code: string;
     name: string;
     player: string | null;
+    rank: number;
     wins: number;
+    losses: number;
+    ties: number;
     games: number;
+    tp: number;
+    diff: number;
+    vp: number;
     scrip: number;
 }
 
@@ -82,24 +88,34 @@ const deleteGame = async (g: RecapGame) => {
                         <tr class="text-left text-xs uppercase tracking-wide text-muted-foreground">
                             <th scope="col" class="py-1 pr-3 font-medium">#</th>
                             <th scope="col" class="py-1 pr-3 font-medium">Crew</th>
-                            <th scope="col" class="py-1 pr-3 text-right font-medium">Wins</th>
-                            <th scope="col" class="py-1 pr-3 text-right font-medium">Games</th>
+                            <th scope="col" class="py-1 pr-3 text-right font-medium" title="Wins, losses and ties">W-L-T</th>
+                            <th scope="col" class="py-1 pr-3 text-right font-medium" title="Tournament points: 3 for a win, 1 for a tie">TP</th>
+                            <th scope="col" class="py-1 pr-3 text-right font-medium" title="Victory points scored minus victory points conceded">
+                                Diff
+                            </th>
+                            <th scope="col" class="py-1 pr-3 text-right font-medium" title="Victory points scored">VP</th>
                             <th scope="col" class="py-1 text-right font-medium">Scrip</th>
                         </tr>
                     </thead>
                     <tbody>
-                        <tr v-for="(row, i) in standings" :key="row.id" class="border-t">
-                            <td class="py-2 pr-3 text-muted-foreground">{{ i + 1 }}</td>
+                        <tr v-for="row in standings" :key="row.id" class="border-t">
+                            <td class="py-2 pr-3 text-muted-foreground">{{ row.rank }}</td>
                             <td class="py-2 pr-3">
                                 <Link :href="arsenalUrl(row.share_code)" class="font-medium hover:underline">{{ row.name }}</Link>
                                 <div v-if="row.player" class="text-xs text-muted-foreground">{{ row.player }}</div>
                             </td>
-                            <td class="py-2 pr-3 text-right font-semibold tabular-nums">{{ row.wins }}</td>
-                            <td class="py-2 pr-3 text-right tabular-nums">{{ row.games }}</td>
+                            <td class="py-2 pr-3 text-right tabular-nums">{{ row.wins }}-{{ row.losses }}-{{ row.ties }}</td>
+                            <td class="py-2 pr-3 text-right font-semibold tabular-nums">{{ row.tp }}</td>
+                            <td class="py-2 pr-3 text-right tabular-nums">{{ row.diff > 0 ? `+${row.diff}` : row.diff }}</td>
+                            <td class="py-2 pr-3 text-right tabular-nums">{{ row.vp }}</td>
                             <td class="py-2 text-right tabular-nums">{{ row.scrip }}</td>
                         </tr>
                     </tbody>
                 </table>
+                <p class="mt-2 text-xs text-muted-foreground">
+                    Scored like a tournament: 3 points for a win, 1 for a tie, 0 for a loss; ties in points go to the better Diff (VP scored minus VP
+                    conceded), then to more VP. Crews level on all three share a place.
+                </p>
             </CardContent>
         </Card>
 

@@ -37,6 +37,9 @@ const textClass = (node: Record<string, unknown>) => {
     return classes.join(' ');
 };
 
+/** Links must read as links: the article body has no typography plugin, so style them here. */
+const linkClass = 'font-medium text-primary underline underline-offset-2 hover:no-underline';
+
 const isCode = (node: Record<string, unknown>) => getMarks(node).includes('code');
 const isLink = (node: Record<string, unknown>) => getMarks(node).includes('link');
 </script>
@@ -51,7 +54,7 @@ const isLink = (node: Record<string, unknown>) => getMarks(node).includes('link'
         />
         <br v-else-if="isHardBreak(child)" />
         <template v-else-if="isText(child)">
-            <a v-if="isLink(child)" :href="getLinkHref(child)" target="_blank" rel="noopener" :class="textClass(child)">
+            <a v-if="isLink(child)" :href="getLinkHref(child)" target="_blank" rel="noopener" :class="[linkClass, textClass(child)]">
                 <GameText :text="child.text as string" />
             </a>
             <code v-else-if="isCode(child)" :class="['rounded bg-muted px-1.5 py-0.5 font-mono text-[0.875em]', textClass(child)]">{{

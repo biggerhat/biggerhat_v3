@@ -1,4 +1,5 @@
 <script setup lang="ts">
+import ReleaseStatusBadge from '@/components/ReleaseStatusBadge.vue';
 import EmptyState from '@/components/EmptyState.vue';
 import FactionLogo from '@/components/FactionLogo.vue';
 import InertiaPagination from '@/components/InertiaPagination.vue';
@@ -18,6 +19,7 @@ import { computed, ref, watch } from 'vue';
 interface CrewCard {
     id: number;
     name: string;
+    release_status?: string;
     faction: string;
     faction_label: string;
     faction_color: string;
@@ -166,7 +168,9 @@ const { delays } = useStaggeredEntry(crewCount);
                             <CardContent class="flex items-start gap-3 p-3">
                                 <FactionLogo :faction="crew.faction" class-name="size-7 shrink-0 mt-0.5" />
                                 <div class="min-w-0 flex-1">
-                                    <p class="truncate text-sm font-medium group-hover:text-primary">{{ crew.name }}</p>
+                                    <p class="truncate text-sm font-medium group-hover:text-primary">
+                                        {{ crew.name }} <ReleaseStatusBadge :status="crew.release_status" />
+                                    </p>
                                     <div class="mt-1 flex flex-wrap items-center gap-1">
                                         <Badge variant="outline" class="text-2xs">{{ crew.faction_label }}</Badge>
                                         <Badge v-if="crew.master_name" variant="secondary" class="text-2xs">{{ crew.master_name }}</Badge>

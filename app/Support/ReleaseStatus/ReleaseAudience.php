@@ -45,6 +45,27 @@ class ReleaseAudience
         $this->seesBeta = null;
     }
 
+    /**
+     * Run something with no restriction and put the audience back afterwards. For data that is stored and shared (a crew's cached references,
+     * its release label), which must not depend on who happened to be asking.
+     *
+     * @template T
+     *
+     * @param  callable(): T  $callback
+     * @return T
+     */
+    public function unrestricted(callable $callback): mixed
+    {
+        $saved = [$this->restricted, $this->user, $this->adminArea, $this->seesSpoilers, $this->seesBeta];
+        $this->reset();
+
+        try {
+            return $callback();
+        } finally {
+            [$this->restricted, $this->user, $this->adminArea, $this->seesSpoilers, $this->seesBeta] = $saved;
+        }
+    }
+
     public function isRestricted(): bool
     {
         return $this->restricted;

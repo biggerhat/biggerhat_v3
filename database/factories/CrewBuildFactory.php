@@ -36,4 +36,16 @@ class CrewBuildFactory extends Factory
     {
         return $this->state(['is_public' => true]);
     }
+
+    /** A crew whose master is Beta, so the crew is Beta. */
+    public function beta(): static
+    {
+        return $this->state(['master_id' => Character::factory()->beta()->state(['station' => CharacterStationEnum::Master])]);
+    }
+
+    /** A crew whose master is a Spoiler, so the crew is a Spoiler. */
+    public function spoiler(): static
+    {
+        return $this->state(['master_id' => Character::factory()->spoiler()->state(['station' => CharacterStationEnum::Master])]);
+    }
 }

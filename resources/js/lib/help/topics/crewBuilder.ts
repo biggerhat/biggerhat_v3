@@ -96,6 +96,10 @@ const crewBuilder: HelpTopic = {
                     body: 'Trigger Counts totals the crow, mask, ram, tome and soulstone triggers across the crew, so you can see what it leans on.',
                 },
                 {
+                    title: 'Spoiler and Beta cards',
+                    body: 'Some cards are not out yet. A card marked Spoiler has been revealed but not released: anyone can hire it, and the crew gets a Spoiler tag beside its name so other players know before they sit down. A card marked Beta is still being playtested and only people with beta access can see or hire it; a crew that has one gets a Beta tag. A crew takes the tag of the least released card in it, and the tag goes away by itself once those cards are released. Players without beta access who open a link to a Beta crew are told it uses beta content, and Beta crews are left out of the public crew list for them.',
+                },
+                {
                     title: 'Notes',
                     body: 'Use Notes to write a description for the crew, such as how it plays.',
                 },

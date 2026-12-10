@@ -6,6 +6,7 @@ use App\Enums\CharacterSortOptionsEnum;
 use App\Enums\CharacterStationEnum;
 use App\Enums\FactionEnum;
 use App\Enums\PageViewOptionsEnum;
+use App\Enums\ReleaseStatusEnum;
 use App\Enums\SortTypeEnum;
 use App\Http\Controllers\Concerns\BuildsPageMeta;
 use App\Http\Controllers\Controller;
@@ -253,7 +254,8 @@ class FactionController extends Controller
     private function communityCrews(FactionEnum $factionEnum): array
     {
         return Cache::remember('faction_community_crews:'.$factionEnum->value, 600, function () use ($factionEnum) {
-            $base = CrewBuild::query()->where('is_public', true)->where('is_archived', false)->where('faction', $factionEnum->value);
+            // Cached for everyone: never count a Beta crew, whoever builds the cache.
+            $base = CrewBuild::query()->where('release_status', '!=', ReleaseStatusEnum::Beta->value)->where('is_public', true)->where('is_archived', false)->where('faction', $factionEnum->value);
 
             $top = (clone $base)
                 ->select('master_id', DB::raw('count(*) as crews'))

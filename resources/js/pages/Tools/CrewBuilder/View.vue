@@ -1,4 +1,5 @@
 <script setup lang="ts">
+import ReleaseStatusBadge from '@/components/ReleaseStatusBadge.vue';
 import BlogContent from '@/components/blog/BlogContent.vue';
 import CrewBuilderReferences from '@/components/CrewBuilderReferences.vue';
 import CrewListDisplay, { type CrewMemberDisplay, type CrewUpgradeDisplay } from '@/components/CrewListDisplay.vue';
@@ -102,6 +103,7 @@ interface BuildData {
     crew_upgrade_id: number | null;
     miniature_selections: Record<string, number | number[]> | null;
     is_public: boolean;
+    release_status?: string;
     user_id: number | null;
     user_name: string | null;
     updated_at: string;
@@ -514,7 +516,7 @@ onMounted(() => {
                         <div class="mb-4 flex items-start gap-3">
                             <img v-if="faction" :src="faction.logo" :alt="faction.name" class="mt-0.5 size-10 shrink-0" />
                             <div class="min-w-0 flex-1">
-                                <h2 class="text-xl font-bold">{{ build.name }}</h2>
+                                <h2 class="text-xl font-bold">{{ build.name }} <ReleaseStatusBadge :status="build.release_status" /></h2>
                                 <div class="text-sm text-muted-foreground">
                                     {{ master.display_name }}
                                     <span v-if="faction"> &middot; {{ faction.name }}</span>

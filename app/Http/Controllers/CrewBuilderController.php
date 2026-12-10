@@ -44,6 +44,7 @@ class CrewBuilderController extends Controller
             'crew_upgrade_id' => $b->crew_upgrade_id,
             'is_archived' => $b->is_archived,
             'is_public' => $b->is_public,
+            'release_status' => $b->releaseStatus()->value,
             'custom_references' => $b->custom_references,
             'updated_at' => $b->updated_at->toISOString(),
             'copied_from' => $b->copied_from_id ? (static function (CrewBuild $b) {
@@ -136,6 +137,7 @@ class CrewBuilderController extends Controller
     public function browse(Request $request)
     {
         $query = CrewBuild::where('is_public', true)
+            ->visibleToAudience()
             ->where('is_archived', false)
             ->with('user:id,name', 'master:id,name,title,display_name,slug')
             ->latest();
@@ -156,6 +158,7 @@ class CrewBuilderController extends Controller
             'faction_color' => $build->faction->color(),
             'faction_logo' => $build->faction->logo(),
             'master_name' => $build->master->display_name,
+            'release_status' => $build->releaseStatus()->value,
             'encounter_size' => $build->encounter_size,
             'share_code' => $build->share_code,
             'user_name' => $build->user?->name,
@@ -429,6 +432,11 @@ class CrewBuilderController extends Controller
             return inertia('Tools/CrewBuilder/Private');
         }
 
+        // A crew holding Beta content is for testers only: say so, rather than showing a crew with missing models.
+        if ($build->isHiddenFromAudience()) {
+            return inertia('Tools/CrewBuilder/BetaOnly');
+        }
+
         $characters = $this->getCharacters();
 
         $master = $build->master_id ? Character::find($build->master_id, ['id', 'display_name']) : null;
@@ -450,6 +458,7 @@ class CrewBuilderController extends Controller
                 'miniature_selections' => $build->miniature_selections,
                 'crew_upgrade_id' => $build->crew_upgrade_id,
                 'is_public' => $build->is_public,
+                'release_status' => $build->releaseStatus()->value,
                 'user_id' => $build->user_id,
                 'user_name' => $build->user?->name,
                 'updated_at' => $build->updated_at->toISOString(),
@@ -473,7 +482,7 @@ class CrewBuilderController extends Controller
     {
         $build = CrewBuild::where('share_code', $shareCode)->firstOrFail();
 
-        if (! Gate::allows('viewShare', $build)) {
+        if (! Gate::allows('viewShare', $build) || $build->isHiddenFromAudience()) {
             abort(404);
         }
 

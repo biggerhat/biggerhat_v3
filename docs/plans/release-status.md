@@ -1,6 +1,6 @@
 # Release status: Spoiler and Beta content
 
-Status: **PR 1 (foundation, #371), PR 2 (admin), PR 3 (public), PR 4 (crews) and PR 5 (games and tournaments) built**; PR 6 not started (2026-12-03).
+Status: **built** (2026-12-03): PRs #371 (foundation), #372 (admin), #374 (public), #376 (crews), #377 (games and tournaments) and the docs PR. The living reference is [docs/features/release-status.md](../features/release-status.md); this file is the design and the decisions.
 
 ## Goal
 

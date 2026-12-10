@@ -36,6 +36,10 @@ If you find a UI string that contradicts an entry below, prefer this document an
 | **Game Tracker** | The in-game scoring/activation tool at `/games/*`. | Aka "Game" in route names. |
 | **Tournament Tracker** | The Swiss pairing + standings tool at `/tournaments/*`. | |
 | **Campaign Mode** | Index of the Untold M4E campaign system. Persistent Arsenal Sheet, Aftermath wizard, etc. | Currently flag-gated as alpha. |
+| **Released** | Game content that is out: everyone sees and plays it, with no flag. | `ReleaseStatusEnum::Released`. Not "Published" (that is blog posts). |
+| **Spoiler** | Content that has been revealed but is not released yet. Public and playable, always shown with a "Spoiler" badge, including on a crew that holds it. | `ReleaseStatusEnum::Spoiler`. Not "Preview" or "Leaked". |
+| **Beta** | Content in playtest that only people with beta access can see or play. Shown with a "Beta" badge. | `ReleaseStatusEnum::Beta`; permission `use_beta_content`. Not "Early access". A tournament never allows it. |
+| **Release** (verb) | Move content to Released in admin ("Release"); Beta can also move to Spoiler ("Move to Spoiler"). | Withdrawing a Released item back to Beta is a super-admin action. |
 | **My Collection** | Models the user already owns. | Tracks assembly/paint/play status. |
 | **My Wishlists** | Models the user *wants to buy*. Pre-Collection state. | Distinct from Collection — explicit in the page banners. |
 | **My Stats** | Per-user gameplay statistics from the Game Tracker. | Public via `/stats/{user:slug}`, auth via `/my-stats`. |

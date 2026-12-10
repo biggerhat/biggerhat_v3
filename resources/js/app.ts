@@ -1,5 +1,6 @@
 import '../css/app.css';
 
+import { gatewayRetry } from '@/lib/gatewayRetry';
 import { pageTitle, resolvePage } from '@/lib/resolvePage';
 import { createInertiaApp, Head, Link, router } from '@inertiajs/vue3';
 import { createApp, h } from 'vue';
@@ -61,6 +62,23 @@ router.on('success', (event) => {
         meta.content = token;
     }
 });
+
+// A 502/503/504 while the server restarts (a deploy) is shown by Inertia as a full-page error modal and leaves the page empty. Repeat the
+// read a few times, quietly, and only show the error if the server stays down. Retries are counted per URL and reset once one succeeds.
+const gatewayAttempts = new Map<string, number>();
+router.on('invalid', (event) => {
+    const response = event.detail.response as Parameters<typeof gatewayRetry>[0];
+    const key = response.config?.url ?? '';
+    const retry = gatewayRetry(response, gatewayAttempts.get(key) ?? 0);
+    if (!retry) {
+        gatewayAttempts.delete(key);
+        return;
+    }
+    gatewayAttempts.set(key, (gatewayAttempts.get(key) ?? 0) + 1);
+    setTimeout(() => router.visit(retry.url, { method: 'get', preserveState: true, preserveScroll: true, only: retry.only }), retry.delay);
+    return false;
+});
+router.on('success', () => gatewayAttempts.clear());
 
 // Send a GA4 page_view on each Inertia (SPA) navigation. The initial load is
 // already counted by gtag('config') in the Blade head; without this, every

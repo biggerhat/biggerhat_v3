@@ -5,6 +5,7 @@ namespace App\Http\Controllers\API\V1;
 use App\Http\Controllers\Controller;
 use App\Models\Character;
 use App\Models\CrewBuild;
+use Dedoc\Scramble\Attributes\QueryParameter;
 use Illuminate\Http\JsonResponse;
 use Illuminate\Http\Request;
 
@@ -20,6 +21,7 @@ class CrewBuildController extends Controller
      * @queryParam faction string Filter by faction. Example: arcanists
      * @queryParam per_page int Results per page (max 50). Example: 15
      */
+    #[QueryParameter('include', description: 'Pass `spoiler` to also get content that is revealed but not released yet; each item has a `release_status`. Left out, only released content is returned. Beta content is never returned.', type: 'string', example: 'spoiler')]
     public function index(Request $request): JsonResponse
     {
         $query = CrewBuild::where('is_public', true)
@@ -55,6 +57,7 @@ class CrewBuildController extends Controller
     /**
      * View a public crew build by share code
      */
+    #[QueryParameter('include', description: 'Pass `spoiler` to also get content that is revealed but not released yet; each item has a `release_status`. Left out, only released content is returned. Beta content is never returned.', type: 'string', example: 'spoiler')]
     public function show(string $shareCode): JsonResponse
     {
         $crew = CrewBuild::where('share_code', $shareCode)

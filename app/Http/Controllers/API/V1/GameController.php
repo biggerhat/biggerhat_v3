@@ -5,6 +5,7 @@ namespace App\Http\Controllers\API\V1;
 use App\Enums\GameStatusEnum;
 use App\Http\Controllers\Controller;
 use App\Models\Game;
+use Dedoc\Scramble\Attributes\QueryParameter;
 use Illuminate\Http\JsonResponse;
 use Illuminate\Http\Request;
 
@@ -22,6 +23,7 @@ class GameController extends Controller
      * @queryParam faction string Filter by player faction. Example: arcanists
      * @queryParam per_page int Results per page (max 50). Example: 15
      */
+    #[QueryParameter('include', description: 'Pass `spoiler` to also get content that is revealed but not released yet; each item has a `release_status`. Left out, only released content is returned. Beta content is never returned.', type: 'string', example: 'spoiler')]
     public function index(Request $request): JsonResponse
     {
         $query = Game::where('status', GameStatusEnum::Completed)
@@ -58,6 +60,7 @@ class GameController extends Controller
     /**
      * View a completed game summary
      */
+    #[QueryParameter('include', description: 'Pass `spoiler` to also get content that is revealed but not released yet; each item has a `release_status`. Left out, only released content is returned. Beta content is never returned.', type: 'string', example: 'spoiler')]
     public function show(Game $game): JsonResponse
     {
         if ($game->status !== GameStatusEnum::Completed || ! $game->isReadableByApi() || $game->isHiddenFromAudience()) {

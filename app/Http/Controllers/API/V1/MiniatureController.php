@@ -5,6 +5,7 @@ namespace App\Http\Controllers\API\V1;
 use App\Http\Controllers\Controller;
 use App\Http\Resources\API\V1\MiniatureResource;
 use App\Models\Miniature;
+use Dedoc\Scramble\Attributes\QueryParameter;
 use Illuminate\Http\Request;
 use Illuminate\Http\Resources\Json\AnonymousResourceCollection;
 
@@ -24,6 +25,7 @@ class MiniatureController extends Controller
      * @queryParam character_id integer Filter by character ID.
      * @queryParam per_page integer Results per page (max 100). Default: 15.
      */
+    #[QueryParameter('include', description: 'Pass `spoiler` to also get content that is revealed but not released yet; each item has a `release_status`. Left out, only released content is returned. Beta content is never returned.', type: 'string', example: 'spoiler')]
     public function index(Request $request): AnonymousResourceCollection
     {
         $miniatures = Miniature::query()
@@ -44,6 +46,7 @@ class MiniatureController extends Controller
      *
      * Returns a miniature by its ID.
      */
+    #[QueryParameter('include', description: 'Pass `spoiler` to also get content that is revealed but not released yet; each item has a `release_status`. Left out, only released content is returned. Beta content is never returned.', type: 'string', example: 'spoiler')]
     public function show(Miniature $miniature): MiniatureResource
     {
         return new MiniatureResource($miniature);

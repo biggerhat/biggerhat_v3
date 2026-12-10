@@ -18,7 +18,7 @@ class MiniatureAdminController extends Controller
         return inertia('Admin/Miniatures/Index', [
             // The table only shows these columns — the resource would also embed the whole Character row per miniature.
             'miniatures' => Miniature::with('character:id,display_name')
-                ->select(['id', 'display_name', 'slug', 'character_id', 'front_image', 'back_image', 'version'])
+                ->select(['id', 'display_name', 'slug', 'character_id', 'front_image', 'back_image', 'version', 'release_status'])
                 ->orderBy('display_name', 'ASC')
                 ->get()
                 ->map(fn (Miniature $m) => [
@@ -29,6 +29,7 @@ class MiniatureAdminController extends Controller
                     'front_image' => $m->front_image,
                     'back_image' => $m->back_image,
                     'version' => $m->version,
+                    'release_status' => $m->releaseStatus()->value,
                 ]),
         ]);
     }

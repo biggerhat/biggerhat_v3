@@ -51,10 +51,10 @@ fit a single `/tos <kind> <name>` command. The bot's `docs/api-coverage.md` trac
 - **Release status.** Game content can be Released, Spoiler (revealed, not out yet) or Beta (testers only). The public API returns **Released only**
   by default, so a spoiler never shows up in a channel by accident. A caller opts in with `?include=spoiler` (on `characters`, `miniatures`,
   `keywords`, `upgrades`, `actions`, `abilities`, `triggers`, `markers`, `tokens`), which adds Spoiler items; Beta is never returned, whoever asks. Every item
-  carries `release_status` (`released`, `spoiler`), and `characters` still has a derived `is_beta` (always `false` here) until the bot stops reading it.
-  A planned `/spoiler` command would call with `include=spoiler` and keep only the items whose `release_status` is `spoiler`, wrapping the reply in
-  Discord spoiler tags. See [docs/plans/release-status.md](../plans/release-status.md). `api.json` was not regenerated for `include` (Scramble needs the
-  MySQL database): run `php artisan scramble:export` where it is available.
+  carries `release_status` (`released`, `spoiler`); `characters` no longer has `is_beta` (it was derived and always `false` on the public API; the bot never read it).
+  The bot's `/spoiler` command calls with `include=spoiler` and keeps only the items whose `release_status` is `spoiler`, wrapping the reply in
+  Discord spoiler tags. See [docs/plans/release-status.md](../plans/release-status.md). `api.json` documents `include` (a Scramble `#[QueryParameter]` on each
+  endpoint; `php artisan scramble:export` needs a database, so point it at a throwaway SQLite one with the migrations run if MySQL is not reachable).
 - `model_count` on `crews` is the whole crew: the master, its totem(s), the hires and custom models.
 - A new public resource should get an `api.json` entry (the `@queryParam` doc blocks) and a line in the bot's `docs/api-coverage.md`.
 - The `per_page` cap differs by endpoint (100 for most, 50 for `crews` and `games`). The bot asks for 100 and follows `last_page`, so a

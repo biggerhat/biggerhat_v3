@@ -135,6 +135,7 @@ import {
     Sparkles,
 } from 'lucide-vue-next';
 import { baseLabel, modelLabels, shortName } from '@/lib/tabletop/labels';
+import { orderTokens } from '@/lib/tabletop/tokenOrder';
 import { useFactionColor } from '@/composables/useFactionColor';
 import { GAME_ICONS } from '@/lib/gameIcons';
 import { BLACK_JOKER, RED_JOKER, SUITS, cardFace, cardLabel, cardSuit, type FateFeed, type FateFlip } from '@/lib/fate/fate';
@@ -1187,7 +1188,8 @@ const livingTokens = computed(() => tokens.value.filter((t) => !t.killed));
 const activeAuras = computed(() =>
     auras.value.flatMap((aura) => {
         const owner = ownerOf(aura);
-        if (!owner) return [];
+        // a killed model is out of play: its auras are gone with it (they come back if it does)
+        if (!owner || owner.killed) return [];
         const origin = auraOrigin(aura, owner);
         const nth = aurasOf(owner.id).indexOf(aura);
         return [{ aura, owner, origin, nth, radius: auraRadius(owner, aura.range), inside: modelsWithin(aura, owner, livingTokens.value) }];
@@ -1490,6 +1492,27 @@ const skipRemains = (id: string) => {
     remainsFor.value = remainsFor.value.filter((r) => r.id !== id);
     if (remainsArmed.value === id) remainsArmed.value = null;
 };
+/** Where a Remains marker goes if let go at `tap`: within 1" of the killed model, beside its base (it is still on the table), and whether that is a legal spot. */
+const remainsAim = ref<{ x: number; y: number; ok: boolean; why: string | null } | null>(null);
+function remainsSpotFor(r: { id: string; side: 'a' | 'b'; x: number; y: number; baseMm: number }, tap: Point) {
+    const marker = remainsMarker.value;
+    if (!marker) return null;
+    let chosen = constrainWithin(tap, r, marker.base_mm, 1);
+    if (Math.hypot(chosen.x - r.x, chosen.y - r.y) < baseRadius(r.baseMm) + baseRadius(marker.base_mm))
+        chosen = constrainToContact(chosen, r, marker.base_mm);
+    const probe: Token = {
+        id: 'remains-probe',
+        name: marker.name,
+        side: r.side,
+        marker: true,
+        markerId: marker.id,
+        baseMm: marker.base_mm,
+        x: chosen.x,
+        y: chosen.y,
+    };
+    const why = whyNotHere(probe);
+    return { ...chosen, ok: !why, why: why || null };
+}
 function placeRemains(r: { id: string; name: string; side: 'a' | 'b'; x: number; y: number; baseMm: number }, tap?: Point) {
     const marker = remainsMarker.value;
     if (!marker) {
@@ -1836,6 +1859,8 @@ let drag:
     | { kind: 'group'; from: Point; starts: Map<string, { x: number; y: number; under?: boolean }> }
     | { kind: 'ruler' }
     | { kind: 'sight' }
+    /** A Remains marker being dragged to its spot beside the killed model; it is made when the pointer lets go. */
+    | { kind: 'remains' }
     | null = null;
 let pinch: { distance: number; width: number; centre: Point } | null = null;
 
@@ -2108,11 +2133,14 @@ function cancelMove() {
     trail.value = null;
 }
 /** Where models were before each drop, newest last, so Undo (or Ctrl+Z) can put the last moves back, like Vassal. Kept for this visit only. */
-const moveHistory = ref<{ id: string; x: number; y: number; under?: boolean; batch?: number }[]>([]);
+const moveHistory = ref<{ id: string; x: number; y: number; under?: boolean; batch?: number; at: number }[]>([]);
+/** Models marked killed from the table, newest last, so Undo (or Ctrl+Z) brings the last one back. `at` orders them with the moves. */
+const killHistory = ref<{ id: string; at: number }[]>([]);
+let historySeq = 0;
 let moveBatch = 0;
 /** `batch` ties the models of one group move together, so Undo takes the whole group back at once. */
 function rememberMove(t: Token, before: { x: number; y: number; under?: boolean }, batch?: number) {
-    moveHistory.value = [...moveHistory.value.slice(-49), { id: t.id, ...before, batch }];
+    moveHistory.value = [...moveHistory.value.slice(-49), { id: t.id, ...before, batch, at: ++historySeq }];
 }
 /** Put the last moved model back where it was, or the whole group when it was moved as one. A model that has since been removed is skipped. */
 function undoMove() {
@@ -2145,6 +2173,24 @@ function undoMove() {
     selectedId.value = restored.id;
     note.value = `${restored.name} is back where it was.`;
 }
+/** Mark a model killed (or bring it back) from the table, remembering a kill so Undo can take it back. */
+function killModel(id: string, killed: boolean) {
+    emit('killChange', id, killed);
+    if (killed) killHistory.value = [...killHistory.value.slice(-19), { id, at: ++historySeq }];
+}
+/** Undo the newest thing done from the table: a model marked killed is brought back, otherwise the last move is put back. */
+function undoLast() {
+    const kill = killHistory.value.at(-1);
+    const move = moveHistory.value.at(-1);
+    if (!kill || (move && move.at > kill.at)) return undoMove();
+    killHistory.value = killHistory.value.slice(0, -1);
+    const t = tokens.value.find((x) => x.id === kill.id);
+    if (!t || !t.killed) return undoLast();
+    skipRemains(kill.id);
+    emit('killChange', kill.id, false);
+    selectedId.value = kill.id;
+    note.value = `${t.name} is back. Pick up its Remains marker if one was made.`;
+}
 /** Ctrl+Z (Cmd+Z) anywhere on the page except while typing: takes back the last move, or the last terrain change in the Terrain tab. */
 useEventListener(window, 'keydown', (e: KeyboardEvent) => {
     if (!(e.ctrlKey || e.metaKey) || e.shiftKey || e.altKey || e.key.toLowerCase() !== 'z' || props.readOnly) return;
@@ -2152,7 +2198,7 @@ useEventListener(window, 'keydown', (e: KeyboardEvent) => {
     if (el && (el.isContentEditable || ['INPUT', 'TEXTAREA', 'SELECT'].includes(el.tagName))) return;
     e.preventDefault();
     if (mode.value === 'terrain') undoTerrain();
-    else undoMove();
+    else undoLast();
 });
 /** Step move: take back the last leg (the first leg's undo is the same as cancelling the move). */
 function undoStep() {
@@ -2183,7 +2229,7 @@ function deleteSelection() {
         const t = tokens.value.find((x) => x.id === id);
         if (!t || t.locked) continue;
         if (t.marker || t.generic || props.sandbox) emit('remove', id);
-        else if (!t.killed && crewRows.value.length) emit('killChange', id, true);
+        else if (!t.killed && crewRows.value.length) killModel(id, true);
         else continue;
         n++;
     }
@@ -2338,7 +2384,10 @@ const ctxCrew = computed(() => ctxModels.value.map((t) => crewRows.value.find((m
 const ctxMarkers = computed(() => ctxTokens.value.filter((t) => t.marker));
 const ctxTokenChoices = computed(() => {
     const q = ctxSearch.value.trim().toLowerCase();
-    return (props.tokenOptions ?? []).filter((o) => !q || o.name.toLowerCase().includes(q)).slice(0, 10);
+    // the game's own tokens first, then the everyday ones, then the rest A to Z
+    return orderTokens(props.tokenOptions ?? [], props.referenceTokenIds ?? [])
+        .filter((o) => !q || o.name.toLowerCase().includes(q))
+        .slice(0, 10);
 });
 function openContext(e: PointerEvent, hit: Token | null, at: Point) {
     const picked = hit && groupIds.value.length > 1 && groupIds.value.includes(hit.id) ? [...groupIds.value] : hit ? [hit.id] : [];
@@ -2361,7 +2410,12 @@ function ctxHealth(delta: number) {
     for (const m of ctxCrew.value) crewHealth(m, (m.current_health ?? 0) + delta);
 }
 function ctxKill() {
-    for (const t of ctxModels.value) emit('killChange', t.id, true);
+    for (const t of ctxModels.value) killModel(t.id, true);
+    // one model: its details open in the side column, where Bring it back and its card are, instead of leaving the list scrolled elsewhere
+    if (ctxModels.value.length === 1) {
+        selectedId.value = ctxModels.value[0].id;
+        void nextTick(showPanel);
+    }
     closeContext();
 }
 function ctxActivated(on: boolean) {
@@ -2438,10 +2492,12 @@ function onDown(e: PointerEvent) {
             return;
         }
     }
-    if (remainsArmed.value && mode.value === 'move' && !hit) {
+    if (remainsArmed.value && mode.value === 'move' && (!hit || hit.id === remainsArmed.value)) {
         const waiting = remainsFor.value.find((x) => x.id === remainsArmed.value);
         if (waiting) {
-            placeRemains(waiting, p);
+            // press, drag the marker round the killed model, and let go where it should stay (a plain click places it at once)
+            drag = { kind: 'remains' };
+            remainsAim.value = remainsSpotFor(waiting, p);
             return;
         }
     }
@@ -2571,6 +2627,11 @@ function flushMove() {
     const e = lastMove;
     lastMove = null;
     if (!e || !drag) return;
+    if (drag.kind === 'remains') {
+        const waiting = remainsFor.value.find((x) => x.id === remainsArmed.value);
+        if (waiting) remainsAim.value = remainsSpotFor(waiting, toBoard(e.clientX, e.clientY));
+        return;
+    }
     if (drag.kind === 'token') {
         const id = drag.id;
         const t = tokens.value.find((x) => x.id === id);
@@ -2816,6 +2877,14 @@ function onUp(e: PointerEvent) {
     pointers.delete(e.pointerId);
     if (pointers.size < 2) pinch = null;
     legActive.value = false;
+    if (drag?.kind === 'remains') {
+        const waiting = remainsFor.value.find((x) => x.id === remainsArmed.value);
+        const aim = remainsAim.value;
+        drag = null;
+        remainsAim.value = null;
+        if (waiting && aim) placeRemains(waiting, { x: aim.x, y: aim.y });
+        return;
+    }
     if (drag?.kind === 'group') {
         let moved = 0;
         const batch = ++moveBatch;
@@ -3190,10 +3259,10 @@ const fmt = (n: number) => (Math.round(n * 10) / 10).toString();
                         <Button
                             variant="outline"
                             size="sm"
-                            :disabled="readOnly || !moveHistory.length"
-                            title="Put the last moved model back (Ctrl+Z)"
+                            :disabled="readOnly || (!moveHistory.length && !killHistory.length)"
+                            title="Put the last moved model back, or bring back the last model killed (Ctrl+Z)"
                             data-testid="move-undo"
-                            @click="undoMove"
+                            @click="undoLast"
                             ><Undo2 class="mr-1 size-4" />Undo</Button
                         >
                         <Button
@@ -4047,6 +4116,17 @@ const fmt = (n: number) => (Math.round(n * 10) / 10).toString();
                             stroke-dasharray="0.4 0.25"
                         />
                     </g>
+                    <!-- the Remains marker as it is dragged: green where it may stay, red where it may not -->
+                    <g v-if="remainsAim && remainsMarker" pointer-events="none" data-testid="remains-ghost">
+                        <circle
+                            :cx="remainsAim.x"
+                            :cy="remainsAim.y"
+                            :r="baseRadius(remainsMarker.base_mm)"
+                            :fill="remainsAim.ok ? 'hsl(140 60% 40% / 0.5)' : 'hsl(0 70% 50% / 0.5)'"
+                            :stroke="remainsAim.ok ? 'hsl(140 60% 40%)' : 'hsl(0 70% 50%)'"
+                            stroke-width="0.12"
+                        />
+                    </g>
                     <g v-if="trail && trailLength >= 0.05" pointer-events="none" data-testid="move-trail">
                         <circle
                             v-if="trail.kind === 'place'"
@@ -4420,7 +4500,11 @@ const fmt = (n: number) => (Math.round(n * 10) / 10).toString();
                 <p>
                     {{ r.name }} was killed. Its controller makes a friendly 30mm Remains marker anywhere within 1" of it, before it is removed, so
                     beside its base and not under it (peons do not).
-                    {{ remainsArmed === r.id ? 'Tap the table inside the dashed line.' : 'Choose the spot, or let it be placed for you.' }}
+                    {{
+                        remainsArmed === r.id
+                            ? 'Press on the table and drag the marker inside the dashed line, then let go.'
+                            : 'Choose the spot, or let it be placed for you.'
+                    }}
                 </p>
                 <div class="flex flex-wrap gap-1">
                     <Button
@@ -5785,7 +5869,7 @@ const fmt = (n: number) => (Math.round(n * 10) / 10).toString();
                                     size="sm"
                                     variant="outline"
                                     :data-testid="selected.killed ? 'model-revive' : 'model-kill'"
-                                    @click="emit('killChange', selected.id, !selected.killed)"
+                                    @click="killModel(selected.id, !selected.killed)"
                                     >{{ selected.killed ? 'Bring it back' : 'Mark killed' }}</Button
                                 >
                                 <div v-if="selected.generic && !selected.locked" class="w-full space-y-1.5 text-sm" data-testid="generic-panel">
@@ -5965,6 +6049,17 @@ const fmt = (n: number) => (Math.round(n * 10) / 10).toString();
                         <Button size="sm" variant="outline" data-testid="context-activated" @click="ctxActivated(true)">Activated</Button>
                         <Button size="sm" variant="outline" @click="ctxActivated(false)">Not activated</Button>
                         <Button size="sm" variant="outline" data-testid="context-kill" @click="ctxKill">Mark killed</Button>
+                        <Button
+                            v-if="ctxCrew.length === 1 && !readOnly"
+                            size="sm"
+                            variant="outline"
+                            data-testid="context-replace"
+                            @click="
+                                replaceFrom(ctxCrew[0]);
+                                closeContext();
+                            "
+                            >Replace</Button
+                        >
                     </div>
                 </template>
                 <div v-if="ctxMarkers.length === 1 && !readOnly" class="flex items-center gap-1" data-testid="context-counter">
@@ -6067,7 +6162,12 @@ const fmt = (n: number) => (Math.round(n * 10) / 10).toString();
                             <option value="b">{{ sideNames.b }}</option>
                         </select>
                     </label>
-                    <CharacterPicker :key="characterKey" :url="characterSearchUrl" @add="addCharacter" />
+                    <CharacterPicker
+                        :key="characterKey"
+                        :url="characterSearchUrl"
+                        :generic-hint="canAddGeneric && !sandbox && !replacing && markerSides.length > 0"
+                        @add="addCharacter"
+                    />
                     <SavedCrewPicker v-if="crewsUrl && !replacing" :key="`crews${characterKey}`" :url="crewsUrl" @add="addCrew" />
                 </DialogContent>
             </Dialog>

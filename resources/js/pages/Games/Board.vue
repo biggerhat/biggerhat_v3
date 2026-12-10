@@ -1064,7 +1064,8 @@ const shownMarkers = computed(() => (viewing.value ? props.history![String(viewT
 const markerTokens = computed<Token[]>(() =>
     shownMarkers.value.map((pm): Token => {
         const option = props.markers.find((m) => m.id === pm.marker_id);
-        if (pm.marker_id === null && pm.base_mm) {
+        // the server leaves out a null, so a generic model comes back with no marker_id at all: `== null` covers both
+        if (pm.marker_id == null && pm.base_mm) {
             return {
                 id: pm.id,
                 name: pm.name ?? 'Model',
@@ -1540,7 +1541,7 @@ onUnmounted(() => {
             :move-requests="game.is_solo || read_only ? undefined : moveRequests"
             :remote-pings="pings"
             :remote-measures="measures"
-            :can-signal="!read_only && !game.is_solo"
+            :can-signal="!read_only"
             @ping="sendPing"
             @measure="sendMeasure"
             @add-generic="addGeneric"

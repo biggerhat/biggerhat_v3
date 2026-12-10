@@ -29,7 +29,7 @@ export interface CharacterOption {
     hand?: HandEffect[];
 }
 
-const props = defineProps<{ url: string }>();
+const props = defineProps<{ url: string; genericHint?: boolean }>();
 const emit = defineEmits<{ add: [character: CharacterOption] }>();
 
 const query = ref('');
@@ -107,5 +107,8 @@ onUnmounted(() => {
         <p v-else-if="loading" class="text-muted-foreground">Searching...</p>
         <p v-else-if="searched" class="text-muted-foreground">No character matches "{{ searched }}".</p>
         <p v-else class="text-muted-foreground">Type at least two letters.</p>
+        <p v-if="genericHint" class="text-xs text-muted-foreground" data-testid="generic-hint">
+            A figure with no card (a campaign or co-op model)? Close this and choose <span class="font-medium">Add &gt; Generic model</span>.
+        </p>
     </div>
 </template>

@@ -77,7 +77,7 @@ const tabletop: HelpTopic = {
                 },
                 {
                     title: 'Undo',
-                    body: 'The Undo button at the start of the bar above the board (or Ctrl+Z, Cmd+Z on a Mac) puts the last moved model back where it was (or the whole group, if you moved a group together), one move at a time, up to the last 50 this visit. In the Terrain tab, Ctrl+Z takes back the last terrain change instead. A Walk that clips the corner of a taller piece on the way counts the climb, because the model goes up and over it.',
+                    body: 'The Undo button at the start of the bar above the board (or Ctrl+Z, Cmd+Z on a Mac) puts the last moved model back where it was (or the whole group, if you moved a group together), one move at a time, up to the last 50 this visit. If the last thing you did was mark a model killed from the table, Undo brings that model back instead. In the Terrain tab, Ctrl+Z takes back the last terrain change instead. A Walk that clips the corner of a taller piece on the way counts the climb, because the model goes up and over it.',
                 },
                 {
                     title: 'What the note tells you',
@@ -249,7 +249,11 @@ const tabletop: HelpTopic = {
                 },
                 {
                     title: 'Killing, Remains markers and soulstones',
-                    body: 'Use Mark killed in a model\'s options. The crew gets a soulstone as in the game tracker, and a prompt offers the Remains marker: "Choose the spot" and tap inside the dashed line, or "Place it for me". The marker is made before the model is removed, so it goes beside the model, touching its base, never under it. A model that replaces itself on death offers its replacements. A killed model loses its tokens, and its faded ghost is put away once its Remains marker is made; Show killed models (Table tab, under Surface and zones) keeps the ghosts on the table. A model with the Hastened token walks with +2 Sp.',
+                    body: 'Use Mark killed in a model\'s options. The crew gets a soulstone as in the game tracker, and a prompt offers the Remains marker: "Choose the spot" then press on the table and drag the marker inside the dashed line and let go (a plain click places it where you click), or "Place it for me". The marker shows green where it may stay and red where it may not. The marker is made before the model is removed, so it goes beside the model, touching its base, never under it. A model that replaces itself on death offers its replacements. A killed model loses its tokens, and its faded ghost is put away once its Remains marker is made; Show killed models (Table tab, under Surface and zones) keeps the ghosts on the table. A model with the Hastened token walks with +2 Sp.',
+                },
+                {
+                    title: 'The right-click menu and pings',
+                    body: 'Right-click a model for a quick menu: Health plus and minus, Add a token (the tokens your crews use come first, then everyday ones such as Burning and Slow, then the rest A to Z), Activated, Not activated, Mark killed, Replace, Bring to front and Send to back. Mark killed also opens that model in the side column. Right-click bare table to Add a marker here. Ping here in the menu, or Alt+click on the table, puts a ring on the table for a few seconds so your opponent can see what you mean. It shows on your own screen too, and works in a solo game.',
                 },
                 {
                     title: 'Replacing a model',
@@ -317,7 +321,7 @@ const tabletop: HelpTopic = {
                 },
                 {
                     keys: ['Ctrl', '+ Z'],
-                    does: 'Put the last moved model back where it was (the Undo button above the table does the same). In the Terrain tab it takes back the last terrain change.',
+                    does: 'Put the last moved model back where it was, or bring back the last model you marked killed (the Undo button above the table does the same). In the Terrain tab it takes back the last terrain change.',
                 },
                 {
                     keys: ['Delete'],

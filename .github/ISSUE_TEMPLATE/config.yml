@@ -4,3 +4,9 @@ contact_links:
   - name: Report a security vulnerability
     url: https://github.com/biggerhat/biggerhat_v3/security/advisories/new
     about: Please report security problems privately here. Do not open a public issue.
+  - name: Suggest an idea or ask a question
+    url: https://github.com/biggerhat/biggerhat_v3/discussions
+    about: Ideas, questions and general feedback belong in Discussions. Issues are for bugs and work that is ready to be done.
+  - name: What is planned
+    url: https://biggerhat.net/roadmap
+    about: The public roadmap, and what has shipped recently.

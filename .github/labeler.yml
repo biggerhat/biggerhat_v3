@@ -1,0 +1,101 @@
+# Area labels, applied to a pull request from the files it changes (.github/workflows/labeler.yml). A pull request can carry several.
+'area:tabletop':
+  - changed-files:
+      - any-glob-to-any-file:
+          - 'resources/js/components/Tabletop/**'
+          - 'resources/js/pages/Games/Board.vue'
+          - 'resources/js/lib/tabletop/**'
+          - 'resources/js/pages/Tools/Tabletop*.vue'
+          - 'app/Http/Controllers/Tabletop*'
+          - 'app/Http/Controllers/Game/GameBoardController.php'
+          - 'app/Services/Fate/**'
+          - 'resources/js/components/Fate/**'
+'area:game-tracker':
+  - changed-files:
+      - any-glob-to-any-file:
+          - 'app/Services/Game/**'
+          - 'app/Http/Controllers/Game/**'
+          - 'resources/js/pages/Games/**'
+          - 'resources/js/components/Game/**'
+          - 'resources/js/components/Games/**'
+          - 'resources/js/lib/game/**'
+'area:crew-builder':
+  - changed-files:
+      - any-glob-to-any-file:
+          - 'app/Http/Controllers/CrewBuilderController.php'
+          - 'resources/js/pages/Tools/CrewBuilder/**'
+          - 'app/Models/CrewBuild.php'
+'area:campaign':
+  - changed-files:
+      - any-glob-to-any-file:
+          - 'app/Services/Campaign/**'
+          - 'app/Http/Controllers/Campaign/**'
+          - 'resources/js/pages/Campaigns/**'
+          - 'resources/js/components/Campaign/**'
+'area:tournaments':
+  - changed-files:
+      - any-glob-to-any-file:
+          - 'app/Tournaments/**'
+          - 'app/Services/Standings/**'
+          - 'app/Services/Tournament*'
+          - 'app/Http/Controllers/Tournament/**'
+          - 'resources/js/components/Tournament/**'
+'area:database':
+  - changed-files:
+      - any-glob-to-any-file:
+          - 'app/Http/Controllers/Database/**'
+          - 'resources/js/pages/Characters/**'
+          - 'resources/js/pages/Abilities/**'
+          - 'resources/js/pages/Actions/**'
+          - 'resources/js/pages/Upgrades/**'
+'area:tos':
+  - changed-files:
+      - any-glob-to-any-file:
+          - 'app/Http/Controllers/TOS/**'
+          - 'resources/js/components/TOS/**'
+          - 'routes/tos.php'
+'area:collection':
+  - changed-files:
+      - any-glob-to-any-file:
+          - 'app/Http/Controllers/CollectionController.php'
+          - 'app/Http/Controllers/WishlistController.php'
+          - 'resources/js/components/Collection/**'
+          - 'resources/js/components/Wishlist/**'
+'area:admin':
+  - changed-files:
+      - any-glob-to-any-file:
+          - 'app/Http/Controllers/Admin/**'
+          - 'resources/js/pages/Admin/**'
+          - 'routes/admin.php'
+'area:release-status':
+  - changed-files:
+      - any-glob-to-any-file:
+          - 'app/Support/ReleaseStatus/**'
+          - 'app/Enums/ReleaseStatusEnum.php'
+          - 'resources/js/lib/releaseStatus.ts'
+'area:api-bot':
+  - changed-files:
+      - any-glob-to-any-file:
+          - 'routes/api_v1.php'
+          - 'app/Http/Resources/API/**'
+          - 'app/Http/Controllers/API/**'
+          - 'docs/features/discord-bot.md'
+'area:infra':
+  - changed-files:
+      - any-glob-to-any-file:
+          - '.github/**'
+          - 'docs/ci.md'
+          - 'composer.json'
+          - 'package.json'
+          - 'phpstan*.neon'
+'docs':
+  - changed-files:
+      - any-glob-to-any-file:
+          - 'docs/**'
+          - 'README.md'
+          - 'CHANGELOG.md'
+          - 'resources/js/lib/help/**'
+'database-migration':
+  - changed-files:
+      - any-glob-to-any-file:
+          - 'database/migrations/**'

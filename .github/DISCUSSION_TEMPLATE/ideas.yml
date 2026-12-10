@@ -1,0 +1,22 @@
+title: '[Idea] '
+labels: [feedback]
+body:
+  - type: markdown
+    attributes:
+      value: |
+        Thanks for the idea. Check the [roadmap](https://biggerhat.net/roadmap) and the [project board](https://github.com/orgs/biggerhat/projects) first, it may already be planned.
+        Something broken? Please open a [bug report](https://github.com/biggerhat/biggerhat_v3/issues/new/choose) instead.
+  - type: dropdown
+    id: area
+    attributes:
+      label: Which part of the site?
+      options: [Tabletop, Game Tracker, Crew Builder, Campaign, Tournaments, Database, The Other Side, Collection and Wishlist, Discord bot, Something else]
+    validations:
+      required: true
+  - type: textarea
+    id: idea
+    attributes:
+      label: What would you like to see, and what are you trying to do?
+      description: The problem matters more than the solution. "I can't tell which activation I am on" helps more than "add a button".
+    validations:
+      required: true

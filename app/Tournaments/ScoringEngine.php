@@ -17,8 +17,18 @@ final class ScoringEngine
      */
     public function game(int $myVp, int $oppVp): array
     {
+        return $this->forOutcome($myVp > $oppVp ? 'win' : ($myVp === $oppVp ? 'tie' : 'loss'), $myVp, $oppVp);
+    }
+
+    /**
+     * Score one side of a game whose result is already known (a withdrawal can lose on fewer VP, say): the outcome sets the TP, the VP set the DIFF.
+     *
+     * @param  'win'|'tie'|'loss'  $outcome
+     * @return array{tp: int, diff: int, vp: int, outcome: 'win'|'tie'|'loss'}
+     */
+    public function forOutcome(string $outcome, int $myVp, int $oppVp): array
+    {
         $diff = $this->capDiff($myVp - $oppVp);
-        $outcome = $myVp > $oppVp ? 'win' : ($myVp === $oppVp ? 'tie' : 'loss');
 
         return [
             'tp' => $this->tp($outcome, $diff),

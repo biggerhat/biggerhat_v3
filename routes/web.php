@@ -36,6 +36,8 @@ use App\Http\Controllers\Game\GamePlayController;
 use App\Http\Controllers\Game\GameSetupController;
 use App\Http\Controllers\Game\LoggedGameController;
 use App\Http\Controllers\HatGaminController;
+use App\Http\Controllers\HatManController;
+use App\Http\Controllers\HoneyBotController;
 use App\Http\Controllers\MetaController;
 use App\Http\Controllers\NotificationController;
 use App\Http\Controllers\PDFController;
@@ -337,6 +339,8 @@ Route::prefix('strategies')->name('strategies.')->group(function () {
 
 Route::prefix('tools')->name('tools.')->group(function () {
     Route::get('/hat_gamin', HatGaminController::class)->name('hat_gamin');
+    Route::get('/hat_man', HatManController::class)->name('hat_man');
+    Route::get('/honeybot', HoneyBotController::class)->name('honeybot');
     Route::prefix('pdf')->name('pdf.')->group(function () {
         Route::get('/', [PDFController::class, 'index'])->name('index');
         Route::get('/download', [PDFController::class, 'download'])->name('download');
@@ -507,6 +511,8 @@ Route::prefix('games')->name('games.')->middleware(['auth', 'tracked.game'])->gr
     Route::put('/{game:uuid}/board/markers', [GameBoardController::class, 'updateMarkers'])->name('board.markers')->middleware('throttle:120,1');
     Route::put('/{game:uuid}/board/setup', [GameBoardController::class, 'updateSetup'])->name('board.setup')->middleware('throttle:60,1');
     Route::put('/{game:uuid}/board/auras', [GameBoardController::class, 'updateAuras'])->name('board.auras')->middleware('throttle:120,1');
+    Route::post('/{game:uuid}/board/move-requests', [GameBoardController::class, 'storeMoveRequest'])->name('board.move_requests.store')->middleware('throttle:60,1');
+    Route::post('/{game:uuid}/board/move-requests/{moveRequest}', [GameBoardController::class, 'respondMoveRequest'])->name('board.move_requests.respond')->middleware('throttle:60,1');
     Route::post('/{game:uuid}/join', [GameController::class, 'confirmJoin'])->name('join.confirm')->middleware('throttle:20,1');
     Route::post('/{game:uuid}/abandon', [GameController::class, 'abandon'])->name('abandon');
     Route::post('/{game:uuid}/toggle-observable', [GameController::class, 'toggleObservable'])->name('toggle_observable');
@@ -572,6 +578,7 @@ Route::prefix('games')->name('games.')->middleware(['auth', 'tracked.game'])->gr
         Route::post('/crew/summon', [GamePlayController::class, 'summonCrewMember'])->name('crew.summon');
         Route::post('/crew/{gameCrewMember}/replace', [GamePlayController::class, 'replaceCrewMember'])->name('crew.replace');
         Route::post('/turn/pass', [GamePlayController::class, 'passTurn'])->name('turn.pass');
+        Route::post('/turn/accomplice', [GamePlayController::class, 'accompliceTurn'])->name('turn.accomplice');
         Route::post('/turn/initiative', [GamePlayController::class, 'chooseInitiative'])->name('turn.initiative');
         Route::patch('/soulstones', [GamePlayController::class, 'updateSoulstonePool'])->name('soulstones');
         Route::patch('/crew-upgrade', [GamePlayController::class, 'swapCrewUpgrade'])->name('crew-upgrade');

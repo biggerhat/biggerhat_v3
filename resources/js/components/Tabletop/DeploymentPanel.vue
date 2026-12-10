@@ -8,7 +8,7 @@
 import { Button } from '@/components/ui/button';
 import { DEPLOYMENT_TYPES, deployWords, type DeployPlayer, type DeployState } from '@/lib/tabletop/deployment';
 import { Link } from '@inertiajs/vue3';
-import { computed, ref, watch } from 'vue';
+import { computed, onBeforeUnmount, ref, watch } from 'vue';
 
 const props = defineProps<{
     state: DeployState;
@@ -17,6 +17,8 @@ const props = defineProps<{
     models: { id: number; name: string; slot: number }[];
     /** The models of this phase that are not completely inside their zone yet. */
     outside: number[];
+    /** Models being placed that stand on another model's base. */
+    overlapping: number[];
     busy: boolean;
     gameUuid: string;
 }>();
@@ -27,6 +29,9 @@ const emit = defineEmits<{
     (e: 'done'): void;
     (e: 'skip'): void;
     (e: 'rotate'): void;
+    (e: 'fixOverlaps'): void;
+    /** The models to point out on the table: the ones ticked or pointed at in the lists below. */
+    (e: 'spotlight', ids: number[]): void;
     (e: 'type', deployment: string): void;
 }>();
 
@@ -51,6 +56,15 @@ watch(
     () => props.state.later,
     (next) => (later.value = [...next]),
 );
+// the models to find on the table: those ticked, or the group being looked at, so a name in a list can be matched to a base
+const pointed = ref<number[]>([]);
+const spot = computed(() => {
+    if (props.state.phase === 'split') return [...new Set([...later.value, ...pointed.value])];
+    if (props.state.phase === 'choose') return pointed.value;
+    return [];
+});
+watch(spot, (ids) => emit('spotlight', ids), { immediate: true });
+onBeforeUnmount(() => emit('spotlight', []));
 const toggle = (id: number) => (later.value = later.value.includes(id) ? later.value.filter((x) => x !== id) : [...later.value, id]);
 
 // the two groups the attacker chooses between
@@ -60,6 +74,7 @@ const names = (ids: number[]) => ids.map(nameOf).join(', ');
 
 const placingPhase = computed(() => ['first', 'attacker', 'second'].includes(props.state.phase));
 const outsideNames = computed(() => names(props.outside));
+const overlappingNames = computed(() => names(props.overlapping));
 </script>
 
 <template>
@@ -107,7 +122,12 @@ const outsideNames = computed(() => names(props.outside));
             <p class="mb-1.5 text-xs text-muted-foreground">Tick the models you will deploy second. Tick none to keep the crew together.</p>
             <ul class="grid gap-1 sm:grid-cols-2">
                 <li v-for="m in defenderModels" :key="m.id">
-                    <label class="flex min-h-11 cursor-pointer items-center gap-2 rounded-md border px-2 sm:min-h-9">
+                    <label
+                        class="flex min-h-11 cursor-pointer items-center gap-2 rounded-md border px-2 sm:min-h-9"
+                        :class="later.includes(m.id) ? 'border-amber-500 bg-amber-500/10' : ''"
+                        @pointerenter="pointed = [m.id]"
+                        @pointerleave="pointed = []"
+                    >
                         <input
                             type="checkbox"
                             class="size-4"
@@ -133,6 +153,10 @@ const outsideNames = computed(() => names(props.outside));
                 ]"
                 :key="group.key"
                 class="rounded-md border p-2"
+                @pointerenter="pointed = group.ids"
+                @pointerleave="pointed = []"
+                @focusin="pointed = group.ids"
+                @focusout="pointed = []"
             >
                 <p class="truncate text-xs text-muted-foreground">{{ names(group.ids) }}</p>
                 <Button
@@ -152,14 +176,31 @@ const outsideNames = computed(() => names(props.outside));
         <div v-else-if="placingPhase" class="mt-3" data-testid="deploy-placing">
             <p class="truncate text-xs text-muted-foreground">Placing: {{ names(state.placing) }}</p>
             <template v-if="words.yourTurn">
-                <!-- one fixed line, so the board does not move while a model is dragged -->
+                <!-- what is wrong, in red; green when nothing is -->
                 <p
-                    class="mt-1 h-5 truncate text-xs"
-                    :class="outside.length ? 'text-red-600 dark:text-red-400' : 'text-green-700 dark:text-green-400'"
+                    class="mt-1 h-9 overflow-hidden text-xs"
+                    :class="outside.length || overlapping.length ? 'text-red-600 dark:text-red-400' : 'text-green-700 dark:text-green-400'"
                     data-testid="deploy-zone-note"
                 >
-                    {{ outside.length ? `Not completely inside your zone: ${outsideNames}` : 'Every model is completely inside your zone.' }}
+                    <template v-if="outside.length || overlapping.length">
+                        <span v-if="outside.length" class="block truncate">Not completely inside your zone: {{ outsideNames }}</span>
+                        <span v-if="overlapping.length" class="block truncate" data-testid="deploy-overlap-note"
+                            >On top of another model: {{ overlappingNames }}</span
+                        >
+                    </template>
+                    <template v-else>Every model is completely inside your zone.</template>
                 </p>
+                <Button
+                    v-if="overlapping.length"
+                    variant="outline"
+                    size="sm"
+                    class="mt-1 max-sm:min-h-11"
+                    :disabled="busy"
+                    data-testid="deploy-fix-overlaps"
+                    @click="emit('fixOverlaps')"
+                >
+                    Move to nearest legal spot
+                </Button>
                 <Button class="mt-1 max-sm:min-h-11" :disabled="busy || outside.length > 0" data-testid="deploy-done" @click="emit('done')">
                     Finished placing
                 </Button>

@@ -1,5 +1,6 @@
 <?php
 
+use App\Http\Controllers\Settings\OfflineController;
 use App\Http\Controllers\Settings\OverviewController;
 use App\Http\Controllers\Settings\PasswordController;
 use App\Http\Controllers\Settings\ProfileController;
@@ -17,6 +18,9 @@ Route::middleware('auth')->group(function () {
 
     Route::get('settings/password', [PasswordController::class, 'edit'])->name('password.edit');
     Route::put('settings/password', [PasswordController::class, 'update'])->name('password.update');
+
+    Route::get('settings/offline', [OfflineController::class, 'index'])->name('offline.index');
+    Route::get('settings/offline/cards', [OfflineController::class, 'cards'])->name('offline.cards')->middleware('throttle:30,1');
 
     Route::get('settings/appearance', function () {
         return Inertia::render('Settings/Appearance');

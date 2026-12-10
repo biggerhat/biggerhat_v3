@@ -89,5 +89,7 @@ if ('serviceWorker' in navigator) {
         navigator.serviceWorker.register('/build/sw.js').catch(() => {
             // SW registration failed — app works fine without it
         });
+        // the card image cache used to be called `storage-images`; nothing reads it now, so give the space back
+        void window.caches?.delete('storage-images');
     });
 }

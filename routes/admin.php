@@ -574,6 +574,14 @@ Route::prefix('admin')->middleware(['auth', 'verified', 'admin.any', WrapAdminWr
         });
     });
 
+    // Every campaign's games per player, and removing a game from a campaign.
+    Route::controller(\App\Http\Controllers\Admin\Campaign\CampaignGamesAdminController::class)->prefix('campaign-games')->name('campaign.games.')
+        ->middleware('role_or_permission:super_admin|manage_campaign_games')->group(function () {
+            Route::get('/', 'index')->name('index');
+            Route::get('/{campaign}', 'show')->name('show');
+            Route::delete('/{campaign}/games/{game}', 'destroy')->name('destroy');
+        });
+
     // M4E Campaign Mode admin catalogs. Standard CRUD layout — a local closure builds the 6 routes per resource since they're uniform.
     Route::prefix('campaign')->name('campaign.')->group(function () {
         $crud = function (string $controller, string $prefix, string $name, string $binding) {

@@ -295,6 +295,10 @@ enum PermissionEnum: string implements HasDefaultEnumMethods
     // and uniformly maintained — splitting per-entity would 3×13 the perm
     // list with no operational difference. Per-entity splits can land later
     // if curator roles diverge.
+    // See every campaign's games per player and remove a game from a campaign (Admin → Campaign games). super_admin has it already.
+    #[PermissionGroup(PermissionGroupEnum::Campaign)]
+    case ManageCampaignGames = 'manage_campaign_games';
+
     #[PermissionGroup(PermissionGroupEnum::Campaign)]
     case ViewCampaignCatalog = 'view_campaign_catalog';
     #[PermissionGroup(PermissionGroupEnum::Campaign)]

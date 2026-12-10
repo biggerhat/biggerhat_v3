@@ -154,7 +154,7 @@ const stepTurn = (by: number) => (counters.value.turn = Math.max(1, Math.min(9, 
                 <p v-else class="text-xs text-muted-foreground">You have scored this turn. The next turn begins when the other player has too.</p>
             </div>
             <p class="text-xs text-muted-foreground">
-                Points, soulstones and schemes are changed on the play screen; this tab shows them beside the table.
+                Points and schemes are changed on the play screen (soulstones beside each crew's models); this tab shows them beside the table.
             </p>
         </template>
 

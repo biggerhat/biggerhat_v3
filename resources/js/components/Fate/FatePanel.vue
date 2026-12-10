@@ -140,6 +140,8 @@ const flipColumns = computed<FateFlip[][]>(() => {
     const flips = state.value?.flips ?? [];
     const mineFlips = flips.filter((f) => f.owner_slot === actingSlot.value);
     const theirs = flips.filter((f) => f.owner_slot !== actingSlot.value);
+    // with two sides at the table both columns are always there, so a flip made by the other side does not push the first one over
+    if (actingSlot.value !== null && opponentSlot.value !== null && flips.length) return [mineFlips, theirs];
     return mineFlips.length && theirs.length ? [mineFlips, theirs] : [flips];
 });
 const twoSided = computed(() => flipColumns.value.length > 1);
@@ -158,10 +160,13 @@ const cheatable = (f: FateFlip) =>
     f.chosen.card !== BLACK_JOKER &&
     !(f.chosen.card === RED_JOKER && f.owner_slot === actingSlot.value) &&
     // in a linked duel only the player whose turn it is may cheat: the lowest total first (the resister on a tie), then the other
-    (!f.duel?.linked || f.duel.cheat_turn === actingSlot.value);
+    (!f.duel?.linked || (f.duel.cheat_turn === actingSlot.value && f.owner_slot === actingSlot.value));
 const cheatableFlips = computed(() => (state.value?.flips ?? []).filter(cheatable));
 const canPass = (f: FateFlip) =>
-    !!f.chosen && actingSlot.value !== null && !f.cheaters.includes(actingSlot.value) && (!f.duel?.linked || f.duel.cheat_turn === actingSlot.value);
+    !!f.chosen &&
+    actingSlot.value !== null &&
+    !f.cheaters.includes(actingSlot.value) &&
+    (!f.duel?.linked || (f.duel.cheat_turn === actingSlot.value && f.owner_slot === actingSlot.value));
 const chooseCard = (f: FateFlip, card: number) => run('choose', { flip: f.id, card, suit: card === RED_JOKER ? jokerSuit.value : undefined });
 async function cheat(f: FateFlip) {
     if (picked.value === null) return;
@@ -399,7 +404,14 @@ const pileOpen = computed({
                         Nothing flipped. Use +/- then Flip.
                     </p>
                     <div class="grid gap-1.5" :class="twoSided ? 'grid-cols-2' : ''" data-testid="fate-flips">
-                        <div v-for="(column, ci) in flipColumns" :key="ci" class="min-w-0 space-y-1.5">
+                        <div v-for="(column, ci) in flipColumns" :key="ci" class="min-w-0 space-y-1.5" :class="twoSided ? 'min-h-28' : ''">
+                            <p
+                                v-if="twoSided && !column.length"
+                                class="rounded-md border border-dashed px-2 py-3 text-center text-xs text-muted-foreground"
+                                data-testid="fate-column-empty"
+                            >
+                                {{ nameOf(ci === 0 ? actingSlot : opponentSlot) }}: no flip yet
+                            </p>
                             <section
                                 v-for="f in column"
                                 :key="f.id"
@@ -461,13 +473,6 @@ const pileOpen = computed({
                                               : 'Tap the card.'
                                     }}
                                 </p>
-                                <p
-                                    v-if="f.chosen && f.legal.length && f.owner_slot === actingSlot"
-                                    class="text-xs text-muted-foreground"
-                                    data-testid="fate-change-hint"
-                                >
-                                    Tap another card to change your pick, until someone cheats or passes.
-                                </p>
                                 <p v-if="f.chosen" class="text-xs" data-testid="fate-result">
                                     Result <span class="font-semibold">{{ cardLabel(f.chosen.card) }}</span><span v-if="f.chosen.joker_suit">
                                         as {{ f.chosen.joker_suit }}</span
@@ -518,7 +523,8 @@ const pileOpen = computed({
                                 </p>
                                 <div class="flex flex-wrap gap-1">
                                     <Button v-if="canCheat(f)" size="sm" variant="outline" :disabled="busy" data-testid="fate-cheat" @click="cheat(f)"
-                                        >Cheat with {{ picked !== null ? cardLabel(picked) : 'the picked card' }}</Button
+                                        >Cheat {{ f.owner_slot === actingSlot ? 'your result' : `${nameOf(f.owner_slot)}'s result` }} with
+                                        {{ picked !== null ? cardLabel(picked) : 'the picked card' }}</Button
                                     >
                                     <Button
                                         v-if="canPass(f)"

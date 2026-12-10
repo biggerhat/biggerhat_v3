@@ -89,3 +89,14 @@ The real-browser pass over the site (`scripts/ui-audit/tournaments`, `docs/ui-au
 ## Pull request template
 
 `.github/pull_request_template.md`: Summary, Release notes, Verification, a checklist (help updated, migration run on staging, `composer prepush`), Before deploying.
+
+## Keeping people informed
+
+- **Labels.** `.github/labeler.yml` maps changed files to `area:*` labels (and `docs`, `database-migration`); `labeler.yml` workflow applies them to every pull
+  request. A new area needs a line in the labeler config, a matching label, and a line in `AREAS` in `.github/scripts/release_notes.py`.
+- **Releases.** `release.yml` runs Mondays 14:00 UTC (or on demand: Actions > release notes > Run, optionally with a `since` time). It collects the `## Release notes`
+  of every pull request merged since the last release, groups them by area label, and publishes a release tagged `vYYYY.MM.DD` at the newest merge. It does
+  nothing when no pull request has notes. `CHANGELOG.md` points at the Releases page. To test the grouping locally: `gh pr list --state merged --json number,title,mergedAt,body,labels,mergeCommit,url > prs.json` then `python3 .github/scripts/release_notes.py --since 2026-12-01T00:00:00Z --input prs.json`.
+- **Discussions** (ideas and questions) and **Issues** (bugs and ready work) are separate on purpose: `ISSUE_TEMPLATE/config.yml` sends ideas to Discussions.
+  Close the loop by writing `Fixes #123` in the pull request.
+- **Roadmap.** The public page is `resources/js/lib/roadmap.ts`; the [project board](https://github.com/users/biggerhat/projects/2) holds the detail (new issues and PRs are added by the board's built-in "Auto-add to project" workflow, set in its Workflows settings). Update both when something moves.

@@ -59,6 +59,9 @@ export default defineConfig({
                         options: {
                             cacheName: IMAGE_CACHE,
                             cacheableResponse: { statuses: [200] },
+                            // The server may answer the same URL with a WebP or a JPEG depending on the Accept header (`Vary: Accept`). A saved copy
+                            // answers every request for that URL, whoever saved it: the page's <img> and the Save for offline fetch ask differently.
+                            matchOptions: { ignoreVary: true },
                             expiration: { maxEntries: 3500, maxAgeSeconds: 60 * 60 * 24 * 90, purgeOnQuotaError: true },
                         },
                     },

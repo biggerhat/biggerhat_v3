@@ -69,6 +69,33 @@ location ^~ /font/   { expires 1y; add_header Cache-Control "public, immutable";
 (Repeat the `X-Frame-Options`-style `add_header`s inside any location that declares its own, nginx does not
 inherit them.) HTML and JSON are already gzip-encoded on prod; enabling brotli would reduce transfer further (not measured).
 
+## WebP copies of card images
+
+Cards are 550x950 JPEGs; a WebP copy at the default quality (75) is about a third smaller (measured on 20 production cards: q80 27%, q70 41% smaller). The originals are never replaced: the copies sit beside them, nginx serves a copy at the same URL to browsers that accept WebP, and everything else (the API and the Discord bot, the PDFs, link previews, old browsers, "save image") keeps getting the original.
+
+- **Making the copies:** `php artisan images:webp` writes `front.jpg.webp` next to `front.jpg` for the card folders (`characters`, `upgrades`, `schemes`, `strategies`). It is idempotent (only new or changed files; `--force` redoes all; `--quality=NN`; `--dir=...`; `--dry-run`), writes atomically, keeps no copy that is not smaller, and never touches an original. It is scheduled nightly at 03:40 (`routes/console.php`), so an upload is served as a JPEG until that night and as WebP after. After deploying, run it once by hand to do the whole catalogue (about 1230 miniatures and 200 upgrades, a few minutes).
+- **nginx** (outside this repo; edit the site's config, then `nginx -t && systemctl reload nginx`): choose the copy by the `Accept` header, in the existing `/storage/` location, and say the answer varies:
+
+```nginx
+# http { } level, once
+map $http_accept $webp_suffix {
+    default        "";
+    "~*image/webp" ".webp";
+}
+
+# the existing location
+location ^~ /storage/ {
+    expires 30d;
+    add_header Cache-Control "public";
+    add_header Vary Accept;
+    try_files $uri$webp_suffix $uri =404;      # the .webp copy if there is one and the browser takes it, else the original
+}
+```
+
+  (Repeat any other `add_header` the server relies on inside this block: nginx does not inherit them once a location declares its own.) Check it: `curl -sI -H 'Accept: image/webp,*/*' https://biggerhat.net/storage/characters/<id>/<file>.jpg` answers `Content-Type: image/webp` and `Vary: Accept`; the same without the `Accept` header answers `image/jpeg`. If a CDN or proxy caches `/storage/` in front of nginx it must honour `Vary: Accept` (or key on it), or it will hand one format to everybody.
+- **Roll back:** delete the `*.webp` files under the card folders (`find storage/app/public/{characters,upgrades,schemes,strategies} -name '*.webp' -delete`) and remove the nginx lines. Nothing in the database or the code depends on the copies.
+- **The service worker:** its image rule uses `ignoreVary`, and "Save for offline" asks with an image `Accept`, so a saved image answers the page's request whichever format it was (otherwise `Vary: Accept` would make every saved image a miss).
+
 ## Still open
 
 - **Shared props on every logged-in visit**: 7 small queries (collection ids ×4, wishlists ×2, channels) are

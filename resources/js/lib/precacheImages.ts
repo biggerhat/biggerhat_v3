@@ -8,6 +8,8 @@ import { IMAGE_CACHE } from './imageCache.ts';
 
 const asked = new Set<string>();
 const CONCURRENCY = 3;
+/** What an <img> asks for, so the server gives these the same (smaller, WebP) file when the browser takes it. */
+const IMAGE_ACCEPT = { Accept: 'image/avif,image/webp,image/apng,image/svg+xml,image/*,*/*;q=0.8' };
 
 /** The URL of an image path as the cards ask for it (`/storage/…`), or null for nothing. */
 export const storageUrl = (path: string | null | undefined): string | null => (path ? `/storage/${path.replace(/^\/+/, '')}` : null);
@@ -41,7 +43,7 @@ export async function saveImagesForOffline(
         const url = queue.shift();
         if (!url) return;
         try {
-            await fetch(url, { credentials: 'same-origin' });
+            await fetch(url, { credentials: 'same-origin', headers: IMAGE_ACCEPT });
         } catch {
             // counted below by what the cache holds
         }
@@ -69,7 +71,7 @@ export function precacheImages(paths: (string | null | undefined)[]): void {
             const url = queue.shift();
             if (!url) return;
             try {
-                await fetch(url, { credentials: 'same-origin' });
+                await fetch(url, { credentials: 'same-origin', headers: IMAGE_ACCEPT });
             } catch {
                 asked.delete(url); // offline or failed: ask again another time
             }

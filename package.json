@@ -16,11 +16,11 @@
     },
     "devDependencies": {
         "@eslint/js": "^9.19.0",
-        "@types/node": "^22.20.7",
+        "@types/node": "^22.20.8",
         "@types/qrcode": "^1.5.6",
         "@vue/eslint-config-typescript": "^14.3.0",
         "eslint": "^9.17.0",
-        "eslint-config-prettier": "^10.1.9",
+        "eslint-config-prettier": "^10.2.0",
         "eslint-plugin-vue": "^9.33.0",
         "laravel-echo": "^2.6.3",
         "prettier": "^3.10.2",
@@ -33,7 +33,7 @@
     "dependencies": {
         "@inertiajs/vue3": "^2.3.29",
         "@tanstack/vue-table": "^8.21.3",
-        "@tanstack/vue-virtual": "^3.13.58",
+        "@tanstack/vue-virtual": "^3.13.60",
         "@tiptap/extension-highlight": "^3.35.2",
         "@tiptap/extension-image": "^3.35.2",
         "@tiptap/extension-link": "^3.35.2",
@@ -65,11 +65,11 @@
         "vaul-vue": "^0.4.1",
         "vite": "^6.2.0",
         "vue": "^3.5.47",
-        "vue-sonner": "^2.0.9",
+        "vue-sonner": "^2.1.0",
         "ziggy-js": "^2.7.0"
     },
     "optionalDependencies": {
-        "@rollup/rollup-linux-x64-gnu": "4.70.0",
+        "@rollup/rollup-linux-x64-gnu": "4.71.0",
         "@tailwindcss/oxide-linux-x64-gnu": "^4.3.5",
         "lightningcss-linux-x64-gnu": "^1.33.0"
     },

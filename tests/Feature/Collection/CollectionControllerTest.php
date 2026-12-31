@@ -198,6 +198,34 @@ it('lists owned Masters with the owned models that share a keyword', function ()
             ->has('masters.0.models', 1));
 });
 
+it('flags a missing totem, never lists another title\'s totem and names unowned summons', function () {
+    $keyword = Keyword::factory()->create();
+    $totemA = Character::factory()->create(['station' => null, 'cost' => 0, 'is_unhirable' => false]);
+    $totemB = Character::factory()->create(['station' => null, 'cost' => 0, 'is_unhirable' => false]);
+    $master = Character::factory()->create(['station' => CharacterStationEnum::Master, 'cost' => null, 'has_totem_id' => $totemA->id]);
+    $otherTitle = Character::factory()->create(['station' => CharacterStationEnum::Master, 'cost' => null, 'has_totem_id' => $totemB->id]);
+    $summoned = Character::factory()->create(['station' => CharacterStationEnum::Minion, 'cost' => 4]);
+    $master->summons()->attach($summoned->id, ['type' => 'summons']);
+    foreach ([$master, $totemA, $totemB] as $character) {
+        $character->keywords()->attach($keyword);
+    }
+
+    // Owns the first title and only the other title's totem.
+    foreach ([$master, $totemB] as $character) {
+        $miniature = Miniature::factory()->create(['character_id' => $character->id]);
+        $this->user->collectionMiniatures()->attach($miniature->id, ['quantity' => 1]);
+    }
+
+    $this->actingAs($this->user)->get(route('collection.playable'))
+        ->assertOk()
+        ->assertInertia(fn ($page) => $page
+            ->has('masters', 1)
+            ->where('masters.0.totem.name', $totemA->display_name)
+            ->where('masters.0.totem.owned', false)
+            ->has('masters.0.models', 0)
+            ->where('masters.0.may_need', [$summoned->display_name]));
+});
+
 it('shows an empty list when the user owns no Masters', function () {
     $this->actingAs($this->user)->get(route('collection.playable'))
         ->assertOk()

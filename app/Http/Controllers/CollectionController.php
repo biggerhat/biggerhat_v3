@@ -54,14 +54,18 @@ class CollectionController extends Controller
 
     /**
      * "What can I play?" — for every Master the user owns, the owned models that share one of its
-     * keywords and how far that gets toward a full encounter-size crew.
+     * keywords and how far that gets toward a full encounter-size crew. Each title is its own crew: it
+     * needs its own totem, and another title's totem is never listed as a hire.
      */
     public function playable()
     {
         $user = Auth::user();
 
+        $links = ['summons:id,display_name', 'replacesInto:id,display_name', 'replacesOnDeath:id,display_name'];
         $owned = $user->collectionMiniatures()
-            ->with(['character:id,slug,display_name,faction,station,cost,is_unhirable'])
+            ->with(['character' => fn ($q) => $q
+                ->select(['id', 'slug', 'display_name', 'faction', 'station', 'cost', 'count', 'is_unhirable', 'has_totem_id'])
+                ->with(['standardMiniatures', 'totem:id,slug,display_name', ...$links])])
             ->get()
             ->filter(fn (Miniature $m) => $m->character !== null)
             ->groupBy('character_id')
@@ -79,18 +83,25 @@ class CollectionController extends Controller
 
         $keywordNames = Keyword::whereIn('id', collect($keywordIdsByCharacter)->flatten()->unique()->all())->pluck('name', 'id');
 
+        // Totems come with their Master and are never hired.
+        $totemIds = Character::whereNotNull('has_totem_id')->pluck('has_totem_id')->flip();
+
         $isMaster = fn (array $row): bool => $row['character']->station === CharacterStationEnum::Master;
         $masters = $owned->filter($isMaster);
-        $hires = $owned->filter(fn (array $row) => ! $isMaster($row) && ! $row['character']->is_unhirable);
+        $hires = $owned->filter(fn (array $row) => ! $isMaster($row) && ! $row['character']->is_unhirable && ! $totemIds->has($row['character']->id));
 
         $rows = [];
         foreach ($masters as $masterId => $row) {
+            /** @var Character $master */
+            $master = $row['character'];
             $masterKeywords = $keywordIdsByCharacter[$masterId] ?? [];
             $models = [];
+            $crew = [$master];
             foreach ($hires as $hireId => $hire) {
                 if (array_intersect($masterKeywords, $keywordIdsByCharacter[$hireId] ?? []) === []) {
                     continue;
                 }
+                $crew[] = $hire['character'];
                 $models[] = [
                     'slug' => $hire['character']->slug,
                     'name' => $hire['character']->display_name,
@@ -100,17 +111,39 @@ class CollectionController extends Controller
             }
             usort($models, fn (array $a, array $b) => $b['cost'] <=> $a['cost']);
 
+            $totem = $master->totem;
+            $totemOwned = $totem !== null && $owned->has($totem->id);
+            if ($totemOwned) {
+                $crew[] = $owned->get($totem->id)['character'];
+            }
+
+            // What the crew can summon or replace into that isn't owned. A hint only: many of these are
+            // "choose one", so not owning them all doesn't stop the crew being played.
+            $mayNeed = collect($crew)
+                ->flatMap(fn (Character $c) => $c->summons->concat($c->replacesInto)->concat($c->replacesOnDeath))
+                ->reject(fn (Character $c) => $owned->has($c->id) || $c->id === $totem?->id)
+                ->pluck('display_name')
+                ->unique()
+                ->sort()
+                ->values()
+                ->all();
+
+            $miniature = $master->standardMiniatures->first();
+
             $rows[] = [
-                'slug' => $row['character']->slug,
-                'name' => $row['character']->display_name,
-                'faction' => $row['character']->faction->value,
+                'slug' => $master->slug,
+                'name' => $master->display_name,
+                'miniature' => $miniature ? ['id' => $miniature->id, 'slug' => $miniature->slug] : null,
+                'faction' => $master->faction->value,
                 'keywords' => array_values(array_filter(array_map(fn (int $id) => $keywordNames[$id] ?? null, $masterKeywords))),
+                'totem' => $totem ? ['name' => $totem->display_name, 'owned' => $totemOwned] : null,
+                'may_need' => $mayNeed,
                 'models' => $models,
                 'model_count' => array_sum(array_column($models, 'quantity')),
                 'total_cost' => array_sum(array_map(fn (array $m) => $m['cost'] * $m['quantity'], $models)),
             ];
         }
-        usort($rows, fn (array $a, array $b) => $b['total_cost'] <=> $a['total_cost']);
+        usort($rows, fn (array $a, array $b) => [$b['total_cost'], $a['name']] <=> [$a['total_cost'], $b['name']]);
 
         return inertia('Collection/Playable', [
             'masters' => $rows,

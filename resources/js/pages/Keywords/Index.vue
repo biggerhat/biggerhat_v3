@@ -10,12 +10,12 @@ import UpgradeFlipCard from '@/components/UpgradeFlipCard.vue';
 import { Button } from '@/components/ui/button';
 import { Drawer, DrawerClose, DrawerContent, DrawerFooter, DrawerHeader, DrawerTitle } from '@/components/ui/drawer';
 import { Input } from '@/components/ui/input';
+import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from '@/components/ui/select';
 import { factionForeground } from '@/composables/useFactionColor';
 import { useStaggeredEntry } from '@/composables/useStaggeredEntry';
 import { CARD_HOVER } from '@/lib/cardHover';
-import { valueUpdater } from '@/lib/utils';
 import { Head, Link } from '@inertiajs/vue3';
-import type { ColumnDef, ColumnFiltersState } from '@tanstack/vue-table';
+import type { ColumnDef } from '@tanstack/vue-table';
 import { Ban, Check, LayoutGrid, List } from 'lucide-vue-next';
 import { computed, h, ref } from 'vue';
 
@@ -25,7 +25,7 @@ import { Tabs, TabsContent, TabsList, TabsTrigger } from '@/components/ui/tabs';
 
 import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from '@/components/ui/table';
 
-import { FlexRender, getCoreRowModel, getFilteredRowModel, useVueTable } from '@tanstack/vue-table';
+import { FlexRender, getCoreRowModel, useVueTable } from '@tanstack/vue-table';
 
 /** Rows come straight from the server payload; their fields are read by the column definitions below. */
 type TableRow = Record<string, any>;
@@ -47,6 +47,13 @@ const columns: ColumnDef<TableRow>[] = [
         },
     },
     {
+        accessorKey: 'miniatures_count',
+        header: () => h('div', {}, 'Models'),
+        cell: ({ row }) => {
+            return h('div', {}, row.getValue('miniatures_count'));
+        },
+    },
+    {
         accessorKey: 'characters_count',
         header: () => h('div', {}, 'Characters'),
         cell: ({ row }) => {
@@ -59,26 +66,32 @@ const props = defineProps<{
     keywords: TableRow[];
 }>();
 
-const columnFilters = ref<ColumnFiltersState>([]);
+const search = ref('');
+const masterFilter = ref<'all' | 'with' | 'without'>('all');
+const sortBy = ref<'name' | 'models_desc' | 'models_asc' | 'characters_desc' | 'characters_asc'>('name');
+
+// The server sends keywords in name order, and the sort is stable, so ties stay alphabetical.
+const filteredKeywords = computed(() => {
+    const term = search.value.trim().toLowerCase();
+    const rows = props.keywords.filter(
+        (k) => k.name.toLowerCase().includes(term) && (masterFilter.value === 'all' || k.has_master === (masterFilter.value === 'with')),
+    );
+    if (sortBy.value === 'name') return rows;
+    const [field, direction] = sortBy.value.split('_');
+    const key = field === 'models' ? 'miniatures_count' : 'characters_count';
+    return rows.sort((a, b) => (direction === 'asc' ? a[key] - b[key] : b[key] - a[key]));
+});
 
 const table = useVueTable({
     get data() {
-        return props.keywords;
+        return filteredKeywords.value;
     },
     get columns() {
         return columns;
     },
     getCoreRowModel: getCoreRowModel(),
-    onColumnFiltersChange: (updaterOrValue) => valueUpdater(updaterOrValue, columnFilters),
-    getFilteredRowModel: getFilteredRowModel(),
-    state: {
-        get columnFilters() {
-            return columnFilters.value;
-        },
-    },
 });
 
-const filteredKeywords = computed(() => table.getFilteredRowModel().rows.map((row) => row.original));
 const filteredCount = computed(() => filteredKeywords.value.length);
 const totalCount = computed(() => props.keywords.length);
 const isFiltered = computed(() => filteredCount.value !== totalCount.value);
@@ -119,12 +132,27 @@ function openMasterDrawer(master: any, event: Event) {
         </PageBanner>
         <div class="container mx-auto mt-6 sm:px-4">
             <div class="flex flex-col gap-2 py-4 sm:flex-row sm:items-center sm:justify-between">
-                <Input
-                    class="max-w-sm"
-                    placeholder="Filter Keywords"
-                    :model-value="table.getColumn('name')?.getFilterValue() as string"
-                    @update:model-value="table.getColumn('name')?.setFilterValue($event)"
-                />
+                <div class="flex flex-col gap-2 sm:flex-row sm:items-center">
+                    <Input v-model="search" class="sm:w-64" placeholder="Filter Keywords" />
+                    <Select v-model="masterFilter">
+                        <SelectTrigger class="sm:w-44" aria-label="Filter by Master"><SelectValue /></SelectTrigger>
+                        <SelectContent>
+                            <SelectItem value="all">With or without Master</SelectItem>
+                            <SelectItem value="with">Has a Master</SelectItem>
+                            <SelectItem value="without">No Master</SelectItem>
+                        </SelectContent>
+                    </Select>
+                    <Select v-model="sortBy">
+                        <SelectTrigger class="sm:w-44" aria-label="Sort keywords"><SelectValue /></SelectTrigger>
+                        <SelectContent>
+                            <SelectItem value="name">Name</SelectItem>
+                            <SelectItem value="models_desc">Most models</SelectItem>
+                            <SelectItem value="models_asc">Fewest models</SelectItem>
+                            <SelectItem value="characters_desc">Most characters</SelectItem>
+                            <SelectItem value="characters_asc">Fewest characters</SelectItem>
+                        </SelectContent>
+                    </Select>
+                </div>
                 <div v-if="isFiltered" class="text-sm text-muted-foreground">Showing {{ filteredCount }} of {{ totalCount }}</div>
             </div>
 
@@ -234,7 +262,7 @@ function openMasterDrawer(master: any, event: Event) {
                                             <!-- Counts -->
                                             <div class="flex items-center gap-3 text-xs">
                                                 <span class="text-muted-foreground">{{ keyword.characters_count }} Characters</span>
-                                                <span class="text-muted-foreground">{{ keyword.miniatures_count }} Miniatures</span>
+                                                <span class="text-muted-foreground">{{ keyword.miniatures_count }} Models</span>
                                                 <Link
                                                     v-if="keyword.packages_count"
                                                     :href="route('packages.index', { keyword: keyword.slug })"

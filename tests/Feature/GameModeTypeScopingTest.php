@@ -602,3 +602,10 @@ it('channel index excludes campaign keywords and characters from dropdowns', fun
         ->has('characters', 1)
     );
 });
+
+it('offers Campaign-mode characters to the character search only when asked for the campaign', function () {
+    $reward = \App\Models\Character::factory()->create(['name' => 'Rewardling', 'game_mode_type' => \App\Enums\GameModeTypeEnum::Campaign]);
+
+    $this->getJson(route('api.characters.search', ['q' => 'Rewardling']))->assertOk()->assertJsonCount(0);
+    $this->getJson(route('api.characters.search', ['q' => 'Rewardling', 'campaign' => 1]))->assertOk()->assertJsonPath('0.id', $reward->id);
+});

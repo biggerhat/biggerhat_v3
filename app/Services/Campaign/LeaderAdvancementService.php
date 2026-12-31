@@ -590,6 +590,22 @@ class LeaderAdvancementService
                 $appliedSklFrom = $targetCharacter->actions[$actionIndex]['stat'] ?? null;
             }
 
+            // pg 32: adding a trigger to an action that already has 2+ triggers costs 2 scrip, whatever
+            // the target (Equipment applies nothing mechanically but still pays). Counted BEFORE this
+            // advancement's row and trigger are saved, or the new trigger counts against itself.
+            $chargeTriggerScrip = false;
+            if (
+                ($advancementRow instanceof AdvancementAttackMod || $advancementRow instanceof AdvancementTacticalMod)
+                && $advancementRow->modifier_type === 'trigger'
+            ) {
+                $targetKey = $this->triggerTargetKey($a);
+                if (! array_key_exists($targetKey, $triggerCountByTarget)) {
+                    $triggerCountByTarget[$targetKey] = $this->currentTriggerCountForTarget($leader, $a);
+                }
+                $chargeTriggerScrip = $triggerCountByTarget[$targetKey] >= 2;
+                $triggerCountByTarget[$targetKey]++;
+            }
+
             CampaignLeaderAdvancement::create([
                 'custom_character_id' => $leader->id,
                 'source_aftermath_id' => $sourceAftermathId,
@@ -640,23 +656,8 @@ class LeaderAdvancementService
                 default => null,
             };
 
-            // pg 32: adding a trigger to an action that already has 2+
-            // triggers costs 2 scrip — charged regardless of target (the
-            // Equipment branch above intentionally applies nothing
-            // mechanically, but the scrip cost still applies).
-            if (
-                ($table === AdvancementTableEnum::AttackMod || $table === AdvancementTableEnum::TacticalMod)
-                && ($advancementRow instanceof AdvancementAttackMod || $advancementRow instanceof AdvancementTacticalMod)
-                && $advancementRow->modifier_type === 'trigger'
-            ) {
-                $targetKey = $this->triggerTargetKey($a);
-                if (! array_key_exists($targetKey, $triggerCountByTarget)) {
-                    $triggerCountByTarget[$targetKey] = $this->currentTriggerCountForTarget($leader, $a);
-                }
-                if ($triggerCountByTarget[$targetKey] >= 2) {
-                    $this->chargeScrip($leader->campaign_crew_id, 2);
-                }
-                $triggerCountByTarget[$targetKey]++;
+            if ($chargeTriggerScrip) {
+                $this->chargeScrip($leader->campaign_crew_id, 2);
             }
         }
     }
@@ -969,9 +970,13 @@ class LeaderAdvancementService
         return (bool) $character?->actions()->whereKey($sourceId)->first()?->pivot->is_signature_action; // @phpstan-ignore property.notFound (pivot from morphedByMany)
     }
 
+    /**
+     * Actions from the Action / Summoning tables (joker pick included) come without the source model's
+     * triggers (pg 17, 44-54). Crew Card borrows are the exception and don't come through here.
+     */
     private function applyActionToLeader(CustomCharacter $leader, int $actionId, bool $isSignature = false): void
     {
-        $action = Action::with('triggers:id,name,suits,stone_cost,description')->find($actionId);
+        $action = Action::find($actionId);
         if (! $action) {
             return;
         }
@@ -995,13 +1000,7 @@ class LeaderAdvancementService
             'damage' => $action->damage,
             'description' => $action->description,
             'source_id' => $action->id,
-            'triggers' => $action->triggers->map(fn (Trigger $t) => [
-                'name' => $t->name,
-                'suits' => $t->suits,
-                'stone_cost' => $t->stone_cost ?? 0,
-                'description' => $t->description,
-                'source_id' => $t->id,
-            ])->all(),
+            'triggers' => [],
         ];
         $leader->actions = $actions;
         $leader->save();

@@ -105,7 +105,7 @@ const collection: HelpTopic = {
                 },
                 {
                     title: 'What can I play?',
-                    body: 'What can I play? (button at the top, and in the sidebar) lists each master you own with the models you own that share one of its keywords, and how far that gets you toward a full crew. It counts every model you own, whatever its stage.',
+                    body: "What can I play? (button at the top, and in the sidebar) lists each master you own with the models you own that share one of its keywords, and how far that gets you toward a full crew. It counts every model you own, whatever its stage. Each title is listed separately with its own totem; a crew shows Full crew only when you have enough soulstones and that totem (otherwise Totem missing). Below each list are models it can summon or replace into that you don't own yet; you may not need all of them.",
                 },
             ],
         },

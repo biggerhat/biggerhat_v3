@@ -763,6 +763,51 @@ it('does not charge scrip for the 1st or 2nd trigger on an action', function () 
     expect($crew->fresh()->scrip)->toBe(0);
 });
 
+it('does not charge scrip for a 2nd trigger on an action that already has one', function () {
+    $user = advUser();
+    [$campaign, $crew, $leader] = leaderWithEarnedTier1Box($user);
+    $crew->update(['scrip' => 5]);
+    $leader->update(['actions' => [
+        ['name' => 'Leader Attack', 'type' => 'attack', 'category' => 'attack', 'is_signature' => false, 'stone_cost' => 0, 'stat' => 5, 'triggers' => [
+            ['name' => 'Existing 1', 'suits' => null, 'stone_cost' => 0, 'description' => null],
+        ]],
+    ]]);
+    $trigger = AdvancementAttackMod::factory()->create(['name' => 'Second Trigger', 'flip_value' => 5]);
+
+    $this->actingAs($user)
+        ->post(route('campaigns.crews.leader.advancements.store', [$campaign->id, $crew->share_code]), [
+            'position_in_xp_track' => 0,
+            'source_table' => 'attack_mod',
+            'catalog_id' => $trigger->id,
+            'applied_to_action_index' => 0,
+            'flip_value' => 13,
+        ])
+        ->assertRedirect();
+
+    expect($leader->fresh()->actions[0]['triggers'])->toHaveCount(2);
+    expect($crew->fresh()->scrip)->toBe(5);
+});
+
+it('gains an Action advancement without the source action\'s triggers', function () {
+    $user = advUser();
+    [, , $leader] = leaderWithEarnedTier1Box($user);
+    $track = $leader->xp_track;
+    $track[2]['filled'] = true;
+    $leader->update(['xp_track' => $track]);
+
+    $action = \App\Models\Action::factory()->create();
+    $action->triggers()->attach(\App\Models\Trigger::factory()->create()->id);
+    $lookup = \App\Models\Campaign\AdvancementAction::factory()->lookup($action->id)->create(['flip_value' => 6]);
+
+    app(LeaderAdvancementService::class)->create($leader, [[
+        'source_table' => 'action',
+        'catalog_id' => $lookup->id,
+        'position_in_xp_track' => 2,
+    ]], null);
+
+    expect(collect($leader->fresh()->actions)->firstWhere('source_id', $action->id)['triggers'])->toBe([]);
+});
+
 it('charges 2 scrip for a 3rd+ trigger on an action (pg 32), and refunds it on Respec', function () {
     $user = advUser();
     [$campaign, $crew, $leader] = leaderWithEarnedTier1Box($user);

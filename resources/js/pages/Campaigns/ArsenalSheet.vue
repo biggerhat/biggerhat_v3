@@ -1037,7 +1037,7 @@ const searchAddUnit = (q: string) => {
     addUnitDebounce = setTimeout(async () => {
         try {
             const [officialRes, customRes] = await Promise.all([
-                fetch(route('api.characters.search') + '?q=' + encodeURIComponent(q)),
+                fetch(route('api.characters.search') + '?campaign=1&q=' + encodeURIComponent(q)),
                 fetch(route('api.card-creator.characters') + '?q=' + encodeURIComponent(q)),
             ]);
             if (!officialRes.ok) throw new Error(`status ${officialRes.status}`);

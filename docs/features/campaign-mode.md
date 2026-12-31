@@ -76,6 +76,10 @@ arsenal, aftermath, concurrency edges.
   `campaign_arsenal_model_advancements` (the advancement-table row, not an `Ability`, because some rows are campaign-only text) and goes into the game as an
   attached upgrade with a negative id. Whether the ability counts toward CR is not stated in the book, so it does not.
 
+## Reward models
+A model that can join an arsenal but isn't hireable (Shanks's Lieutenant, the co-op reward on pg 102) is a `Character` with `game_mode_type = campaign`.
+Hiring lists are all `standard()`, so it only shows in the Arsenal Sheet's **Add Model** (`api.characters.search?campaign=1`).
+
 ## Local seed data
 `CampaignCatalogSeeder` (placeholder advancement tables/crew cards, plus the real Back-Alley Doctor and
 Lucky Miss tables) + `CampaignRulebookSeeder` (the book's real equipment, Those Who Thirst items and

@@ -2,6 +2,7 @@
 
 namespace App\Http\Controllers\API;
 
+use App\Enums\GameModeTypeEnum;
 use App\Http\Controllers\Controller;
 use App\Models\Character;
 use App\Models\Miniature;
@@ -37,7 +38,13 @@ class CharacterAPIController extends Controller
             return response()->json([]);
         }
 
-        $characters = Character::standard()->where(function ($query) use ($q) {
+        // The Arsenal Sheet's Add Model also offers Campaign-mode models: rewards that can join an arsenal
+        // but can't be hired anywhere else (e.g. Shanks's Lieutenant, pg 102).
+        $modes = $request->boolean('campaign')
+            ? [GameModeTypeEnum::Standard, GameModeTypeEnum::Campaign]
+            : [GameModeTypeEnum::Standard];
+
+        $characters = Character::query()->whereIn('game_mode_type', $modes)->where(function ($query) use ($q) {
             $query->whereSearch('display_name', $q)
                 ->orWhereSearch('name', $q);
         })

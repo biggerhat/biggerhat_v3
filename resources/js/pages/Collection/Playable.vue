@@ -19,8 +19,11 @@ interface OwnedModel {
 interface PlayableMaster {
     slug: string;
     name: string;
+    miniature: { id: number; slug: string } | null;
     faction: string | null;
     keywords: string[];
+    totem: { name: string; owned: boolean } | null;
+    may_need: string[];
     models: OwnedModel[];
     model_count: number;
     total_cost: number;
@@ -31,7 +34,15 @@ const props = defineProps<{
     encounter_size: number;
 }>();
 
-const fullCrews = computed(() => props.masters.filter((m) => m.total_cost >= props.encounter_size).length);
+const hasTotem = (master: PlayableMaster) => !master.totem || master.totem.owned;
+const isFullCrew = (master: PlayableMaster) => master.total_cost >= props.encounter_size && hasTotem(master);
+const fullCrews = computed(() => props.masters.filter(isFullCrew).length);
+
+const badgeLabel = (master: PlayableMaster) => {
+    if (isFullCrew(master)) return 'Full crew';
+    if (master.total_cost >= props.encounter_size) return 'Totem missing';
+    return `${master.total_cost} / ${props.encounter_size}ss`;
+};
 
 const progress = (master: PlayableMaster) => Math.min(100, Math.round((master.total_cost / props.encounter_size) * 100));
 </script>
@@ -67,16 +78,29 @@ const progress = (master: PlayableMaster) => Math.min(100, Math.round((master.to
             <p class="px-1 text-sm text-muted-foreground">
                 {{ fullCrews }} of {{ masters.length }} {{ masters.length === 1 ? 'Master' : 'Masters' }} can field a full {{ encounter_size }}ss crew
                 from what you own. Counts include models you own in any keyword the Master shares; Versatile and out-of-keyword hires aren't counted.
+                A full crew also needs that title's totem.
             </p>
             <div class="grid gap-3 md:grid-cols-2">
                 <Card v-for="master in masters" :key="master.slug">
                     <CardHeader class="space-y-1 pb-2">
                         <div class="flex items-start justify-between gap-2">
                             <CardTitle class="text-base">
-                                <Link :href="route('characters.view', { character: master.slug })" class="hover:underline">{{ master.name }}</Link>
+                                <Link
+                                    v-if="master.miniature"
+                                    :href="
+                                        route('characters.view', {
+                                            character: master.slug,
+                                            miniature: master.miniature.id,
+                                            slug: master.miniature.slug,
+                                        })
+                                    "
+                                    class="hover:underline"
+                                    >{{ master.name }}</Link
+                                >
+                                <span v-else>{{ master.name }}</span>
                             </CardTitle>
-                            <Badge :variant="master.total_cost >= encounter_size ? 'default' : 'secondary'" class="shrink-0 text-2xs">
-                                {{ master.total_cost >= encounter_size ? 'Full crew' : `${master.total_cost} / ${encounter_size}ss` }}
+                            <Badge :variant="isFullCrew(master) ? 'default' : 'secondary'" class="shrink-0 text-2xs">
+                                {{ badgeLabel(master) }}
                             </Badge>
                         </div>
                         <div class="flex flex-wrap gap-1">
@@ -94,6 +118,10 @@ const progress = (master: PlayableMaster) => Math.min(100, Math.round((master.to
                         </div>
                     </CardHeader>
                     <CardContent>
+                        <p v-if="master.totem" class="mb-2 text-sm">
+                            Totem: {{ master.totem.name }}
+                            <span v-if="!master.totem.owned" class="font-medium text-destructive">(not in your collection)</span>
+                        </p>
                         <p v-if="master.models.length === 0" class="text-sm text-muted-foreground">
                             None of your other models share this Master's keywords yet.
                         </p>
@@ -105,6 +133,9 @@ const progress = (master: PlayableMaster) => Math.min(100, Math.round((master.to
                                 <span class="shrink-0 text-xs text-muted-foreground">{{ model.cost }}ss</span>
                             </li>
                         </ul>
+                        <p v-if="master.may_need.length" class="mt-2 text-xs text-muted-foreground">
+                            You may also want, for summons and replacements: {{ master.may_need.join(', ') }}
+                        </p>
                     </CardContent>
                 </Card>
             </div>
